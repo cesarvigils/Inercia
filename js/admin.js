@@ -160,6 +160,15 @@ let customRange = { from: '', to: '' };
 let archive = { reservations: [], sales: [] };
 let calendarMode = readPref('admin:calendarMode', 'day') === 'week' ? 'week' : 'day';
 let reservationsLoaded = false;
+// Ver listen(): lo que llega de los listeners en vivo y los meses del año
+// anteriores a liveStart, que se leen una sola vez y solo si hacen falta.
+// `reservations` y `sales` son la unión de los dos.
+let liveReservations = [];
+let liveSales = [];
+let liveStart = '';
+let yearArchive = null;
+let yearArchiveLoading = null;
+let dataGeneration = 0;
 let productsModalOpen = false;
 let drawerReservationId = null;
 let userRows = null;
@@ -291,6 +300,7 @@ function showView(view, { updateHash = true } = {}) {
     writePref('admin:view', view);
     if (updateHash && location.hash !== `#${view}`) history.replaceState(null, '', `#${view}`);
     if (view === 'usuarios' && currentUser && !userRows) loadUsers();
+    maybeLoadArchive();
 }
 
 const activeView = () => $('.nav.active')?.dataset.view;
@@ -361,10 +371,19 @@ $$('[data-cal-mode]').forEach((b) => {
 /*
  * Escuchar cambios en Firestore.
  *
- * Cada onSnapshot cobra una lectura por documento al conectarse (y otra
- * por cada cambio después), así que reservas y ventas se limitan al año
- * en curso, que es lo más atrás que llegan los filtros rápidos de ventas.
- * El rango PERSONALIZADO que empieza antes lee esos meses aparte, una vez.
+ * Cada onSnapshot cobra una lectura por documento al conectarse, y la
+ * caché local solo evita releer si el panel se reabre dentro de ~30
+ * minutos. Antes reservas y ventas se escuchaban desde el 1 de enero: cada
+ * apertura del panel releía el año entero, cada día un poco más, y eso
+ * llegó a ~2 millones de lecturas diarias (casi toda la factura de Google
+ * Cloud de noviembre 2026).
+ *
+ * Ahora en vivo solo va lo que usan RESERVAS y los filtros DÍA / SEMANA /
+ * MES de VENTAS: desde el inicio del mes o de la semana (lo que sea antes)
+ * menos LIVE_MARGIN_DAYS, y todo lo futuro. Los meses anteriores del año
+ * se leen UNA vez por carga, con getDocs, solo cuando algo los necesita
+ * (ver maybeLoadArchive). El rango PERSONALIZADO sigue leyendo aparte lo
+ * que cae antes de liveStart.
  *
  * listen() puede volver a llamarse si alguien cierra sesión y vuelve a
  * entrar sin recargar; stopListening() suelta los listeners anteriores
@@ -373,14 +392,105 @@ $$('[data-cal-mode]').forEach((b) => {
  * antes del login, y si esa primera lectura fallaba por permisos el
  * listener moría y la lista quedaba vacía hasta recargar.
  */
+const LIVE_MARGIN_DAYS = 7;
+
 function stopListening() {
     unsubscribers.forEach((unsubscribe) => unsubscribe());
     unsubscribers = [];
     reservationsLoaded = false;
+    dataGeneration++;
+    liveReservations = [];
+    liveSales = [];
+    yearArchive = null;
+    yearArchiveLoading = null;
+    reservations = [];
+    sales = [];
 }
 
-function startOfYear() {
-    return new Date(new Date().getFullYear(), 0, 1);
+const yearStartDate = () => `${today().slice(0, 4)}-01-01`;
+const localMidnight = (date) => Timestamp.fromDate(new Date(`${date}T00:00`));
+
+function computeLiveStart() {
+    const t = today();
+    const monthStart = `${t.slice(0, 8)}01`;
+    const weekStart = weekDates(t)[0];
+    return addDays(monthStart < weekStart ? monthStart : weekStart, -LIVE_MARGIN_DAYS);
+}
+
+const mergeById = (...lists) => [...new Map(lists.flat().map((x) => [x.id, x])).values()];
+
+function rebuildData() {
+    reservations = mergeById(yearArchive?.reservations || [], liveReservations);
+    sales = mergeById(yearArchive?.sales || [], liveSales);
+}
+
+function renderReservationData() {
+    renderCalendar();
+    renderSales();
+    renderRefunds(reservations);
+    renderPendingBadge();
+}
+
+/*
+ * Meses del año en curso anteriores a liveStart: una sola lectura por
+ * carga del panel. Devuelve la promesa en curso (o null si no hay nada
+ * que leer) para quien necesite esperarla.
+ */
+function ensureYearArchive() {
+    if (yearArchive) return null;
+    if (yearArchiveLoading) return yearArchiveLoading;
+    if (!currentUser || !liveStart) return null;
+    const from = yearStartDate();
+    if (liveStart <= from) {
+        yearArchive = { reservations: [], sales: [] };
+        return null;
+    }
+    const generation = dataGeneration;
+    const until = liveStart;
+    yearArchiveLoading = Promise.all([
+        getDocs(query(collection(db, 'reservations'), where('date', '>=', from), where('date', '<', until))),
+        getDocs(
+            query(
+                collection(db, 'sales'),
+                where('createdAt', '>=', localMidnight(from)),
+                where('createdAt', '<', localMidnight(until))
+            )
+        )
+    ])
+        .then(([rs, ss]) => {
+            if (generation !== dataGeneration) return;
+            yearArchive = {
+                reservations: rs.docs.map((d) => ({ id: d.id, ...d.data() })),
+                sales: ss.docs.map((d) => ({ id: d.id, ...d.data() }))
+            };
+            yearArchiveLoading = null;
+            rebuildData();
+            renderReservationData();
+            if (searchInput.value.trim().length >= 2) renderSearch();
+        })
+        .catch((error) => {
+            if (generation !== dataGeneration) return;
+            yearArchiveLoading = null;
+            toastError(error, 'No se pudieron cargar los meses anteriores.');
+        });
+    return yearArchiveLoading;
+}
+
+// Lo que necesita meses anteriores a liveStart: REEMBOLSOS, VENTAS > ESTE
+// AÑO, el calendario parado antes de liveStart y el buscador.
+function maybeLoadArchive() {
+    if (!liveStart || yearArchive || yearArchiveLoading) return;
+    const view = activeView();
+    const date = $('#calendarDate').value || today();
+    const calendarStart = calendarMode === 'week' ? weekDates(date)[0] : date;
+    if (
+        view === 'reembolsos' ||
+        (view === 'ventas' && range === 'year') ||
+        (view === 'reservas' && calendarStart < liveStart) ||
+        searchInput.value.trim().length >= 2
+    ) {
+        ensureYearArchive();
+    }
 }
 
 const listenError = (label) => (error) => {
@@ -390,23 +500,21 @@ const listenError = (label) => (error) => {
 
 function listen() {
     stopListening();
-    const yearStart = startOfYear();
-    const yearStartDate = `${yearStart.getFullYear()}-01-01`;
-    unsubscribers.push(onSnapshot(query(collection(db, 'reservations'), where('date', '>=', yearStartDate)), (s) => {
-        reservations = s.docs.map((d) => ({ id: d.id, ...d.data() }));
+    liveStart = computeLiveStart();
+    unsubscribers.push(onSnapshot(query(collection(db, 'reservations'), where('date', '>=', liveStart)), (s) => {
+        liveReservations = s.docs.map((d) => ({ id: d.id, ...d.data() }));
         reservationsLoaded = true;
-        renderCalendar();
-        renderSales();
-        renderRefunds(reservations);
-        renderPendingBadge();
+        rebuildData();
+        renderReservationData();
     }, listenError('RESERVAS')));
     unsubscribers.push(onSnapshot(collection(db, 'rigs'), (s) => {
         rigs = s.docs.map((d) => ({ id: d.id, ...d.data() })).sort((a, b) => (a.order || 99) - (b.order || 99));
         renderRigs();
         renderCalendar();
     }, listenError('RIGS')));
-    unsubscribers.push(onSnapshot(query(collection(db, 'sales'), where('createdAt', '>=', Timestamp.fromDate(yearStart))), (s) => {
-        sales = s.docs.map((d) => ({ id: d.id, ...d.data() }));
+    unsubscribers.push(onSnapshot(query(collection(db, 'sales'), where('createdAt', '>=', localMidnight(liveStart))), (s) => {
+        liveSales = s.docs.map((d) => ({ id: d.id, ...d.data() }));
+        rebuildData();
         renderSales();
     }, listenError('VENTAS')));
     unsubscribers.push(onSnapshot(collection(db, 'products'), (snapshot) => {
@@ -421,6 +529,7 @@ function listen() {
         renderCalendar();
     }, listenError('BLOQUEOS')));
     loadSettings();
+    maybeLoadArchive();
 }
 
 /*
@@ -473,6 +582,12 @@ function renderCalendar() {
         return;
     }
     const date = $('#calendarDate').value || today();
+    maybeLoadArchive();
+    const calendarStart = calendarMode === 'week' ? weekDates(date)[0] : date;
+    if (yearArchiveLoading && calendarStart < liveStart) {
+        el.innerHTML = '<div class="calendar-loading">CARGANDO MESES ANTERIORES...</div>';
+        return;
+    }
     $('#todayBtn').classList.toggle(
         'active',
         calendarMode === 'day' ? date === today() : weekDates(date).includes(today())
@@ -638,6 +753,7 @@ function renderSearch() {
         searchResults.hidden = true;
         return;
     }
+    maybeLoadArchive();
     searchMatches = searchReservations(reservations, searchInput.value, { today: today() });
     searchResults.hidden = false;
     searchResults.innerHTML = searchMatches.length
@@ -649,7 +765,7 @@ function renderSearch() {
                 </button>`
               )
               .join('')
-        : '<div class="search-empty">Sin resultados este año.</div>';
+        : `<div class="search-empty">${yearArchiveLoading ? 'Buscando en meses anteriores...' : 'Sin resultados este año.'}</div>`;
     $$('[data-hit]').forEach((b) => (b.onclick = () => pickSearch(searchMatches[Number(b.dataset.hit)])));
 }
 
@@ -1233,6 +1349,7 @@ $$('[data-range]').forEach(
                 if (!$('#salesTo').value) $('#salesTo').value = today();
                 applyCustomRange();
             } else {
+                maybeLoadArchive();
                 renderSales();
             }
         })
@@ -1242,8 +1359,8 @@ $('#salesFrom').onchange = applyCustomRange;
 $('#salesTo').onchange = applyCustomRange;
 
 /*
- * Rango PERSONALIZADO. Si empieza antes del año en curso (lo que traen
- * los listeners), esos meses se leen aparte, una sola vez por cambio.
+ * Rango PERSONALIZADO. Si empieza antes de liveStart (lo que traen los
+ * listeners), esos meses se leen aparte, una sola vez por cambio.
  */
 let archiveRequest = 0;
 
@@ -1253,13 +1370,14 @@ async function applyCustomRange() {
         toast('La fecha final es anterior a la inicial.', 'error');
         return;
     }
-    const yearStartDate = `${new Date().getFullYear()}-01-01`;
+    // Lo anterior a liveStart no llega por los listeners: se lee aparte.
+    const boundary = liveStart || yearStartDate();
     const request = ++archiveRequest;
     archive = { reservations: [], sales: [] };
-    if (customRange.from && customRange.from < yearStartDate) {
+    if (customRange.from && customRange.from < boundary) {
         $('#salesTable').innerHTML = '<tr><td colspan="5">Cargando ventas anteriores...</td></tr>';
         try {
-            const until = customRange.to && customRange.to < yearStartDate ? customRange.to : addDays(yearStartDate, -1);
+            const until = customRange.to && customRange.to < boundary ? customRange.to : addDays(boundary, -1);
             const [y, m, d] = until.split('-').map(Number);
             const [rs, ss] = await Promise.all([
                 getDocs(query(collection(db, 'reservations'), where('date', '>=', customRange.from), where('date', '<=', until))),
@@ -1829,7 +1947,9 @@ async function openUserHistory(user) {
             ? `<p class="history-summary">${plural(list.length, 'RESERVA', 'RESERVAS')} · ${money(spent)} EN APROBADAS</p>${list
                   .map(
                       (r) => `<button type="button" class="history-item" data-history="${esc(r.id)}" ${
-                          reservations.some((x) => x.id === r.id) ? '' : 'disabled title="De un año anterior"'
+                          reservations.some((x) => x.id === r.id) || String(r.date) >= yearStartDate()
+                              ? ''
+                              : 'disabled title="De un año anterior"'
                       }>
                         <i class="dot ${esc(calendarStatus(r))}"></i>
                         <span><strong>${esc(fdate(r.date))} · ${esc(ftime(r.time))} · ${esc(r.duration || 1)} H</strong><small>${esc(r.code || r.id)} · ${esc(statusLabel(r))} · ${money(r.pricing?.total ?? r.total)}${
@@ -1839,7 +1959,14 @@ async function openUserHistory(user) {
                   )
                   .join('')}`
             : '<p class="history-summary">Sin reservas.</p>';
-        $$('[data-history]').forEach((b) => (b.onclick = () => openReservation(b.dataset.history)));
+        $$('[data-history]').forEach(
+            (b) =>
+                (b.onclick = async () => {
+                    // Las de meses anteriores a liveStart están en el archivo del año.
+                    if (!reservations.some((x) => x.id === b.dataset.history)) await ensureYearArchive();
+                    openReservation(b.dataset.history);
+                })
+        );
     } catch (error) {
         console.error('[USUARIOS]', error);
         const box = $('#userHistory');
