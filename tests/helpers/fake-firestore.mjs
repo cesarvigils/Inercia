@@ -67,6 +67,11 @@ export function createFakeFirestore(seed = {}) {
       // actually uses, in getLockedSlotIds) — the argument itself (normally
       // FieldPath.documentId()) is ignored, since there's only one thing it
       // could mean here.
+      // select() only trims the fields Firestore sends back; the fake keeps
+      // returning whole documents, which is a superset of what callers read.
+      select() {
+        return ref;
+      },
       orderBy() {
         idRange = idRange || {};
         return ref;
@@ -108,8 +113,11 @@ export function createFakeFirestore(seed = {}) {
   return {
     doc: docRef,
     collection: collectionRef,
+    // Like the Admin SDK, a trailing options object ({ fieldMask }) is
+    // allowed after the refs; it's ignored here.
     async getAll(...refs) {
-      return Promise.all(refs.map((ref) => ref.get()));
+      const docRefs = refs.filter((ref) => typeof ref?.get === 'function');
+      return Promise.all(docRefs.map((ref) => ref.get()));
     },
     async runTransaction(callback) {
       const transaction = {

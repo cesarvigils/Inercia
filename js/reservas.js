@@ -267,7 +267,15 @@ async function api(
      * Firebase ID Token.
      */
 
-    if (currentUser) {
+    /*
+     * calendar y config son públicos e iguales para todos. Sin el
+     * Authorization el CDN de Vercel puede servirlos desde su caché
+     * (s-maxage): con el token, cada visita de un cliente con sesión
+     * volvía a correr las ~10 consultas de candados del calendario en
+     * Firestore. Esos endpoints nunca leyeron el usuario.
+     */
+
+    if (currentUser && options.auth !== false) {
 
         const token =
             await currentUser
@@ -745,7 +753,8 @@ async function loadCalendar() {
             await api(
                 `/api/reservations/calendar?duration=${encodeURIComponent(
                     duration
-                )}`
+                )}`,
+                { auth: false }
             );
 
     } catch (
@@ -1493,7 +1502,8 @@ async function loadConfig() {
 
     const data =
         await api(
-            endpoint
+            endpoint,
+            { auth: false }
         );
 
 

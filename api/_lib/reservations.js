@@ -323,12 +323,18 @@ export async function claimSlots(transaction, lockRefs, uid){
  */
 export async function getLockedSlotIds(date){
   return cached(`locks:${date}`, async () => {
+    // Only the fields isLockActive() and findBlockingLocks() look at: the
+    // read count is the same, but every lock (and, below, every reservation
+    // it points to) used to come back whole, and that download is billed as
+    // Firestore egress ($9.63 of the November 2026 bill). The lock and
+    // reservation logic itself is unchanged.
     const snap = await adminDb.collection('reservationLocks')
+      .select('reservationId', 'expiresAt')
       .orderBy(FieldPath.documentId())
       .startAt(`${date}_`)
       .endAt(`${date}_`)
       .get();
-    const { blocking } = await findBlockingLocks(snap.docs, { getAll: (...refs) => adminDb.getAll(...refs) });
+    const { blocking } = await findBlockingLocks(snap.docs, { getAll: (...refs) => adminDb.getAll(...refs, { fieldMask: ['status'] }) });
     return new Set(blocking.map(d => d.id));
   }, 15_000);
 }
