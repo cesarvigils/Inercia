@@ -36,7 +36,7 @@
                     ><button class="nav" data-view="reembolsos" data-title="REEMBOLSOS">REEMBOLSOS</button
                     ><button class="nav" data-view="configuracion" data-title="CONFIGURACIÓN">CONFIGURACIÓN</button>
                 </nav>
-                <div class="user"><div id="botStatus" class="bot-status" data-state="off" hidden><i></i><span class="bot-status-label">BOT</span></div><span id="adminEmail"></span><button id="logoutBtn">CERRAR SESIÓN</button></div>
+                <div class="user"><button id="botStatus" type="button" class="bot-status" data-state="off" hidden><i></i><span class="bot-status-label">BOT</span></button><span id="adminEmail"></span><button id="logoutBtn">CERRAR SESIÓN</button></div>
             </aside>
             <main>
                 <header class="top">
@@ -206,6 +206,18 @@
                             <div class="hours-head"><span>DÍA</span><span></span><span>ABRE</span><span>CIERRA</span></div>
                             <div id="hoursTable" class="hours-table"></div>
                             <button class="primary" type="submit">GUARDAR HORARIO</button>
+                        </form>
+                        <form id="botConfigForm" class="card bot-config">
+                            <span class="eyebrow">BOT DE WHATSAPP</span>
+                            <h3>MENSAJES AUTOMÁTICOS</h3>
+                            <p class="settings-description">Aplican al momento en el bot, sin reiniciarlo. Para ver su estado tocá el punto de BOT en el menú.</p>
+                            <div class="bot-config-row"><label class="check"><input type="checkbox" data-bot="reminders.enabled">RECORDATORIO</label><label class="bot-config-num"><input type="number" min="15" max="1440" step="1" data-bot="reminders.minutesBefore" aria-label="Minutos antes de la sesión"><span>MIN ANTES</span></label></div>
+                            <div class="bot-config-row"><label class="check"><input type="checkbox" data-bot="thanks.enabled">AGRADECIMIENTO</label><label class="bot-config-num"><input type="number" min="5" max="720" step="1" data-bot="thanks.minutesAfter" aria-label="Minutos después de terminar"><span>MIN DESPUÉS</span></label></div>
+                            <div class="bot-config-row"><label class="check"><input type="checkbox" data-bot="autoReply.enabled">RESPUESTAS AUTOMÁTICAS</label><label class="bot-config-num"><input type="number" min="1" max="120" step="1" data-bot="autoReply.minutes" aria-label="Minutos sin respuesta"><span>MIN SIN RESPUESTA</span></label></div>
+                            <div class="bot-config-row"><label class="check"><input type="checkbox" data-bot="pendingNudge.enabled">AVISO DE PENDIENTES AL GRUPO</label><label class="bot-config-num"><input type="number" min="5" max="720" step="1" data-bot="pendingNudge.minutes" aria-label="Minutos sin aprobar"><span>MIN SIN APROBAR</span></label></div>
+                            <div class="bot-config-row"><label class="check"><input type="checkbox" data-bot="tomorrowSummary.enabled">RESUMEN DE MAÑANA AL GRUPO</label><label class="bot-config-num"><input type="time" data-bot="tomorrowSummary.time" aria-label="Hora del resumen"><span>HORA</span></label></div>
+                            <p class="settings-description">Recordatorio: solo a reservas hechas desde el día anterior. Agradecimiento: nunca a un no-show. Respuestas automáticas: horarios, precios y ubicación, si nadie de Inercia contesta antes.</p>
+                            <button class="primary" type="submit">GUARDAR AJUSTES DEL BOT</button>
                         </form>
                     </div>
                     <div class="card lockdown-card">

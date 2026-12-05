@@ -12,4 +12,12 @@ service cloud.firestore { match /databases/{database}/documents {
   match /sales/{id}{ allow read,write: if isAdmin(); }
   match /products/{id}{ allow read,write: if isAdmin(); }
   match /settings/{id}{ allow read,write: if isAdmin(); }
+  // BOT DE WHATSAPP: settings/botStatus (lo escribe el bot) y settings/botConfig
+  // entran en la regla de settings. Ordenes al bot: el panel solo crea
+  // "pending" de tipos conocidos y puede cancelar una que el bot no tomo.
+  match /botCommands/{id}{
+    allow read: if isAdmin();
+    allow create: if isAdmin() && request.resource.data.status == 'pending' && request.resource.data.type in ['restart', 'test'];
+    allow update: if isAdmin() && resource.data.status == 'pending' && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status']) && request.resource.data.status == 'cancelled';
+  }
 }}

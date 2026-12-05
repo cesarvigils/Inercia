@@ -51,6 +51,18 @@ export function botStatusView(data, now = Date.now()) {
         return { state: 'off', label: `BOT APAGADO · ${ago(age)}`, title: `Último latido ${ago(age)}${version}` };
     }
 
+    if (data.whatsappState === 'stopped') {
+        return { state: 'off', label: 'BOT APAGADO', title: `El bot se cerró ${ago(Math.max(age, 60000))}${version}` };
+    }
+
+    if (data.whatsappState === 'qr') {
+        return { state: 'warn', label: 'BOT: ESCANEAR QR', title: `WhatsApp pide vincular el teléfono. Tocá para ver el QR${version}` };
+    }
+
+    if (data.whatsappState === 'connecting') {
+        return { state: 'warn', label: 'BOT: CONECTANDO…', title: `El bot está abriendo WhatsApp${version}` };
+    }
+
     if (data.whatsapp === false) {
         return { state: 'warn', label: 'BOT: WHATSAPP DESCONECTADO', title: `El bot corre pero WhatsApp no está conectado${version}` };
     }
@@ -61,9 +73,10 @@ export function botStatusView(data, now = Date.now()) {
 /**
  * Engancha el indicador. `subscribe(onData, onError)` envuelve el onSnapshot
  * de settings/botStatus (así este archivo no depende de Firebase y se prueba
- * en node). Devuelve una función para soltarlo.
+ * en node). onChange(data) recibe cada actualización (la tarjeta BOT).
+ * Devuelve una función para soltarlo.
  */
-export function watchBotStatus(element, subscribe) {
+export function watchBotStatus(element, subscribe, onChange = () => {}) {
     let latest = null;
 
     const paint = () => {
@@ -77,8 +90,8 @@ export function watchBotStatus(element, subscribe) {
     paint();
 
     const unsubscribe = subscribe(
-        (data) => { latest = data; paint(); },
-        (error) => { latest = error?.code === 'permission-denied' ? { denied: true } : null; paint(); }
+        (data) => { latest = data; paint(); onChange(latest); },
+        (error) => { latest = error?.code === 'permission-denied' ? { denied: true } : null; paint(); onChange(latest); }
     );
     // Sin latidos nuevos, el punto igual tiene que pasar a rojo solo.
     const timer = setInterval(paint, 30_000);

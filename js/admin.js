@@ -60,6 +60,8 @@ import {
 
 import { esc, safeUrl } from './html-safety.js';
 import { watchBotStatus } from './bot-status.js';
+import { createBotPanel } from './bot-panel.js';
+import { buildBotConfigPayload, readBotConfig, whatsappChips } from './bot-panel-logic.js';
 
 import { renderRefunds, setupRefunds } from './refunds-view.js';
 import {
@@ -188,6 +190,24 @@ const today = () => {
     const d = new Date();
     return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 };
+
+/* =========================================================
+   TARJETA BOT (tocar el punto de estado del menu)
+   ========================================================= */
+
+const botPanel = createBotPanel({
+    db,
+    fs: { addDoc, collection, deleteField, doc, onSnapshot, serverTimestamp, updateDoc },
+    getReservations: () => reservations,
+    today,
+    userEmail: () => currentUser?.email || '',
+    modal,
+    toast,
+    confirmDialog,
+    withBusy
+});
+
+document.querySelector('#botStatus').onclick = () => botPanel.open();
 
 const ftime = (v) => {
     if (!v) return 'N/D';
@@ -434,6 +454,7 @@ function renderReservationData() {
     renderSales();
     renderRefunds(reservations);
     renderPendingBadge();
+    botPanel.refresh();
 }
 
 /*
@@ -537,7 +558,7 @@ function listen() {
         doc(db, 'settings', 'botStatus'),
         (snapshot) => onData(snapshot.exists() ? snapshot.data() : null),
         (error) => { console.error('[BOT]', error); onError(error); }
-    )));
+    ), (data) => botPanel.update(data)));
     loadSettings();
     maybeLoadArchive();
 }
@@ -882,6 +903,7 @@ async function openReservation(id) {
                 .map((x) => `<div class="detail"><span>${x[0]}</span><strong>${esc(x[1] || 'N/D')}</strong></div>`)
                 .join('')}
         </div>
+        ${whatsappChipsHtml(r)}
         ${contactLinksHtml({ phone, email: c.email, message })}
         <div class="receipt" id="receiptBox">CARGANDO COMPROBANTE...</div>
         <div class="actions delete-row"><button id="deleteReservation" class="danger">ELIMINAR RESERVA</button></div>
@@ -968,6 +990,23 @@ async function removeReservation(r, button) {
             button.textContent = 'ELIMINAR RESERVA';
         }
     }
+}
+
+// Que le mando el bot de WhatsApp al cliente (pasa el mouse para ver el detalle).
+function whatsappChipsHtml(r) {
+    const chips = whatsappChips(r);
+    const icon = (state) => (state === 'sent' ? '✓' : state === 'failed' ? '✕' : '…');
+    return `<div class="wa-status">
+        <span>WHATSAPP AL CLIENTE</span>
+        <div class="wa-chips">${
+            chips.length
+                ? chips
+                      .map((chip) => `<b class="wa-chip ${esc(chip.state)}" title="${esc(chip.title)}">${icon(chip.state)} ${esc(chip.label)}</b>`)
+                      .join('')
+                : '<em>Todavía no se le mandó nada.</em>'
+        }</div>
+        ${chips.some((chip) => chip.state === 'failed') ? '<small>Para reintentar: tocá el punto de BOT en el menú, sección MENSAJES FALLIDOS.</small>' : ''}
+    </div>`;
 }
 
 function closeDrawer() {
@@ -1631,6 +1670,7 @@ function closeModal() {
 }
 
 $('#modalClose').onclick = closeModal;
+
 $('#modalBackdrop').onclick = (e) => {
     if (e.target === $('#modalBackdrop')) closeModal();
 };
@@ -1680,7 +1720,55 @@ async function loadSettings() {
     renderSettingsForms();
     renderRigs();
     renderCalendar();
+    loadBotConfig();
 }
+
+/* ---------- BOT DE WHATSAPP (settings/botConfig) ---------- */
+
+const botField = (path) => document.querySelector(`#botConfigForm [data-bot="${path}"]`);
+
+function renderBotConfigForm(config) {
+    for (const [section, values] of Object.entries(config)) {
+        for (const [key, value] of Object.entries(values)) {
+            const input = botField(`${section}.${key}`);
+            if (!input) continue;
+            if (input.type === 'checkbox') input.checked = value;
+            else input.value = value;
+        }
+    }
+}
+
+async function loadBotConfig() {
+    let raw = {};
+    try {
+        const snapshot = await getDoc(doc(db, 'settings', 'botConfig'));
+        raw = snapshot.exists() ? snapshot.data() : {};
+    } catch (error) {
+        console.error('[BOT]', error);
+        if (error?.code === 'permission-denied') {
+            toast('Las reglas de Firestore no dejan leer los ajustes del bot (settings/botConfig).', 'error');
+        }
+    }
+    renderBotConfigForm(readBotConfig(raw));
+}
+
+document.querySelector('#botConfigForm').onsubmit = async (e) => {
+    e.preventDefault();
+    const form = {};
+    document.querySelectorAll('#botConfigForm [data-bot]').forEach((input) => {
+        const [section, key] = input.dataset.bot.split('.');
+        form[section] = form[section] || {};
+        form[section][key] = input.type === 'checkbox' ? input.checked : input.value;
+    });
+    const { payload, error } = buildBotConfigPayload(form);
+    if (error) return toast(error, 'error');
+    await withBusy(
+        e.currentTarget.querySelector('button[type="submit"]'),
+        'GUARDANDO...',
+        () => setDoc(doc(db, 'settings', 'botConfig'), { ...payload, updatedAt: serverTimestamp() }, { merge: true }),
+        { success: 'Ajustes del bot guardados. Ya aplican.', error: 'No se pudieron guardar los ajustes del bot.' }
+    );
+};
 
 $('#pricingForm').onsubmit = async (e) => {
     e.preventDefault();
