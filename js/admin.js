@@ -56,6 +56,7 @@ import {
 } from './reservation-writes.js';
 
 import { esc, safeUrl } from './html-safety.js';
+import { watchBotStatus } from './bot-status.js';
 
 import { renderRefunds, setupRefunds } from './refunds-view.js';
 import {
@@ -528,6 +529,11 @@ function listen() {
         renderLockdowns();
         renderCalendar();
     }, listenError('BLOQUEOS')));
+    unsubscribers.push(watchBotStatus($('#botStatus'), (onData, onError) => onSnapshot(
+        doc(db, 'settings', 'botStatus'),
+        (snapshot) => onData(snapshot.exists() ? snapshot.data() : null),
+        (error) => { console.error('[BOT]', error); onError(error); }
+    )));
     loadSettings();
     maybeLoadArchive();
 }

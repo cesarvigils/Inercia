@@ -338,6 +338,49 @@ h3 {
     white-space: nowrap;
 }
 
+.user .bot-status {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+
+    margin-bottom: 10px;
+}
+
+.user .bot-status[hidden] {
+    display: none;
+}
+
+.user .bot-status i {
+    flex: none;
+
+    width: 9px;
+    height: 9px;
+
+    border-radius: 50%;
+    background: #e5484d;
+    box-shadow: 0 0 0 3px rgba(229, 72, 77, .18);
+}
+
+.user .bot-status[data-state="ok"] i {
+    background: #30a46c;
+    box-shadow: 0 0 0 3px rgba(48, 164, 108, .18);
+}
+
+.user .bot-status[data-state="warn"] i {
+    background: #f5d90a;
+    box-shadow: 0 0 0 3px rgba(245, 217, 10, .18);
+}
+
+.user .bot-status span {
+    margin: 0;
+
+    color: #999;
+
+    font-family: var(--display);
+    font-size: 13px;
+    letter-spacing: .5px;
+}
+
 .user button {
     padding: 0;
 
