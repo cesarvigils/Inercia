@@ -28,3 +28,7 @@ test('rojo si nunca reportó', () => {
   assert.equal(botStatusView(null, NOW).state, 'off');
   assert.equal(botStatusView({}, NOW).label, 'BOT: SIN DATOS');
 });
+
+test('sin permiso en las reglas: lo dice en vez de "sin datos"', () => {
+  assert.equal(botStatusView({ denied: true }, NOW).label, 'BOT: SIN PERMISO');
+});

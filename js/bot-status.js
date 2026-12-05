@@ -30,6 +30,14 @@ function ago(ms) {
 }
 
 export function botStatusView(data, now = Date.now()) {
+    if (data?.denied) {
+        return {
+            state: 'off',
+            label: 'BOT: SIN PERMISO',
+            title: 'Las reglas de Firestore no dejan leer settings/botStatus. Ver README: Indicador del bot de WhatsApp.'
+        };
+    }
+
     const lastSeen = millis(data?.lastSeen);
 
     if (!lastSeen) {
@@ -70,7 +78,7 @@ export function watchBotStatus(element, subscribe) {
 
     const unsubscribe = subscribe(
         (data) => { latest = data; paint(); },
-        () => { latest = null; paint(); }
+        (error) => { latest = error?.code === 'permission-denied' ? { denied: true } : null; paint(); }
     );
     // Sin latidos nuevos, el punto igual tiene que pasar a rojo solo.
     const timer = setInterval(paint, 30_000);

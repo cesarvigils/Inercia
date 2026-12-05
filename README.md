@@ -30,6 +30,21 @@ El panel intenta: `payment.receiptUrl`, `payment.proofUrl`, `confirmation.receip
 ## Seguridad
 No uses una lista de UIDs solo en frontend. Las reglas incluidas verifican `adminUsers/{uid}`. Integralas con tus reglas actuales en vez de borrar reglas públicas que ya necesite la web principal.
 
+## Indicador del bot de WhatsApp
+
+Abajo en el menú: verde (en línea), amarillo (WhatsApp desconectado), rojo
+(sin latido hace más de 5 min). Lo lee de `settings/botStatus`, que el bot
+escribe cada 2 minutos. Si dice **BOT: SIN PERMISO**, las reglas publicadas en
+Firebase no dejan leer ese documento; agregá esto dentro de
+`match /databases/{database}/documents { ... }` en Firestore → Reglas:
+
+```
+match /settings/botStatus {
+  allow read: if request.auth != null
+    && get(/databases/$(database)/documents/adminUsers/$(request.auth.uid)).data.enabled == true;
+}
+```
+
 ## admin.inerciahn.com
 Si este folder está dentro del proyecto principal, configurá el dominio `admin.inerciahn.com` en Vercel. Para que el subdominio sirva directamente este panel sin `/admin`, lo más limpio es crear un proyecto Vercel separado usando `admin` como Root Directory.
 
