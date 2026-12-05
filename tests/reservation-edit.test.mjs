@@ -385,3 +385,100 @@ test('an approved reservation is refused the same as a pending one when its new 
   assert.equal(fake.get('reservations', 'res-1').time, '15:00');
   assert.equal(fake.get('reservations', 'res-1').payment.method, 'paypal');
 });
+
+/* ============================================================
+   CLIENTE: nombre / teléfono / correo, y ELIMINAR
+   ============================================================ */
+
+import { DELETE_FIELD } from './helpers/fake-firestore.mjs';
+import { deleteReservation } from '../js/reservation-writes.js';
+import { planCustomerUpdate, reservationLockIds } from '../js/reservation-logic.js';
+
+test('planCustomerUpdate: cambiar el teléfono escribe phone y phoneNumber (el bot lee phoneNumber primero)', () => {
+  const plan = planCustomerUpdate(
+    { status: 'approved', customer: { name: 'Ana', phoneNumber: '1111-0000', email: 'a@b.hn' } },
+    { name: ' Ana ', phone: '9999-8888', email: 'a@b.hn' }
+  );
+  assert.deepEqual(plan.set, { 'customer.phone': '9999-8888', 'customer.phoneNumber': '9999-8888' });
+  assert.deepEqual(plan.remove, []);
+  assert.equal(plan.phoneChanged, true);
+});
+
+test('planCustomerUpdate: sin cambios no escribe nada', () => {
+  const plan = planCustomerUpdate(
+    { customer: { name: 'Ana', phone: '9999-8888' } },
+    { name: 'Ana', phone: '9999-8888', email: '' }
+  );
+  assert.deepEqual(plan.set, {});
+  assert.equal(plan.phoneChanged, false);
+});
+
+test('planCustomerUpdate: si el WhatsApp había fallado, al corregir el número vuelve a la cola', () => {
+  const approved = planCustomerUpdate(
+    { status: 'approved', customer: { name: 'Ana', phone: '1111' }, confirmation: { whatsapp: { pendingStatus: 'failed', approvedStatus: 'failed' } } },
+    { name: 'Ana', phone: '+504 9999-8888' }
+  );
+  assert.equal(approved.set['confirmation.whatsapp.approvedStatus'], 'pending');
+  assert.equal(approved.set['confirmation.whatsapp.pendingStatus'], undefined, 'ya está aprobada: el aviso de recibida no aplica');
+  assert.ok(approved.remove.includes('confirmation.whatsapp.approvedStatusError'));
+  assert.ok(approved.remove.includes('confirmation.whatsapp.approvedStatusAttempts'));
+
+  const pending = planCustomerUpdate(
+    { status: 'pending', customer: { name: 'Ana', phone: '1111' }, confirmation: { whatsapp: { pendingStatus: 'failed' } } },
+    { name: 'Ana', phone: '9999-8888' }
+  );
+  assert.equal(pending.set['confirmation.whatsapp.pendingStatus'], 'pending');
+
+  // Borrar el número no reintenta (no hay a dónde mandar).
+  const cleared = planCustomerUpdate(
+    { status: 'approved', customer: { name: 'Ana', phone: '1111' }, confirmation: { whatsapp: { approvedStatus: 'failed' } } },
+    { name: 'Ana', phone: '' }
+  );
+  assert.equal(cleared.set['customer.phone'], null);
+  assert.deepEqual(cleared.remove, []);
+});
+
+test('planCustomerUpdate: valida nombre, teléfono y correo', () => {
+  assert.match(planCustomerUpdate({}, { name: '  ', phone: '9999-8888' }).error, /nombre/);
+  assert.match(planCustomerUpdate({}, { name: 'Ana', phone: '999' }).error, /teléfono/);
+  assert.match(planCustomerUpdate({}, { name: 'Ana', phone: '9999-8888', email: 'no-es-correo' }).error, /correo/);
+  assert.equal(planCustomerUpdate({}, { name: 'Ana', phone: '', email: '' }).error, undefined);
+});
+
+test('saveReservationEdit: guarda el cliente nuevo y borra los rastros del fallo', async () => {
+  const { fake, reservation } = seeded({
+    reservation: { status: 'approved', customer: { name: 'Ana', phone: '1111' }, confirmation: { whatsapp: { approvedStatus: 'failed', approvedStatusError: 'x' } } }
+  });
+  const customerUpdate = planCustomerUpdate(reservation, { name: 'Ana María', phone: '9999-8888', email: '' });
+
+  await saveReservationEdit(fake.deps, edit(reservation, { customerUpdate }));
+
+  const saved = fake.get('reservations', reservation.id);
+  assert.equal(saved['customer.name'], 'Ana María');
+  assert.equal(saved['customer.phoneNumber'], '9999-8888');
+  assert.equal(saved['confirmation.whatsapp.approvedStatus'], 'pending');
+  assert.equal(saved['confirmation.whatsapp.approvedStatusError'], DELETE_FIELD);
+});
+
+test('deleteReservation: borra la reserva y SOLO sus locks', async () => {
+  const { fake, reservation } = seeded({ extraLocks: { [`${WEDNESDAY}_1530_std-1`]: lockDoc({ reservationId: 'someone-else' }) } });
+  assert.deepEqual(reservationLockIds(reservation, ['std-1']), [`${WEDNESDAY}_1500_std-1`, `${WEDNESDAY}_1530_std-1`]);
+
+  const { released } = await deleteReservation(fake.deps, { reservation, rigIds: ['std-1'], uid: 'admin-uid' });
+
+  assert.equal(fake.get('reservations', reservation.id), undefined);
+  assert.equal(released, 1, 'el lock de 15:30 es de otra reserva');
+  assert.equal(fake.get('reservationLocks', `${WEDNESDAY}_1500_std-1`), undefined);
+  assert.equal(fake.get('reservationLocks', `${WEDNESDAY}_1530_std-1`).reservationId, 'someone-else');
+});
+
+test('deleteReservation: modo cancelar (si las reglas no dejan borrar) libera el horario igual', async () => {
+  const { fake, reservation } = seeded();
+  await deleteReservation(fake.deps, { reservation, rigIds: ['std-1'], uid: 'admin-uid', mode: 'cancel' });
+
+  const saved = fake.get('reservations', reservation.id);
+  assert.equal(saved.status, 'cancelled');
+  assert.equal(saved['confirmation.status'], 'cancelled');
+  assert.equal(saved['confirmation.cancelledBy'], 'admin-uid');
+  assert.deepEqual(fake.ids('reservationLocks').filter((id) => id.endsWith('_std-1') && id.startsWith(WEDNESDAY)), []);
+});

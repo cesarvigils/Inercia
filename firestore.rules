@@ -5,7 +5,8 @@ service cloud.firestore { match /databases/{database}/documents {
   match /adminUsers/{uid}{ allow read: if signedIn() && request.auth.uid == uid; allow write: if false; }
   // USUARIOS: el panel lista todos los perfiles para mostrar la reputación. Solo lectura.
   match /users/{uid}{ allow read: if isAdmin(); }
-  match /reservations/{id}{ allow read,create,update: if isAdmin(); }
+  // delete: ELIMINAR RESERVA del panel (libera el horario y la borra).
+  match /reservations/{id}{ allow read,create,update,delete: if isAdmin(); }
   match /reservationLocks/{id}{ allow read,create,update,delete: if isAdmin(); }
   match /rigs/{id}{ allow read,write: if isAdmin(); }
   match /sales/{id}{ allow read,write: if isAdmin(); }

@@ -26,7 +26,8 @@ import {
     writeBatch,
     runTransaction,
     Timestamp,
-    orderBy
+    orderBy,
+    deleteField
 } from 'firebase/firestore';
 
 import {
@@ -39,6 +40,7 @@ import {
     normalizeRigType,
     paymentOptionsFor,
     rigNumber,
+    planCustomerUpdate,
     takenRigIds
 } from './reservation-logic.js';
 
@@ -52,7 +54,8 @@ import {
 
 import {
     createManualReservation,
-    saveReservationEdit
+    saveReservationEdit,
+    deleteReservation
 } from './reservation-writes.js';
 
 import { esc, safeUrl } from './html-safety.js';
@@ -116,6 +119,7 @@ const firestore = {
     collection,
     runTransaction,
     serverTimestamp,
+    deleteField,
     timestampFromDate: (date) => Timestamp.fromDate(date)
 };
 
@@ -880,6 +884,7 @@ async function openReservation(id) {
         </div>
         ${contactLinksHtml({ phone, email: c.email, message })}
         <div class="receipt" id="receiptBox">CARGANDO COMPROBANTE...</div>
+        <div class="actions delete-row"><button id="deleteReservation" class="danger">ELIMINAR RESERVA</button></div>
         ${
             /*
              * EDITAR queda disponible en pending Y approved: una reserva
@@ -907,6 +912,7 @@ async function openReservation(id) {
     $('#reject')?.addEventListener('click', (e) => reject(r, e.currentTarget));
     $('#editReservation')?.addEventListener('click', () => openEditReservation(r));
     $('#noShowBtn')?.addEventListener('click', (e) => toggleNoShow(r, e.currentTarget));
+    $('#deleteReservation')?.addEventListener('click', (e) => removeReservation(r, e.currentTarget));
 
     // El comprobante se carga con el panel ya abierto: getDownloadURL puede
     // tardar, y antes el panel no aparecía hasta que respondía.
@@ -918,6 +924,50 @@ async function openReservation(id) {
               r.paymentProof?.contentType?.startsWith('image/') ? `<img src="${esc(url)}" alt="Comprobante de pago">` : ''
           }<a href="${esc(url)}" target="_blank" rel="noopener noreferrer">VER COMPROBANTE COMPLETO</a>`
         : 'SIN COMPROBANTE ADJUNTO';
+}
+
+/*
+ * ELIMINAR: libera sus horarios y la borra. Si las reglas de Firestore no
+ * permiten borrar reservas, la deja CANCELADA (el horario queda libre
+ * igual) y lo avisa.
+ */
+async function removeReservation(r, button) {
+    const answer = await confirmDialog({
+        title: '¿ELIMINAR RESERVA?',
+        message: `${r.code || ''} · ${r.customer?.name || 'Cliente'} · ${fdate(r.date)} ${ftime(r.time)}. Se libera el horario para volver a reservarlo. No se puede deshacer.`,
+        confirmLabel: 'ELIMINAR',
+        danger: true
+    });
+    if (!answer) return;
+
+    const rigIds = [...new Set([
+        ...rigs.filter((rig) => hasRig(r, rig)).map((rig) => rig.id),
+        ...rr(r).map((x) => (typeof x === 'string' ? x : x.id || x.rigId)).filter(Boolean)
+    ])];
+    const input = { reservation: r, rigIds, uid: auth.currentUser.uid };
+
+    if (button) {
+        button.disabled = true;
+        button.textContent = 'ELIMINANDO...';
+    }
+
+    try {
+        try {
+            await deleteReservation(firestore, { ...input, mode: 'delete' });
+            toast(`Reserva ${r.code || ''} eliminada. El horario quedó libre.`, 'ok');
+        } catch (error) {
+            if (error?.code !== 'permission-denied') throw error;
+            await deleteReservation(firestore, { ...input, mode: 'cancel' });
+            toast(`Reserva ${r.code || ''} cancelada y horario liberado. (Las reglas de Firestore no permiten borrarla del todo.)`, 'ok', 6000);
+        }
+        closeDrawer();
+    } catch (error) {
+        toastError(error, 'No se pudo eliminar la reserva.');
+        if (button?.isConnected) {
+            button.disabled = false;
+            button.textContent = 'ELIMINAR RESERVA';
+        }
+    }
 }
 
 function closeDrawer() {
@@ -1095,6 +1145,11 @@ function openEditReservation(r) {
         <h2>EDITAR RESERVA</h2>
         <form id="editReservationForm">
             <div class="form-row">
+                <label>CLIENTE<input id="erName" value="${esc(r.customer?.name || '')}" required autocomplete="off"></label>
+                <label>TELÉFONO<input id="erPhone" type="tel" value="${esc(r.customer?.phoneNumber || r.customer?.phone || '')}" placeholder="9999-8888" autocomplete="off"></label>
+            </div>
+            <label>CORREO<input id="erEmail" type="email" value="${esc(r.customer?.email || '')}" autocomplete="off"></label>
+            <div class="form-row">
                 <label>FECHA<input id="erDate" type="date" value="${esc(r.date)}" required></label>
                 <label>HORA<select id="erTime" required>${timeOptionsHtml(r.time)}</select></label>
             </div>
@@ -1125,6 +1180,12 @@ function openEditReservation(r) {
         event.preventDefault();
         const { subtotal, tuesdayDiscount, total, selectedRigs } = form.calculate();
         if (!selectedRigs.length) return toast('Seleccioná al menos un simulador.', 'error');
+        const customerUpdate = planCustomerUpdate(r, {
+            name: $('#erName').value,
+            phone: $('#erPhone').value,
+            email: $('#erEmail').value
+        });
+        if (customerUpdate.error) return toast(customerUpdate.error, 'error');
 
         const ok = await withBusy(
             event.currentTarget.querySelector('button[type="submit"]'),
@@ -1139,9 +1200,15 @@ function openEditReservation(r) {
                     selectedRigs,
                     paymentMethod: $('#erPayment').value,
                     pricing: { subtotal, tuesdayDiscount, total },
-                    uid: auth.currentUser.uid
+                    uid: auth.currentUser.uid,
+                    customerUpdate
                 }),
-            { success: 'Cambios guardados.', error: 'No se pudieron guardar los cambios.' }
+            {
+                success: customerUpdate.remove.length
+                    ? 'Cambios guardados. El bot vuelve a mandarle el WhatsApp al número nuevo.'
+                    : 'Cambios guardados.',
+                error: 'No se pudieron guardar los cambios.'
+            }
         );
         if (ok) {
             closeModal();

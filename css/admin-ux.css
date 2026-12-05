@@ -806,3 +806,10 @@ tr.clickable:focus-visible {
         max-width: none;
     }
 }
+
+/* ELIMINAR RESERVA: separado de las acciones normales para no tocarlo sin querer. */
+.delete-row {
+    margin-top: 18px;
+    padding-top: 16px;
+    border-top: 1px solid var(--border);
+}

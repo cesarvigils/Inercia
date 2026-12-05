@@ -21,6 +21,9 @@ function fakeTimestamp(date) {
   };
 }
 
+// Marca de deleteField() para revisar en los tests.
+export const DELETE_FIELD = { __deleteField: true };
+
 export function createFakeFirestore(seed = {}) {
   // { collectionName: Map<docId, data> }
   const store = new Map();
@@ -121,6 +124,7 @@ export function createFakeFirestore(seed = {}) {
       collection,
       runTransaction,
       serverTimestamp: () => SERVER_TIMESTAMP,
+      deleteField: () => DELETE_FIELD,
       timestampFromDate: fakeTimestamp
     },
 

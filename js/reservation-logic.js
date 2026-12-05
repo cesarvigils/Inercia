@@ -332,3 +332,72 @@ export function takenRigIds({ reservation, currentRigIds = [], reservations = []
             .map((rig) => rig.id)
     );
 }
+
+
+/*
+ * CLIENTE en EDITAR RESERVA: nombre, teléfono y correo.
+ *
+ * El bot de WhatsApp lee customer.phoneNumber antes que customer.phone,
+ * así que al cambiar el número se guardan los dos (si no, el bot seguiría
+ * usando el viejo). Si el mensaje de WhatsApp de esta reserva había
+ * fallado (casi siempre por un número malo), vuelve a la cola del bot.
+ *
+ * Devuelve { set, remove } (remove = campos a borrar con deleteField) o
+ * { error }.
+ */
+export function planCustomerUpdate(reservation, { name, phone, email } = {}) {
+    const current = reservation?.customer || {};
+    const cleanName = String(name ?? '').trim();
+    const cleanPhone = String(phone ?? '').trim();
+    const cleanEmail = String(email ?? '').trim();
+
+    if (!cleanName) return { error: 'El nombre del cliente no puede quedar vacío.' };
+
+    const digits = cleanPhone.replace(/\D/g, '');
+    if (cleanPhone && (digits.length < 8 || digits.length > 15)) {
+        return { error: 'Revisá el teléfono: tiene que tener entre 8 y 15 dígitos (ej. 9999-8888 o +504 9999-8888).' };
+    }
+
+    if (cleanEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+        return { error: 'Revisá el correo del cliente.' };
+    }
+
+    const set = {};
+    const remove = [];
+    const oldPhone = String(current.phoneNumber || current.phone || '').trim();
+    const phoneChanged = cleanPhone !== oldPhone;
+
+    if (cleanName !== String(current.name || '')) set['customer.name'] = cleanName;
+    if (cleanEmail !== String(current.email || '')) set['customer.email'] = cleanEmail || null;
+
+    if (phoneChanged) {
+        set['customer.phone'] = cleanPhone || null;
+        set['customer.phoneNumber'] = cleanPhone || null;
+
+        const whatsapp = reservation?.confirmation?.whatsapp || {};
+        const requeue = [];
+        if (reservation?.status === 'pending' && whatsapp.pendingStatus === 'failed') requeue.push('pendingStatus');
+        if (reservation?.status === 'approved' && whatsapp.approvedStatus === 'failed') requeue.push('approvedStatus');
+
+        if (cleanPhone) {
+            for (const field of requeue) {
+                const base = `confirmation.whatsapp.${field}`;
+                set[base] = 'pending';
+                remove.push(...['Error', 'Attempts', 'RetryAt', 'FailedAt', 'ClaimedAt'].map((suffix) => `${base}${suffix}`));
+            }
+        }
+    }
+
+    return { set, remove, phoneChanged };
+}
+
+/*
+ * Locks (reservationLocks) que tiene una reserva, para liberarlos al
+ * eliminarla. rigIds: los rigs del calendario que tiene la reserva.
+ */
+export function reservationLockIds(reservation, rigIds = []) {
+    if (!reservation?.date || !reservation?.time) return [];
+    const start = hm(reservation.time);
+    const end = start + (Number(reservation.duration) || 1) * 60;
+    return [...new Set(rigIds.filter(Boolean))].flatMap((rigId) => slotIds(reservation.date, start, end, rigId));
+}

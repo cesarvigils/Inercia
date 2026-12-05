@@ -21,6 +21,7 @@ import {
     lockExpiresAtDate,
     planManualReservation,
     planReservationEdit,
+    reservationLockIds,
     slotTakenError
 } from './reservation-logic.js';
 
@@ -134,7 +135,9 @@ export async function saveReservationEdit(deps, input) {
         selectedRigs,
         paymentMethod,
         pricing,
-        uid
+        uid,
+        // Opcional: { set, remove } de planCustomerUpdate() (nombre/teléfono/correo).
+        customerUpdate = null
     } = input;
 
     const { idsToRelease, idsToCheck, reservationRigs } = planReservationEdit({
@@ -172,6 +175,11 @@ export async function saveReservationEdit(deps, input) {
             });
         }
 
+        const customerFields = { ...(customerUpdate?.set || {}) };
+        for (const path of customerUpdate?.remove || []) {
+            customerFields[path] = deps.deleteField();
+        }
+
         transaction.update(doc(db, 'reservations', reservation.id), {
             date,
             time,
@@ -179,9 +187,53 @@ export async function saveReservationEdit(deps, input) {
             rigs: reservationRigs,
             pricing: buildPricingFields(pricing),
             payment: { method: paymentMethod },
+            ...customerFields,
             updatedAt: serverTimestamp()
         });
     });
 
     return { idsToRelease, idsToCheck, reservationRigs };
+}
+
+/*
+ * ELIMINAR: libera los horarios de la reserva (sus reservationLocks) y la
+ * borra, todo en una transacción. Solo se borran los locks que son de ESTA
+ * reserva (un lock del mismo horario de otra reserva no se toca).
+ *
+ * mode "delete" la borra del todo; mode "cancel" la deja como CANCELADA
+ * (para cuando las reglas de Firestore no permiten borrar reservas). En los
+ * dos casos el horario queda libre para volver a reservar.
+ */
+export async function deleteReservation(deps, { reservation, rigIds = [], uid, mode = 'delete' }) {
+    const { db, doc, runTransaction, serverTimestamp } = deps;
+    const lockRefs = reservationLockIds(reservation, rigIds).map((id) => doc(db, 'reservationLocks', id));
+
+    let released = 0;
+
+    await runTransaction(db, async (transaction) => {
+        const snapshots = await Promise.all(lockRefs.map((ref) => transaction.get(ref)));
+
+        snapshots.forEach((snapshot, index) => {
+            if (snapshot.exists() && snapshot.data()?.reservationId === reservation.id) {
+                transaction.delete(lockRefs[index]);
+                released += 1;
+            }
+        });
+
+        const reservationRef = doc(db, 'reservations', reservation.id);
+
+        if (mode === 'delete') {
+            transaction.delete(reservationRef);
+        } else {
+            transaction.update(reservationRef, {
+                status: 'cancelled',
+                'confirmation.status': 'cancelled',
+                'confirmation.cancelledAt': serverTimestamp(),
+                'confirmation.cancelledBy': uid,
+                updatedAt: serverTimestamp()
+            });
+        }
+    });
+
+    return { released };
 }
