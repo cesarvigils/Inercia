@@ -32,12 +32,12 @@
         sans-serif;
 
     --font-body:
-        'Poppins',
+        'Barlow',
         'Segoe UI',
         sans-serif;
 
     --font-table:
-        'Alumni Sans',
+        'Barlow Semi Condensed',
         'Arial Narrow',
         sans-serif;
 
@@ -1560,7 +1560,7 @@ body.auth-modal-open {
 
     margin: 16px 0 0;
 
-    font-family: 'Poppins', sans-serif;
+    font-family: 'Barlow', sans-serif;
     font-size: 12px;
     font-weight: 500;
     text-align: center;
@@ -1727,3 +1727,131 @@ body.auth-modal-open {
     margin-top: 32px;
 }
 
+
+
+/* =========================================================
+   TABLA COMO PANTALLA DE TIEMPOS (rediseño)
+
+   Va al final para ganarle a las reglas de arriba. Filas alternadas como
+   una torre de tiempos, números con cifras del mismo ancho para que las
+   décimas queden alineadas, y el tiempo del líder en violeta (el color de
+   "vuelta más rápida" en las transmisiones de carreras).
+========================================================= */
+
+.standings {
+    --fastest: #b46cff;
+    --row: rgba(23, 25, 28, 0.88);
+    --row-alt: rgba(32, 35, 39, 0.88);
+}
+
+.standing-row,
+.leaderboard-head {
+    border-radius: 2px;
+}
+
+.leaderboard-body .standing-row:nth-child(odd) {
+    background: var(--row);
+}
+
+.leaderboard-body .standing-row:nth-child(even) {
+    background: var(--row-alt);
+}
+
+.leaderboard-body .standing-row {
+    margin-bottom: 2px;
+}
+
+.leaderboard-head {
+    color: #a3a7ad;
+}
+
+.standing-row .position {
+    color: #a3a7ad;
+}
+
+.standing-row .time,
+.standing-row .difference {
+    font-family: 'Barlow Semi Condensed', 'Barlow', sans-serif;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    letter-spacing: 0.01em;
+}
+
+.standing-row .difference {
+    color: #a3a7ad;
+}
+
+.standing-row.leader .position {
+    color: var(--orange);
+}
+
+.standing-row.leader .time {
+    color: var(--fastest);
+}
+
+.standing-row.leader .difference {
+    color: var(--orange);
+    font-family: var(--font-display);
+    font-weight: 400;
+}
+
+#recordTime {
+    color: var(--fastest);
+}
+
+@media (min-width: 860px) {
+    .standings {
+        width: min(920px, calc(100% - 64px));
+        margin-inline: auto;
+        padding-inline: 0;
+    }
+
+    .event-header {
+        grid-template-columns: minmax(0, 1fr) auto;
+        align-items: end;
+        gap: 32px;
+        padding-bottom: 8px;
+    }
+
+    .event-info h1 {
+        font-size: 64px;
+        line-height: 0.95;
+    }
+
+    .track-area {
+        width: auto;
+        transform: none;
+        justify-items: end;
+        align-items: end;
+    }
+
+    .orange-line,
+    .leaderboard,
+    .my-time-row {
+        width: 100%;
+    }
+
+    .leaderboard-head,
+    .standing-row {
+        grid-template-columns: 64px minmax(0, 1fr) 150px 130px;
+        column-gap: 12px;
+        padding-inline: 18px;
+    }
+
+    .leaderboard-body .standing-row {
+        min-height: 46px;
+        font-size: 22px;
+    }
+
+    .standing-row .time,
+    .standing-row .difference {
+        font-size: 20px;
+    }
+
+    .leaderboard-head span:nth-child(3),
+    .leaderboard-head span:nth-child(4),
+    .standing-row .time,
+    .standing-row .difference {
+        text-align: right;
+    }
+}

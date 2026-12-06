@@ -8,11 +8,13 @@
 <meta name="description" content="Simuladores de carreras en Honduras: rigs Standard y Premium, reservas en línea, standings y membresías.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600&family=Alumni+Sans:wght@600&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700&family=Barlow+Semi+Condensed:ital,wght@0,500;0,600;0,700;1,700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="css/style.css">
 <link rel="stylesheet" href="css/menu.css">
 <link rel="stylesheet" href="css/navbar.css">
 <link rel="stylesheet" href="css/auth.css">
+<link rel="stylesheet" href="css/home.css">
+<link rel="stylesheet" href="css/theme.css">
 <link rel="icon" type="image/png" href="/favicon.png">
 <script type="module" src="js/auth.js"></script></head>
 
@@ -22,50 +24,102 @@
 
   <!-- @partial site-header -->
 
-  <section class="hero reveal">
-    <div class="hero-art">
-      <img class="hero-img" src="/media/hero.webp" width="1920" height="1080" fetchpriority="high" decoding="async" alt="Sala de simuladores de carreras con luces de neón">
-      <div class="hero-vignette"></div>
-    </div>
+  <main class="home">
+    <section class="home-hero" aria-labelledby="homeTitle">
+      <img class="home-hero-img" src="/media/hero.webp" width="1920" height="1080" fetchpriority="high" decoding="async" alt="Sala de Simuladores Inercia: varios pilotos corriendo con luces de neón naranja y rojo">
+      <div class="home-hero-copy">
+        <h1 class="home-title" id="homeTitle">Reservá tu simulador</h1>
+        <p class="home-lede">Simuladores de carreras en Tegucigalpa. Elegí el día, la hora y el simulador, y vení a correr.</p>
+        <div class="home-actions">
+          <a href="/reservas" class="home-btn home-btn--go">Reservar</a>
+          <a href="/suscripcion" class="home-btn home-btn--line">Ver membresías</a>
+        </div>
+      </div>
+    </section>
 
-    <div class="hero-copy">
-      <h1 class="reveal-up d1">RESERVÁ TU SIMULADOR</h1>
-      <p class="reveal-up d2">TENEMOS SIMULADORES QUE SE AJUSTAN A UNA EXPERIENCIA ÚNICA</p>
-      <div class="reveal-up d3"><a href="/reservas" class="hero-cta">RESERVAR AHORA</a></div>
-    </div>
-  </section>
-  <main id="reserva">
-    <div class="packages">
-      <article class="card reveal">
-        <div class="card-art" aria-hidden="true">
-          <img src="/media/rig-standard.webp" width="960" height="640" loading="lazy" decoding="async" alt="">
+    <section class="home-strip" aria-label="Hoy en Inercia">
+      <div class="strip-cell strip-cell--status">
+        <span class="strip-status" data-hours-status hidden></span>
+        <span class="strip-label">Hoy</span>
+        <strong class="strip-value strip-value--small" data-hours-today>2:00 p. m. – 9:00 p. m.</strong>
+      </div>
+      <div class="strip-cell">
+        <span class="strip-label">Standard, por hora</span>
+        <strong class="strip-value" data-price-of="standard">L 200</strong>
+      </div>
+      <div class="strip-cell">
+        <span class="strip-label">Premium, por hora</span>
+        <strong class="strip-value" data-price-of="premium">L 400</strong>
+      </div>
+      <a class="strip-cell strip-cta" href="/reservas">Ver horarios libres</a>
+    </section>
+
+    <section class="home-rigs" aria-labelledby="rigsTitle">
+      <h2 class="home-h2" id="rigsTitle">Dos simuladores, dos niveles</h2>
+
+      <article class="rig">
+        <img class="rig-img" src="/media/rig-standard.webp" width="960" height="640" loading="lazy" decoding="async" alt="Simulador Standard: butaca, volante y un monitor">
+        <div class="rig-copy">
+          <h3 class="rig-name">Standard</h3>
+          <p class="rig-pitch">Para empezar en el simracing con equipo de verdad.</p>
+          <dl class="rig-specs">
+            <div><dt>Butaca</dt><dd>Deportiva</dd></div>
+            <div><dt>Volante</dt><dd>Con force feedback</dd></div>
+            <div><dt>Pantalla</dt><dd>Un monitor</dd></div>
+            <div><dt>La hora</dt><dd data-price-of="standard">L 200</dd></div>
+          </dl>
         </div>
-        <div class="card-body">
-          <p class="eyebrow reveal-up">SIMULADOR</p>
-          <h2 class="reveal-up">STANDARD</h2>
-          <p class="desc reveal-up">Butaca deportiva, volante con feedback y monitor. Ideal para los que se inician en el simracing y buscan experimentar las carreras con periféricos adecuados para el deporte electrónico.</p>
-        </div>
-        <a href="/reservas" class="card-stretched-link" aria-label="Reservar Simulador Standard"></a>
       </article>
 
-      <article class="card reveal">
-        <div class="card-art" aria-hidden="true">
-          <img src="/media/rig-premium.webp" width="960" height="640" loading="lazy" decoding="async" alt="">
+      <article class="rig rig--flip">
+        <img class="rig-img" src="/media/rig-premium.webp" width="960" height="640" loading="lazy" decoding="async" alt="Simulador Premium: triple pantalla y volante direct drive">
+        <div class="rig-copy">
+          <h3 class="rig-name">Premium</h3>
+          <p class="rig-pitch">La mejor inmersión y precisión para correr en serio.</p>
+          <dl class="rig-specs">
+            <div><dt>Butaca</dt><dd>Deportiva</dd></div>
+            <div><dt>Volante</dt><dd>Direct drive, de gama alta</dd></div>
+            <div><dt>Pantalla</dt><dd>Triple pantalla</dd></div>
+            <div><dt>La hora</dt><dd data-price-of="premium">L 400</dd></div>
+          </dl>
         </div>
-        <div class="card-body">
-          <p class="eyebrow reveal-up">SIMULADOR</p>
-          <h2 class="reveal-up">PREMIUM</h2>
-          <p class="desc reveal-up">Butaca deportiva, triple pantalla y el volante de gama alta direct drive. El preferido por los entusiastas del simracing que buscan la mejor inmersión y precisión para correr.</p>
-        </div>
-        <a href="/reservas" class="card-stretched-link" aria-label="Reservar Simulador Premium"></a>
       </article>
-    </div>
+    </section>
 
+    <section class="home-steps" aria-labelledby="stepsTitle">
+      <h2 class="home-h2" id="stepsTitle">Cómo reservar</h2>
+      <ol class="steps">
+        <li><strong>Elegí fecha y hora</strong><span>Ves en el momento qué horarios quedan libres.</span></li>
+        <li><strong>Elegí tus simuladores</strong><span>Uno o varios, Standard o Premium, para venir con amigos.</span></li>
+        <li><strong>Pagá y listo</strong><span>Transferencia o tarjeta. Te confirmamos por WhatsApp.</span></li>
+      </ol>
+      <a href="/reservas" class="home-btn home-btn--go">Reservar ahora</a>
+    </section>
+
+    <section class="home-member" aria-labelledby="memberTitle">
+      <div>
+        <h2 class="home-h2" id="memberTitle">Si venís seguido, hacete miembro</h2>
+        <p>Gold, Platino o Zafiro: hasta 20% de descuento en cada reserva, hasta 20 horas gratis al mes y pago en efectivo en el local.</p>
+      </div>
+      <a href="/suscripcion" class="home-btn home-btn--line">Ver membresías</a>
+    </section>
+
+    <section class="home-visit" aria-labelledby="visitTitle">
+      <div>
+        <h2 class="home-h2" id="visitTitle">Horario</h2>
+        <ul class="home-hours" data-hours></ul>
+      </div>
+      <div>
+        <h2 class="home-h2">Dónde estamos</h2>
+        <p class="home-place">Tegucigalpa, Honduras</p>
+        <a href="/contacto" class="home-link">Cómo llegar y contacto</a>
+      </div>
+    </section>
   </main>
 
   <!-- @partial site-footer -->
 
-<script type="module" src="js/home.js"></script>
+<script type="module" src="js/hours.js"></script>
 <script type="module" src="js/menu.js"></script>
 <script type="module" src="js/navbar.js"></script>
 </body>

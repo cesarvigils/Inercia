@@ -17,8 +17,8 @@
     --pf-border: rgba(255, 255, 255, 0.12);
     --pf-panel: rgba(14, 14, 14, 0.88);
     --pf-display: 'Kenyan Coffee', 'Anton', 'Arial Narrow', sans-serif;
-    --pf-body: 'Poppins', 'Segoe UI', sans-serif;
-    --pf-table: 'Alumni Sans', 'Arial Narrow', sans-serif;
+    --pf-body: 'Barlow', 'Segoe UI', sans-serif;
+    --pf-table: 'Barlow Semi Condensed', 'Arial Narrow', sans-serif;
 
     position: fixed;
     inset: 0;

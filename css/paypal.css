@@ -20,7 +20,7 @@
 .paypal-checkout-copy {
     margin: 7px 0 18px;
     color: rgba(255, 255, 255, 0.58);
-    font-family: var(--body, 'Poppins', sans-serif);
+    font-family: var(--body, 'Barlow', sans-serif);
     font-size: 12px;
     line-height: 1.6;
 }
@@ -50,7 +50,7 @@
 
 .paypal-amount-preview small {
     color: #a5a5a5;
-    font-family: var(--body, 'Poppins', sans-serif);
+    font-family: var(--body, 'Barlow', sans-serif);
     font-size: 11px;
 }
 
@@ -64,7 +64,7 @@
 .paypal-unavailable {
     margin: 13px 0 0;
     color: #777;
-    font-family: var(--body, 'Poppins', sans-serif);
+    font-family: var(--body, 'Barlow', sans-serif);
     font-size: 10px;
     line-height: 1.5;
 }

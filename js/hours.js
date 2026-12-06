@@ -9,6 +9,7 @@
  *   Sábado y domingo . 12:00 p. m. – 9:00 p. m.
  *
  * plus an "ABIERTO AHORA / CERRADO AHORA" badge in [data-hours-status],
+ * today's range in [data-hours-today],
  * and fills [data-price-of="standard|premium"] with the hourly price.
  *
  * The hours come from the same booking config the reservations use
@@ -125,6 +126,11 @@ function render(hoursByDay) {
         today.minutes >= toMinutes(todayHours[0]) &&
         today.minutes < toMinutes(todayHours[1]);
 
+    // [data-hours-today]: today's range, or "Cerrado" (home strip).
+    document.querySelectorAll('[data-hours-today]').forEach((el) => {
+        el.textContent = todayHours ? formatHourRange(todayHours[0], todayHours[1]) : 'Cerrado';
+    });
+
     document.querySelectorAll('[data-hours-status]').forEach((badge) => {
         badge.hidden = false;
         badge.textContent = open ? 'ABIERTO AHORA' : 'CERRADO AHORA';
@@ -146,7 +152,7 @@ function renderPrices(prices) {
 }
 
 async function init() {
-    if (!document.querySelector('[data-hours], [data-price-of]')) return;
+    if (!document.querySelector('[data-hours], [data-hours-today], [data-price-of]')) return;
 
     // Something sensible right away; replaced if the API answers.
     render(FALLBACK_HOURS);

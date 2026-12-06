@@ -14,7 +14,7 @@
   --orange-light: #ff9d22; 
 
   --font-display: 'Kenyan Coffee', 'Anton', 'Arial Narrow', sans-serif;
-  --font-body: 'Poppins', 'Segoe UI', sans-serif;
+  --font-body: 'Barlow', 'Segoe UI', sans-serif;
 }
 
 
@@ -576,7 +576,7 @@ body.auth-modal-open {
 
     background: rgba(255, 139, 0, .1);
 
-    font-family: 'Poppins', sans-serif;
+    font-family: 'Barlow', sans-serif;
     font-size: 12px;
     font-weight: 500;
     line-height: 1.4;
@@ -763,7 +763,7 @@ body.auth-modal-open {
 
     color: #ff8a00;
 
-    font-family: "Alumni Sans", sans-serif;
+    font-family: 'Barlow Semi Condensed', sans-serif;
     font-size: 14px;
     font-weight: 700;
 
@@ -775,7 +775,7 @@ body.auth-modal-open {
 
     color: #fff;
 
-    font-family: "Alumni Sans", sans-serif;
+    font-family: 'Barlow Semi Condensed', sans-serif;
     font-size: clamp(38px, 7vw, 52px);
     font-weight: 700;
 
@@ -789,7 +789,7 @@ body.auth-modal-open {
 
     color: #999;
 
-    font-family: "Poppins", sans-serif;
+    font-family: 'Barlow', sans-serif;
     font-size: 13px;
 
     line-height: 1.6;
@@ -807,7 +807,7 @@ body.auth-modal-open {
 
     border-radius: 0;
 
-    font-family: "Alumni Sans", sans-serif;
+    font-family: 'Barlow Semi Condensed', sans-serif;
     font-size: 16px;
     font-weight: 700;
 
@@ -910,7 +910,7 @@ body.auth-modal-open {
     font-family: var(
         --font-display,
         'Kenyan Coffee',
-        'Alumni Sans',
+        'Barlow Semi Condensed',
         sans-serif
     );
 
@@ -946,7 +946,7 @@ body.auth-modal-open {
     font-family:
         var(--font-display),
         'Kenyan Coffee',
-        'Alumni Sans',
+        'Barlow Semi Condensed',
         sans-serif;
 
     font-size: 13px;
@@ -994,7 +994,7 @@ body.auth-modal-open {
     font-family:
         var(--font-display),
         'Kenyan Coffee',
-        'Alumni Sans',
+        'Barlow Semi Condensed',
         sans-serif;
 
     font-size: 14px;

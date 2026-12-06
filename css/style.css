@@ -29,7 +29,7 @@
   --line: rgba(255, 139, 0, 0.18);
 
   --font-display: 'Kenyan Coffee', 'Anton', 'Arial Narrow', sans-serif;
-  --font-body: 'Poppins', 'Segoe UI', sans-serif;
+  --font-body: 'Barlow', 'Segoe UI', sans-serif;
 
   --radius: 18px;
   --gutter: 20px;
@@ -272,7 +272,7 @@ img, svg { display: block; max-width: 100%; }
 
 .hero-copy h1 {
     margin: 0;
-  font-family: 'Alumni Sans', sans-serif;
+  font-family: 'Barlow Semi Condensed', sans-serif;
   font-weight: 600;
   line-height: 0.98;
   margin: 0 0 8px;
@@ -288,7 +288,7 @@ img, svg { display: block; max-width: 100%; }
   letter-spacing: 0.6px;
   text-transform: uppercase;
     margin: 0;
-  font-family: 'Alumni Sans', sans-serif;
+  font-family: 'Barlow Semi Condensed', sans-serif;
   font-size: 20px;
   font-weight: 600;
   line-height: 0.98;
@@ -380,7 +380,7 @@ img, svg { display: block; max-width: 100%; }
 
 .eyebrow {
   margin: 0;
-  font-family: 'Alumni Sans', sans-serif;
+  font-family: 'Barlow Semi Condensed', sans-serif;
   font-size: 20px;
   font-weight: 600;
   line-height: 0.98;
@@ -401,7 +401,7 @@ img, svg { display: block; max-width: 100%; }
 
 .card-body .desc {
   margin: 0;
-  font-family: 'Alumni Sans', sans-serif;
+  font-family: 'Barlow Semi Condensed', sans-serif;
   font-size: 20px;
   font-weight: 600;
   line-height: 0.98;
@@ -552,7 +552,7 @@ img, svg { display: block; max-width: 100%; }
   }
 
   .card-body .desc {
-    font-family: 'Alumni Sans', sans-serif;
+    font-family: 'Barlow Semi Condensed', sans-serif;
     font-size: 22px;
     font-weight: 600;
     line-height: 1;
@@ -563,7 +563,7 @@ img, svg { display: block; max-width: 100%; }
   letter-spacing: 0.6px;
   text-transform: uppercase;
     margin: 0;
-  font-family: 'Alumni Sans', sans-serif;
+  font-family: 'Barlow Semi Condensed', sans-serif;
   font-size: 20px;
   font-weight: 600;
   line-height: 0.98;
@@ -1342,7 +1342,7 @@ body.auth-modal-open {
 
     margin: 16px 0 0;
 
-    font-family: 'Poppins', sans-serif;
+    font-family: 'Barlow', sans-serif;
     font-size: 12px;
     font-weight: 500;
     text-align: center;

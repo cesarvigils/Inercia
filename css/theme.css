@@ -1,0 +1,93 @@
+/*
+ * css/theme.css — capa común del sitio (fuentes, colores, fondo, foco).
+ *
+ * OJO: al compilar, Vite junta este archivo con los demás CSS compartidos
+ * y lo carga ANTES del CSS propio de cada página. Lo que tenga que ganarle
+ * a una página va en el CSS de esa página, no acá.
+ *
+ * Idea: una sala de simuladores de noche. Negro asfalto, el naranja de
+ * Inercia como único color de marca, y el verde solo para lo que está
+ * "disponible / abierto". Kenyan Coffee (la letra del logo) para títulos y
+ * números; Barlow (nacida de los carteles de carretera) para leer.
+ */
+
+@font-face {
+    font-family: 'Kenyan Coffee';
+    src:
+        url('/fonts/KenyanCoffeeRg.woff2') format('woff2'),
+        url('/fonts/KenyanCoffeeRg.woff') format('woff');
+    font-weight: 400;
+    font-style: normal;
+    font-display: swap;
+}
+
+:root {
+    --ink-orange: #ff8b00;
+    --ink-orange-hi: #ffa333;
+    --asphalt: #0f1012;
+    --asphalt-2: #17191c;
+    --asphalt-3: #202327;
+    --rule: #2b2f35;
+    --paper: #f2f2f0;
+    --paper-dim: #a3a7ad;
+    --go: #3ddc84;
+
+    --font-display: 'Kenyan Coffee', 'Arial Narrow', sans-serif;
+    --font-body: 'Barlow', 'Segoe UI', sans-serif;
+    --font-label: 'Barlow Semi Condensed', 'Barlow', sans-serif;
+}
+
+body {
+    font-family: var(--font-body);
+    font-feature-settings: 'tnum' 0;
+    -webkit-font-smoothing: antialiased;
+}
+
+/*
+ * El video de fondo queda como ambiente: oscuro y quieto detrás del
+ * contenido, para que el texto siempre se lea.
+ */
+.page-bg-video {
+    filter: brightness(0.32) saturate(0.85);
+}
+
+body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+    background: linear-gradient(180deg, rgba(15, 16, 18, 0.35) 0%, rgba(15, 16, 18, 0.85) 55%, var(--asphalt) 100%);
+}
+
+:where(a, button, input, select, textarea, [tabindex]):focus-visible {
+    outline: 2px solid var(--ink-orange);
+    outline-offset: 3px;
+}
+
+::selection {
+    background: var(--ink-orange);
+    color: #111;
+}
+
+/* -------- Pie de página -------- */
+
+.site-footer {
+    font-family: var(--font-label);
+}
+
+.site-footer-links a {
+    font-weight: 600;
+    letter-spacing: 0.04em;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
+        scroll-behavior: auto !important;
+    }
+}

@@ -302,7 +302,7 @@
 
     color: #c9c9c9;
 
-    font-family: 'Poppins', sans-serif;
+    font-family: 'Barlow', sans-serif;
     font-size: 12px;
     letter-spacing: 0.04em;
     text-decoration: none;
@@ -324,7 +324,7 @@
 
     color: #9a9a9a;
 
-    font-family: 'Poppins', sans-serif;
+    font-family: 'Barlow', sans-serif;
     font-size: 11px;
     letter-spacing: 0.3px;
 }
@@ -384,7 +384,7 @@
     background: rgba(255, 255, 255, 0.08);
     color: #b8b8b8;
 
-    font-family: 'Poppins', sans-serif;
+    font-family: 'Barlow', sans-serif;
     font-size: 9px;
     font-weight: 600;
     letter-spacing: 0.06em;
@@ -416,7 +416,7 @@
 
     color: #b8b8b8;
 
-    font-family: 'Poppins', sans-serif;
+    font-family: 'Barlow', sans-serif;
     font-size: 12px;
 }
 
