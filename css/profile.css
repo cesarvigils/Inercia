@@ -937,38 +937,3 @@ button.pf-link {
         font-size: 16px;
     }
 }
-
-/* Beneficios de la membresía (lib/membership-perks.js). */
-.pf-perks {
-    margin: 14px 0 0;
-    padding: 0;
-
-    list-style: none;
-
-    color: var(--pf-dim);
-
-    font-family: var(--pf-body);
-    font-size: 12px;
-    line-height: 1.5;
-}
-
-.pf-perks li {
-    position: relative;
-    padding-left: 16px;
-}
-
-.pf-perks li::before {
-    content: "";
-
-    position: absolute;
-    top: 6px;
-    left: 1px;
-
-    width: 7px;
-    height: 3px;
-
-    border-bottom: 2px solid var(--orange, #ff8b00);
-    border-left: 2px solid var(--orange, #ff8b00);
-
-    transform: rotate(-45deg);
-}
