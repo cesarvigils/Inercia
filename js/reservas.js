@@ -107,6 +107,11 @@ const $ =
    HELPERS
    ========================================================= */
 
+/* Total para mostrar: "GRATIS" cuando no paga nada (p. ej. horas gratis de la membresía). */
+function totalLabel(value) {
+    return Number(value) > 0 ? `${money(value)} + ISV` : 'GRATIS';
+}
+
 function money(value) {
     return `L ${Number(value || 0).toLocaleString(
         'es-HN',
@@ -2494,7 +2499,10 @@ function summary() {
 
     setText(
         'reservationTotal',
-        `${money(pricing.total)} + ISV`
+        // Sin simuladores elegidos el total es 0, pero no es "gratis".
+        pricing.base > 0
+            ? totalLabel(pricing.total)
+            : `${money(0)} + ISV`
     );
 
     if (
@@ -3534,13 +3542,13 @@ form
         ? (
             `Reserva ${code} creada correctamente.\n\n` +
             `Estado: PENDIENTE\n` +
-            `Total: ${money(total)} + ISV\n\n` +
+            `Total: ${totalLabel(total)}\n\n` +
             `Te notificaremos por WhatsApp cuando sea aprobada.`
         )
         : (
             `Reserva ${code} creada y pagada correctamente.\n\n` +
             `Estado: APROBADA\n` +
-            `Total: ${money(total)} + ISV\n\n` +
+            `Total: ${totalLabel(total)}\n\n` +
             `Recibirás tu confirmación por WhatsApp.`
         );
 
