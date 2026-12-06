@@ -18,9 +18,10 @@
  *      is called (e.g. from a cancel/expire path) to mark the reservation
  *      as cancelled/expired and delete its locks so the slot frees up.
  *
- * The permanent "every Tuesday = 50% off" rule and admin lockdown
- * enforcement both live in ./reservations.js (applyTuesdayPromotion,
- * getActiveLockdowns/findOverlappingLockdown) and are called the same way
+ * Pricing (Tuesday 50%, promotions, membership: one deal, the best one)
+ * lives in ./booking-pricing.js and lockdown enforcement in
+ * ./reservations.js (getActiveLockdowns/findOverlappingLockdown); both are
+ * called the same way
  * from api/reservations/create.js's bank-transfer path, so both payment
  * methods behave identically.
  */
@@ -31,8 +32,6 @@ import { normalizePhone } from '../../lib/phone.js';
 import {
     getConfig,
     validateWhen,
-    activePromotions,
-    priceReservation,
     getActiveLockdowns,
     findOverlappingLockdown,
     isRigBookable,
@@ -42,7 +41,8 @@ import {
     bad
 } from './reservations.js';
 import { getPaypalRate, hnlToUsd } from './paypal.js';
-import { assertFreeHours, assertPayable, priceForMember } from './member-pricing.js';
+import { assertPayable } from './member-pricing.js';
+import { assertDeal, priceForBooking } from './booking-pricing.js';
 
 const MAX_RIGS = 10;
 const CHECKOUT_TTL_MINUTES = 15;
@@ -109,18 +109,22 @@ export async function buildPaypalReservationData(user, body) {
         throw bad('Uno de los simuladores tiene una configuración inválida.');
     }
 
-    const promotions = await activePromotions(body.date, rigs.map((rig) => rig.type));
-    let pricing = priceReservation(rigs, Number(body.duration), config, promotions, when.lead);
-
-    // Martes 50% vs beneficios de la membresía: gana el más barato
-    // (api/_lib/member-pricing.js, mismo cálculo que transferencia/efectivo).
+    // Una sola oferta (martes, promoción o membresía): la que más ahorra.
+    // Mismo cálculo que transferencia/efectivo (api/_lib/booking-pricing.js).
     const booking = {
         date: body.date,
         time: body.time,
         duration: Number(body.duration),
         rigIds: rigs.map((rig) => rig.id)
     };
-    ({ pricing } = await priceForMember({ uid: user.uid, pricing, booking, rigs, prices: config.prices }));
+    const { pricing, promotion } = await priceForBooking({
+        uid: user.uid,
+        rigs,
+        booking,
+        config,
+        lead: when.lead,
+        code: body.promoCode
+    });
     assertPayable(pricing, 'paypal');
 
     const exchangeRate = await getPaypalRate();
@@ -151,7 +155,7 @@ export async function buildPaypalReservationData(user, body) {
         customer,
         rigs,
         pricing,
-        promotions,
+        promotion,
         exchangeRate,
         amountUSD,
         paymentPendingExpiresAt,
@@ -196,7 +200,7 @@ export async function buildPaypalReservationData(user, body) {
                 }
             },
             pricing,
-            promotionIds: promotions.map((promotion) => promotion.id),
+            promotionIds: promotion ? [promotion.id] : [],
             status: 'payment_pending',
             paymentPendingExpiresAt,
             createdAt: FieldValue.serverTimestamp(),
@@ -210,7 +214,7 @@ export async function createPaypalPendingReservation(user, body) {
 
     await adminDb.runTransaction(async (transaction) => {
         // Antes de escribir: que las horas gratis sigan disponibles.
-        await assertFreeHours(transaction, { uid: user.uid, pricing: draft.pricing, booking: draft.booking });
+        await assertDeal(transaction, { uid: user.uid, pricing: draft.pricing, booking: draft.booking, promotion: draft.promotion });
         await claimSlots(transaction, draft.lockRefs, user.uid);
 
         for (const lockRef of draft.lockRefs) {

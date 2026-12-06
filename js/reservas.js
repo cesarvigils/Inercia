@@ -48,8 +48,8 @@
  *   LOCAL PRICE PREVIEW / SUMMARY
  *                        Client-side price estimate shown before
  *                        submitting (for UX only — the server always
- *                        recomputes the authoritative price; see
- *                        priceReservation() in api/_lib/reservations.js).
+ *                        recomputes the authoritative price with the same
+ *                        lib/pricing-engine.js, see api/_lib/booking-pricing.js).
  *   USER PROFILE / AUTH  Loads the signed-in user's Firestore profile
  *                        (name/email/phone) and reacts to login/logout.
  *   DATE CHANGE / TIME CHANGE / DURATION CHANGE
@@ -84,7 +84,9 @@ import { formatHour, formatDateLong, formatDateShort } from '../lib/time.js';
 
 import { showNotice } from './notice.js';
 
-import { applyMembershipPerks, monthOf, perksFor } from '../lib/membership-perks.js';
+import { monthOf, perksFor } from '../lib/membership-perks.js';
+
+import { describePromo, priceBooking, promoRunsOn, weekdayOf } from '../lib/pricing-engine.js';
 
 
 import {
@@ -223,6 +225,10 @@ let currentProfile =
 
 let promos =
     [];
+
+// Promoción del código que aplicó el cliente (GET /api/reservations/config?code=).
+let codePromo =
+    null;
 
 /*
  * Payload from GET /api/reservations/calendar — one row per date in the
@@ -940,17 +946,17 @@ function renderCalendar() {
             );
 
             /*
-             * Martes = 50% (ver localPricing()). Lo marcamos en el
-             * calendario para que la promo se vea al elegir el día.
+             * Martes 50% y promociones del día (ver dayPromoTag()). Lo
+             * marcamos en el calendario para que la oferta se vea al
+             * elegir el día.
              */
-            const isTuesday =
-                new Date(
-                    `${day.date}T12:00:00`
-                ).getDay() === 2;
+            const promoTag =
+                isAvailable
+                    ? dayPromoTag(day.date)
+                    : '';
 
             const showPromo =
-                isAvailable &&
-                isTuesday;
+                Boolean(promoTag);
 
             if (showPromo) {
                 button.classList.add(
@@ -962,7 +968,7 @@ function renderCalendar() {
                 !isAvailable
                     ? (day.status === 'closed' ? 'cerrado' : 'completo')
                     : showPromo
-                        ? '50% de descuento'
+                        ? `promoción ${promoTag}`
                         : 'disponible';
 
             button.setAttribute(
@@ -983,7 +989,7 @@ function renderCalendar() {
                 ${!isAvailable
                     ? `<span class="calendar-day-tag">${day.status === 'closed' ? 'Cerrado' : 'Completo'}</span>`
                     : showPromo
-                        ? '<span class="calendar-day-tag calendar-day-tag--promo">50% OFF</span>'
+                        ? `<span class="calendar-day-tag calendar-day-tag--promo">${promoTag}</span>`
                         : ''}
             `;
 
@@ -1496,18 +1502,9 @@ function makeDurations() {
 
 async function loadConfig() {
 
-    const queryDate =
-        dateSelect?.value;
-
-
+    // Trae todas las promociones activas; cada día se filtra acá.
     const endpoint =
-        queryDate
-
-            ? `/api/reservations/config?date=${encodeURIComponent(
-                queryDate
-            )}`
-
-            : '/api/reservations/config';
+        '/api/reservations/config';
 
 
     const data =
@@ -1543,6 +1540,12 @@ async function loadConfig() {
         )
             ? data.promotions
             : [];
+
+
+    // Las etiquetas de promo del calendario dependen de esto.
+    if (calendarData) {
+        renderCalendar();
+    }
 
 
     /*
@@ -2194,251 +2197,186 @@ async function availability() {
         summary();
     }
 }
-function getTuesdayDiscount() {
-    if (!dateSelect?.value) {
-        return 0;
-    }
-
-    const [year, month, day] =
-        dateSelect.value
-            .split('-')
-            .map(Number);
-
-    const selectedDate =
-        new Date(year, month - 1, day);
-
-    // 2 = martes
-    return selectedDate.getDay() === 2
-        ? 0.50
-        : 0;
-}
-
 /* =========================================================
    LOCAL PRICE PREVIEW
+
+   Mismo cálculo que cobra el servidor (lib/pricing-engine.js): una sola
+   oferta, la que más ahorra — martes, una promoción del día (o la del
+   código que escribió el cliente) o la membresía. Solo es una vista
+   previa: el servidor recalcula el precio al reservar.
    ========================================================= */
 
-function localPricing() {
-
-    const hours =
-        Number(
-            durationSelect?.value ||
-            1
-        );
-
-
-    let base =
-        0;
-
-
-    for (
-        const rig
-        of selected.values()
-    ) {
-
-        const price =
-            Number(
-                appConfig
-                    ?.prices
-                    ?.[rig.type]
-            ) || 0;
-
-
-        base +=
-            price *
-            hours;
-    }
-
-
-    let discount =
-        0;
-
-
-    /*
-     * PROMOCIONES EXISTENTES
-     */
-
-    for (
-        const promo
-        of promos
-    ) {
-
-        if (
-            promo.type ===
-            'percent'
-        ) {
-
-            discount +=
-                base *
-                (
-                    Number(
-                        promo.value ||
-                        0
-                    ) /
-                    100
-                );
-
-
-        } else if (
-            promo.type ===
-            'fixed'
-        ) {
-
-            discount +=
-                Number(
-                    promo.value ||
-                    0
-                );
-        }
-    }
-
-
-    /*
-     * EMERGENCY PATCH
-     * TODOS LOS MARTES = 50% OFF
-     */
-
-    if (
-        dateSelect?.value
-    ) {
-
-        const [
-            year,
-            month,
-            day
-        ] =
-            dateSelect.value
-                .split('-')
-                .map(Number);
-
-
-        const selectedDate =
-            new Date(
-                year,
-                month - 1,
-                day
-            );
-
-
-        /*
-         * 0 domingo
-         * 1 lunes
-         * 2 martes
-         */
-
-        if (
-            selectedDate.getDay() === 2
-        ) {
-
-            /*
-             * Si ya existe una promo del 50%
-             * para martes en Firebase, NO la duplicamos.
-             */
-
-            const alreadyHasTuesday50 =
-                promos.some(
-                    promo =>
-                        promo.type === 'percent' &&
-                        Number(promo.value) === 50
-                );
-
-
-            if (
-                !alreadyHasTuesday50
-            ) {
-
-                discount +=
-                    base * 0.50;
-            }
-        }
-    }
-
-
-    /*
-     * Nunca permitir descuento mayor al total.
-     */
-
-    discount =
-        Math.min(
-            base,
-            discount
-        );
-
-
-    const normal = {
-        base,
-        discount,
-        total:
-            Math.max(
-                0,
-                base -
-                discount
-            )
-    };
-
-    return memberPricing(normal, base, hours) || normal;
-}
-
-
-/*
- * Precio de miembro (descuento + horas gratis), igual que
- * api/_lib/member-pricing.js: gana el total más bajo entre esto y el
- * precio normal (martes incluido). null si no aplica o no conviene.
- */
-function memberPricing(normal, base, hours) {
+function pricingInput() {
     const tier =
         memberStatus?.active ? memberStatus.tier : null;
 
     const perks =
         perksFor(tier);
 
-    if (!perks || !base) {
-        return null;
-    }
-
-    // Descuento de promociones (sin el martes), como en el servidor.
-    let promoDiscount = 0;
-
-    for (const promo of promos) {
-        if (promo.type === 'percent') {
-            promoDiscount += base * (Math.max(0, Math.min(100, Number(promo.value) || 0)) / 100);
-        } else if (promo.type === 'fixed') {
-            promoDiscount += Math.max(0, Number(promo.value) || 0);
-        }
-    }
-
-    promoDiscount = Math.min(base, promoDiscount);
-
     const used =
-        Number(memberStatus.freeHoursUsed?.[monthOf(dateSelect?.value)] || 0);
-
-    const member =
-        applyMembershipPerks(
-            {
-                base,
-                discount: promoDiscount,
-                penalty: 0,
-                total: base - promoDiscount
-            },
-            {
-                tier,
-                rigs: [...selected.values()],
-                duration: hours,
-                prices: appConfig?.prices,
-                freeHoursLeft: Math.max(0, perks.freeHoursPerMonth - used)
-            }
-        );
-
-    if (!member?.membershipApplied || !(member.total < normal.total)) {
-        return null;
-    }
+        perks
+            ? Number(memberStatus.freeHoursUsed?.[monthOf(dateSelect?.value)] || 0)
+            : 0;
 
     return {
-        base,
-        discount: Math.max(0, base - member.total),
-        total: member.total,
-        member
+        rigs: [...selected.values()],
+        duration: Number(durationSelect?.value || 1),
+        date: dateSelect?.value || '',
+        time: timeSelect?.value || '',
+        prices: appConfig?.prices,
+        promotions: codePromo ? [...promos, codePromo] : promos,
+        code: codePromo?.code || null,
+        tuesday: appConfig?.tuesdayPromotion !== false,
+        membership: perks
+            ? { tier, freeHoursLeft: Math.max(0, perks.freeHoursPerMonth - used) }
+            : null
     };
 }
+
+function localPricing() {
+    return priceBooking(pricingInput());
+}
+
+/* Lo que dice la línea de descuento del resumen. */
+function dealLabel(pricing) {
+    const deal = pricing.appliedDeal;
+
+    if (!deal) return 'Descuento';
+
+    if (deal.kind === 'membership') {
+        return `Membresía ${pricing.membershipTier.toUpperCase()}` +
+            (pricing.membershipFreeHours ? ` · ${pricing.membershipFreeHours} h gratis` : '') +
+            (pricing.membershipDiscount ? ` · ${pricing.membershipDiscountPercent}%` : '');
+    }
+
+    return deal.code ? `${deal.name} (${deal.code})` : deal.name;
+}
+
+/* Promociones (sin código) que corren ese día. */
+function promosOn(date) {
+    return promos.filter((promo) => promoRunsOn(promo, date));
+}
+
+/* Etiqueta corta del día en el calendario: "50% OFF", "40% OFF", "PROMO" o ''. */
+function dayPromoTag(date) {
+    const list = promosOn(date);
+    const tuesday = appConfig?.tuesdayPromotion !== false && weekdayOf(date) === 2;
+    const best = Math.max(tuesday ? 50 : 0, ...list.filter((p) => p.kind === 'percent').map((p) => p.value));
+
+    if (best > 0) return `${best}% OFF`;
+    return list.length ? 'PROMO' : '';
+}
+
+/* Aviso de las ofertas del día elegido, arriba del calendario. */
+function renderPromoBanner() {
+    const banner = $('promoBanner');
+    if (!banner) return;
+
+    const date = dateSelect?.value;
+    const lines = [];
+
+    if (date && appConfig?.tuesdayPromotion !== false && weekdayOf(date) === 2) {
+        lines.push(['Martes 50%', '50% de descuento todo el día']);
+    }
+
+    for (const promo of date ? promosOn(date) : []) {
+        lines.push([promo.name, describePromo(promo)]);
+    }
+
+    banner.replaceChildren(
+        ...lines.map(([name, text]) => {
+            const item = document.createElement('p');
+            const strong = document.createElement('strong');
+            strong.textContent = name;
+            item.append(strong, ` ${text}`);
+            return item;
+        })
+    );
+
+    if (lines.length > 1) {
+        const note = document.createElement('small');
+        note.textContent = 'Se aplica la que más te ahorre (no se suman).';
+        banner.append(note);
+    }
+
+    banner.hidden = !lines.length;
+}
+
+
+/* =========================================================
+   CÓDIGO PROMOCIONAL
+   ========================================================= */
+
+function setCodeStatus(text, kind) {
+    const status = $('promoCodeStatus');
+    if (!status) return;
+    status.textContent = text || '';
+    status.dataset.kind = kind || '';
+    status.hidden = !text;
+}
+
+async function applyPromoCode() {
+    const input = $('promoCodeInput');
+    const typed = String(input?.value || '').trim();
+
+    if (!typed) {
+        codePromo = null;
+        input.dataset.applied = '';
+        setCodeStatus('');
+        summary();
+        return;
+    }
+
+    const button = $('promoCodeApply');
+    if (button) button.disabled = true;
+
+    try {
+        const data = await api(
+            `/api/reservations/config?code=${encodeURIComponent(typed)}`,
+            { auth: false }
+        );
+
+        if (!data.codePromo) {
+            codePromo = null;
+            input.dataset.applied = '';
+            setCodeStatus(data.codeError || 'Ese código no existe.', 'error');
+        } else {
+            codePromo = data.codePromo;
+            input.value = codePromo.code;
+            input.dataset.applied = codePromo.code;
+            setCodeStatus(`${codePromo.name}: ${describePromo(codePromo)}`, 'ok');
+        }
+    } catch (error) {
+        console.error('[RESERVAS] No se pudo revisar el código:', error);
+        setCodeStatus('No pudimos revisar el código. Probá de nuevo.', 'error');
+    } finally {
+        if (button) button.disabled = false;
+        summary();
+    }
+}
+
+$('promoCodeApply')
+    ?.addEventListener('click', applyPromoCode);
+
+$('promoCodeInput')
+    ?.addEventListener('keydown', (event) => {
+        if (event.key === 'Enter') {
+            event.preventDefault();
+            applyPromoCode();
+        }
+    });
+
+// Si cambian el texto después de aplicarlo, el código deja de valer
+// hasta que lo vuelvan a aplicar.
+$('promoCodeInput')
+    ?.addEventListener('input', () => {
+        if (codePromo) {
+            codePromo = null;
+            $('promoCodeInput').dataset.applied = '';
+            setCodeStatus('');
+            summary();
+        }
+    });
 
 
 function localPrice() {
@@ -2530,6 +2468,8 @@ function summary() {
             : '—'
     );
 
+    renderPromoBanner();
+
     const pricing =
         localPricing();
 
@@ -2541,22 +2481,9 @@ function summary() {
         discountLine.hidden =
             !(pricing.discount > 0);
 
-        const member =
-            pricing.member;
-
         setText(
             'summaryDiscountLabel',
-            member
-                ? `Membresía ${member.membershipTier.toUpperCase()}` +
-                    (member.membershipFreeHours
-                        ? ` · ${member.membershipFreeHours} h gratis`
-                        : '') +
-                    (member.membershipDiscount
-                        ? ` · ${member.membershipDiscountPercent}%`
-                        : '')
-                : getTuesdayDiscount() && !promos.length
-                    ? 'Descuento martes 50%'
-                    : 'Descuento'
+            dealLabel(pricing)
         );
 
         setText(
@@ -3529,6 +3456,10 @@ form
                         [
                             ...selected.keys()
                         ],
+
+
+                    promoCode:
+                        codePromo?.code || '',
 
 
                     payment,

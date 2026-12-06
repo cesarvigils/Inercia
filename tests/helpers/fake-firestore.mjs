@@ -86,7 +86,9 @@ export function createFakeFirestore(seed = {}) {
       },
       async get() {
         let docs = store[name] || [];
-        for (const f of filters) docs = docs.filter((d) => d[f.field] === f.value);
+        // Dotted paths reach into maps, like Firestore ('pricing.appliedDeal.promoId').
+        const read = (d, field) => field.split('.').reduce((v, k) => (v == null ? undefined : v[k]), d);
+        for (const f of filters) docs = docs.filter((d) => read(d, f.field) === f.value);
         if (idRange) {
           docs = docs.filter((d) =>
             (idRange.start === undefined || d.id >= idRange.start) &&

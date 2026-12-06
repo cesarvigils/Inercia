@@ -2467,3 +2467,125 @@ body.reservation-login-modal-open {
         padding: 0 18px;
     }
 }
+
+
+/* =========================================================
+   PROMOCIONES — aviso del día + código promocional
+   ========================================================= */
+
+.promo-banner {
+    margin-top: 12px;
+    padding: 12px 14px;
+
+    border: 1px solid rgba(255,139,0,.45);
+    border-radius: 14px;
+
+    background: rgba(255,139,0,.08);
+}
+
+.promo-banner p {
+    margin: 0;
+
+    color: var(--ink);
+    font-size: 13px;
+    line-height: 1.45;
+}
+
+.promo-banner p + p {
+    margin-top: 4px;
+}
+
+.promo-banner strong {
+    color: var(--orange);
+    font-weight: 600;
+}
+
+.promo-banner small {
+    display: block;
+    margin-top: 6px;
+
+    color: var(--ink-dim);
+    font-size: 11px;
+}
+
+.promo-code {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+    margin: 14px 0 4px;
+}
+
+.promo-code label {
+    color: var(--ink-dim);
+    font-size: 12px;
+}
+
+.promo-code-row {
+    display: flex;
+    gap: 8px;
+}
+
+.promo-code-row input {
+    flex: 1;
+    width: 0;
+    min-width: 0;
+    min-height: 40px;
+    padding: 0 12px;
+
+    border: 1px solid rgba(255,255,255,.14);
+    border-radius: 10px;
+
+    background: rgba(255,255,255,.04);
+    color: var(--ink);
+
+    font-family: var(--font-body);
+    font-size: 14px;
+    letter-spacing: .08em;
+    text-transform: uppercase;
+}
+
+.promo-code-row input:focus-visible {
+    outline: 2px solid var(--orange);
+    outline-offset: 1px;
+}
+
+.promo-code-row button {
+    min-height: 40px;
+    padding: 0 16px;
+
+    border: 1px solid rgba(255,139,0,.55);
+    border-radius: 10px;
+
+    background: transparent;
+    color: var(--orange);
+
+    font-family: var(--font-body);
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: .06em;
+
+    cursor: pointer;
+}
+
+.promo-code-row button:hover:not(:disabled) {
+    background: var(--orange);
+    color: #090909;
+}
+
+.promo-code-row button:disabled {
+    opacity: .5;
+    cursor: default;
+}
+
+.promo-code-status {
+    font-size: 12px;
+    line-height: 1.4;
+}
+
+.promo-code-status[data-kind="ok"] {
+    color: var(--orange);
+}
+
+.promo-code-status[data-kind="error"] {
+    color: #ff6b6b;
+}

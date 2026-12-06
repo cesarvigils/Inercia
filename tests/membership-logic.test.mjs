@@ -86,6 +86,7 @@ test('membershipPayload: the browser gets `active` plus a few display fields, no
   assert.deepEqual(membershipPayload(null, NOW), {
     active: false,
     status: 'NONE',
+    manual: false,
     subscriptionId: null,
     nextBillingTime: null,
     paidThrough: null
@@ -95,7 +96,26 @@ test('membershipPayload: the browser gets `active` plus a few display fields, no
   assert.deepEqual(membershipPayload(cancelled, NOW), {
     active: true,
     status: 'CANCELLED',
+    manual: false,
     subscriptionId: 'I-X',
+    nextBillingTime: null,
+    paidThrough: iso(NOW + DAY)
+  });
+});
+
+test('manual (dada en el panel): activa solo hasta paidThrough, y REVOKED la corta', () => {
+  const manual = { source: 'manual', tier: 'Platino', status: 'ACTIVE', paidThrough: iso(NOW + DAY) };
+  assert.equal(isMembershipActive(manual, NOW), true);
+  assert.equal(isMembershipActive({ ...manual, paidThrough: iso(NOW - 1) }, NOW), false);
+  assert.equal(isMembershipActive({ ...manual, paidThrough: null }, NOW), false);
+  assert.equal(isMembershipActive({ ...manual, status: 'REVOKED' }, NOW), false);
+  assert.equal(needsResync({ ...manual, subscriptionId: undefined }, NOW), false);
+
+  assert.deepEqual(membershipPayload(manual, NOW), {
+    active: true,
+    status: 'ACTIVE',
+    manual: true,
+    subscriptionId: null,
     nextBillingTime: null,
     paidThrough: iso(NOW + DAY)
   });

@@ -221,7 +221,7 @@ function renderMembership() {
     if (!membership?.active) return;
 
     const tier = membership.tier ? membership.tier.toUpperCase() : 'ACTIVA';
-    const until = membership.status === 'ACTIVE'
+    const until = membership.status === 'ACTIVE' && !membership.manual
         ? membership.nextBillingTime && `Próximo cobro ${formatDate(membership.nextBillingTime)}`
         : membership.paidThrough && `Activa hasta ${formatDate(membership.paidThrough)}`;
 

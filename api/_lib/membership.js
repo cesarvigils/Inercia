@@ -39,6 +39,14 @@
  *   - membershipPlanIds()          Configured plan ids (throws 503 if none).
  *   - isMembershipActive(m, now)   Whether a memberships/{uid} doc grants
  *                                  cash payment right now.
+ *   - isManualMembership(m)        Granted by hand in the admin panel:
+ *                                  { source: 'manual', tier, status: 'ACTIVE'
+ *                                  | 'REVOKED', paidThrough (ISO), grantedBy,
+ *                                  note }. Active until paidThrough. A real
+ *                                  PayPal subscription replaces it (that's
+ *                                  how a manual member subscribes/upgrades);
+ *                                  syncSubscription never replaces an active
+ *                                  one with a dead PayPal one.
  *   - membershipFromPaypal(sub)    PayPal subscription -> Firestore fields.
  *   - membershipPayload(m)         Public shape returned to the browser.
  *   - getMembership(uid)           Reads memberships/{uid} (or null).
@@ -88,6 +96,14 @@ function time(value) {
  */
 export function isMembershipActive(membership, now = Date.now()) {
     if (!membership) return false;
+
+    // Granted by hand in the admin panel (source 'manual'): no PayPal behind
+    // it, so it lasts exactly until paidThrough. REVOKED ends it early.
+    if (isManualMembership(membership)) {
+        const until = time(membership.paidThrough);
+        return membership.status === ACTIVE && until !== null && until > now;
+    }
+
     if (membership.status === ACTIVE) return true;
 
     if (membership.status === CANCELLED) {
@@ -96,6 +112,10 @@ export function isMembershipActive(membership, now = Date.now()) {
     }
 
     return false;
+}
+
+export function isManualMembership(membership) {
+    return membership?.source === 'manual';
 }
 
 export function membershipFromPaypal(subscription, previous = null) {
@@ -133,12 +153,15 @@ export function membershipFromPaypal(subscription, previous = null) {
 }
 
 export function membershipPayload(membership, now = Date.now()) {
+    const manual = isManualMembership(membership);
     return {
         active: isMembershipActive(membership, now),
         status: membership?.status || 'NONE',
-        subscriptionId: membership?.subscriptionId || null,
+        // Granted in the panel: nothing renews, nothing to cancel.
+        manual,
+        subscriptionId: manual ? null : membership?.subscriptionId || null,
         nextBillingTime:
-            membership?.status === ACTIVE ? membership.nextBillingTime || null : null,
+            !manual && membership?.status === ACTIVE ? membership.nextBillingTime || null : null,
         paidThrough: membership?.paidThrough || null
     };
 }

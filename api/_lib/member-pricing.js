@@ -1,13 +1,12 @@
 /*
  * api/_lib/member-pricing.js
  *
- * Aplica los beneficios de la membresía (lib/membership-perks.js) al precio
- * de una reserva, en los dos caminos que reservan:
- *   - api/reservations/create.js        (transferencia / efectivo)
- *   - api/_lib/paypal-reservation.js    (PayPal)
+ * La parte de la membresía en el precio de una reserva (el precio en sí lo
+ * arma api/_lib/booking-pricing.js con lib/pricing-engine.js):
  *
- *   priceForMember()   antes de la transacción: decide el precio final
- *                      (martes vs membresía, gana el más barato).
+ *   memberTier()       nivel con beneficios del cliente (PayPal o dado a
+ *                      mano en el panel).
+ *   usedThisMonth()    horas gratis ya usadas en el mes de la reserva.
  *   assertFreeHours()  dentro de la transacción, antes de escribir: vuelve a
  *                      contar las horas gratis del mes, para que dos reservas
  *                      al mismo tiempo no gasten las mismas horas.
@@ -22,16 +21,10 @@
  */
 
 import { adminDb } from './firebase-admin.js';
-import { getMembership, isMembershipActive } from './membership.js';
+import { getMembership, isManualMembership, isMembershipActive } from './membership.js';
 import { getPlan } from './membership-plans.js';
-import { applyTuesdayPromotion, bad, hm } from './reservations.js';
-import {
-    applyMembershipPerks,
-    freeHoursUsed,
-    monthOf,
-    perksFor,
-    pickBestPricing
-} from '../../lib/membership-perks.js';
+import { bad, hm } from './reservations.js';
+import { freeHoursUsed, monthOf, perksFor } from '../../lib/membership-perks.js';
 
 function millis(value) {
     if (!value) return null;
@@ -43,7 +36,11 @@ function millis(value) {
 /* Tier con beneficios ('Gold' | 'Platino' | 'Zafiro') o null. */
 export async function memberTier(uid, membership = undefined) {
     const current = membership === undefined ? await getMembership(uid) : membership;
-    if (!isMembershipActive(current) || !current?.planId) return null;
+    if (!isMembershipActive(current)) return null;
+
+    // Dada a mano en el panel: el nivel está en el documento.
+    if (isManualMembership(current)) return perksFor(current.tier) ? current.tier : null;
+    if (!current?.planId) return null;
 
     const plan = await getPlan(current.planId);
     return perksFor(plan?.tier) ? plan.tier : null;
@@ -86,36 +83,6 @@ export function usedThisMonth(reservations, booking, now = Date.now()) {
         reservations.filter((reservation) => stillHoldsFreeHours(reservation, booking, now)),
         monthOf(booking.date)
     );
-}
-
-/*
- * pricing: el de priceReservation() (sin martes).
- * Devuelve { pricing, tier } con el precio final.
- */
-export async function priceForMember({ uid, pricing, booking, rigs, prices, membership = undefined }) {
-    const withTuesday = applyTuesdayPromotion(pricing, booking.date);
-
-    let tier = null;
-    try {
-        tier = await memberTier(uid, membership);
-    } catch (error) {
-        // Sin poder leer la membresía se cobra el precio normal.
-        console.warn('[MEMBRESIA] No se pudo leer el nivel:', error.message);
-    }
-    if (!tier) return { pricing: withTuesday, tier: null };
-
-    const used = usedThisMonth(await memberReservations(uid), booking);
-    const left = Math.max(0, perksFor(tier).freeHoursPerMonth - used);
-
-    const withMember = applyMembershipPerks(pricing, {
-        tier,
-        rigs,
-        duration: booking.duration,
-        prices,
-        freeHoursLeft: left
-    });
-
-    return { pricing: pickBestPricing(withTuesday, withMember), tier };
 }
 
 /*

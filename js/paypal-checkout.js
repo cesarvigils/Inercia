@@ -80,7 +80,9 @@ function reservationPayload() {
         date: $('reservationDate')?.value || '',
         time: $('reservationTime')?.value || '',
         duration: Number($('reservationDuration')?.value || 0),
-        rigIds: selectedRigIds()
+        rigIds: selectedRigIds(),
+        // Código promocional ya aplicado en el resumen (js/reservas.js).
+        promoCode: $('promoCodeInput')?.dataset.applied || ''
     };
 }
 

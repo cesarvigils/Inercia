@@ -33,7 +33,7 @@
  */
 
 import { paypalRequest } from './paypal.js';
-import { membershipPlanIds, isMembershipActive } from './membership.js';
+import { membershipPlanIds, isMembershipActive, isManualMembership } from './membership.js';
 
 export const MEMBERSHIP_TIERS = ['Nula', 'Gold', 'Platino', 'Zafiro'];
 
@@ -151,6 +151,10 @@ const HNL_DISPLAY_STEP = 10;
 
 export function membershipTier(membership, plan, now = Date.now()) {
     if (!isMembershipActive(membership, now)) return 'Nula';
+    // Granted in the admin panel: the tier is stored on the doc.
+    if (isManualMembership(membership)) {
+        return MEMBERSHIP_TIERS.includes(membership.tier) && membership.tier !== 'Nula' ? membership.tier : null;
+    }
     return plan?.tier || null;
 }
 

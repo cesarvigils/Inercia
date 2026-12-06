@@ -6,7 +6,7 @@
  * the browser only displays it and never grants anything from it.
  *
  * Result, one of:
- *   { state: 'ready', tier, level, period, active, status, nextBillingTime, paidThrough }
+ *   { state: 'ready', tier, level, period, active, status, manual, nextBillingTime, paidThrough }
  *       tier is 'Nula' | 'Gold' | 'Platino' | 'Zafiro', or null for an
  *       active membership whose plan PayPal couldn't describe just now.
  *   { state: 'unavailable' }   the status endpoint failed.
@@ -40,6 +40,8 @@ export function normalizeMembership(data) {
         level: active ? tierLevel(tier) : 0,
         period: active ? data?.period || null : null,
         status: data?.status || 'NONE',
+        // Dada por Inercia (sin PayPal): no se renueva ni se cancela.
+        manual: data?.manual === true,
         nextBillingTime: data?.nextBillingTime || null,
         paidThrough: data?.paidThrough || null,
         freeHoursUsed: active && data?.freeHoursUsed && typeof data.freeHoursUsed === 'object' ? data.freeHoursUsed : {}

@@ -23,7 +23,7 @@
  *   and MIME type before trusting it).
  *
  * Like the PayPal flow, pricing is always recalculated server-side
- * (priceReservation()) and rig/time slots are locked inside a Firestore
+ * (api/_lib/booking-pricing.js) and rig/time slots are locked inside a Firestore
  * transaction to prevent double-booking — never trust a price or
  * availability sent from the browser.
  *
@@ -52,8 +52,6 @@ import {
 import {
     getConfig,
     validateWhen,
-    activePromotions,
-    priceReservation,
     getActiveLockdowns,
     findOverlappingLockdown,
     isRigBookable,
@@ -69,11 +67,8 @@ import {
     isMembershipActive
 } from '../_lib/membership.js';
 
-import {
-    assertFreeHours,
-    assertPayable,
-    priceForMember
-} from '../_lib/member-pricing.js';
+import { assertPayable } from '../_lib/member-pricing.js';
+import { assertDeal, priceForBooking } from '../_lib/booking-pricing.js';
 
 
 /* =========================================================
@@ -534,40 +529,15 @@ export default async function handler(req, res) {
 
 
         /* =================================================
-           PROMOTIONS
-           ================================================= */
-
-        const promotions =
-            await activePromotions(
-                body.date,
-                rigs.map(
-                    (rig) =>
-                        rig.type
-                )
-            );
-
-
-        /* =================================================
            SERVER-SIDE PRICE
 
            Nunca confiamos en el total enviado
-           por el navegador.
+           por el navegador. Una sola oferta (martes,
+           promoción o membresía): la que más ahorra.
+           Mismo cálculo que en PayPal
+           (api/_lib/booking-pricing.js).
            ================================================= */
 
-        let pricing =
-            priceReservation(
-                rigs,
-                Number(
-                    body.duration
-                ),
-                config,
-                promotions,
-                when.lead
-            );
-
-        // Martes 50% y beneficios de la membresía (descuento y horas
-        // gratis): gana el que más le ahorre al cliente. Mismo cálculo que
-        // en PayPal (api/_lib/member-pricing.js).
         const booking = {
             date: body.date,
             time: body.time,
@@ -575,15 +545,16 @@ export default async function handler(req, res) {
             rigIds: rigs.map((rig) => rig.id)
         };
 
-        ({ pricing } =
-            await priceForMember({
+        const { pricing, promotion } =
+            await priceForBooking({
                 uid: user.uid,
-                pricing,
-                booking,
                 rigs,
-                prices: config.prices,
+                booking,
+                config,
+                lead: when.lead,
+                code: body.promoCode,
                 membership: membership || undefined
-            }));
+            });
 
         assertPayable(pricing, payment);
 
@@ -801,11 +772,12 @@ export default async function handler(req, res) {
                    CHECK LOCKS
                    ------------------------------------------------- */
 
-                // Horas gratis: se vuelven a contar aca (antes de escribir)
-                // para que dos reservas a la vez no usen las mismas.
-                await assertFreeHours(
+                // Horas gratis y usos de la promoción: se vuelven a contar
+                // aca (antes de escribir) para que dos reservas a la vez no
+                // se pasen.
+                await assertDeal(
                     transaction,
-                    { uid: user.uid, pricing, booking }
+                    { uid: user.uid, pricing, booking, promotion }
                 );
 
                 await claimSlots(
@@ -984,10 +956,9 @@ export default async function handler(req, res) {
                            ============================= */
 
                         promotionIds:
-                            promotions.map(
-                                (promotion) =>
-                                    promotion.id
-                            ),
+                            promotion
+                                ? [promotion.id]
+                                : [],
 
 
                         /* =============================

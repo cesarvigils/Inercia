@@ -1,14 +1,11 @@
 // Pure-function tests for api/_lib/reservations.js — no Firestore, no
-// mocking. These cover the two things this fix pass was specifically about:
-// the Tuesday discount (applyTuesdayPromotion) and the admin lockdown /
-// "rig block" overlap check (findOverlappingLockdown), plus the pricing and
-// booking-window validation they build on.
+// mocking: the admin lockdown / "rig block" overlap check
+// (findOverlappingLockdown) and the booking-window validation. Pricing
+// (Tuesday, promotions, membership) is tested in tests/pricing-engine.test.mjs.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   validateWhen,
-  priceReservation,
-  applyTuesdayPromotion,
   findOverlappingLockdown,
   isRigBookable,
   isLockActive,
@@ -108,66 +105,6 @@ test('validateWhen: rejects a booking made too close to the requested time', () 
   // specifically whenever the suite happens to run on a closed Monday.
   const allDayConfig = { ...config, hours: { ...config.hours, [today.weekday]: ['00:00', '23:59'] } };
   assert.throws(() => validateWhen(today.date, time, 1, allDayConfig), /anticipación/);
-});
-
-test('priceReservation: sums per-rig hourly price', () => {
-  const rigs = [{ type: 'standard' }, { type: 'premium' }];
-  const pricing = priceReservation(rigs, 2, config, [], 999);
-  assert.equal(pricing.base, (200 + 350) * 2);
-  assert.equal(pricing.discount, 0);
-  assert.equal(pricing.total, pricing.base);
-});
-
-test('priceReservation: percent discount is capped at the base price', () => {
-  const rigs = [{ type: 'standard' }];
-  const promos = [{ type: 'percent', value: 150 }]; // absurd value, should clamp to 100%
-  const pricing = priceReservation(rigs, 1, config, promos, 999);
-  assert.equal(pricing.discount, pricing.base);
-  assert.equal(pricing.total, 0);
-});
-
-test('priceReservation: fixed discount cannot push total below zero and is capped at base', () => {
-  const rigs = [{ type: 'standard' }];
-  const promos = [{ type: 'fixed', value: 10000 }];
-  const pricing = priceReservation(rigs, 1, config, promos, 999);
-  assert.equal(pricing.discount, pricing.base);
-  assert.equal(pricing.total, 0);
-});
-
-test('priceReservation: late-booking penalty applies only under the threshold', () => {
-  const rigs = [{ type: 'standard' }];
-  const withinThreshold = priceReservation(rigs, 1, config, [], 30); // < 60 min threshold
-  const outsideThreshold = priceReservation(rigs, 1, config, [], 120);
-  assert.ok(withinThreshold.penalty > 0);
-  assert.equal(outsideThreshold.penalty, 0);
-});
-
-test('applyTuesdayPromotion: applies exactly 50% off on a Tuesday', () => {
-  const tuesday = nextDateOnWeekday(2);
-  const pricing = { base: 400, discount: 0, penalty: 0, total: 400 };
-  const result = applyTuesdayPromotion(pricing, tuesday);
-  assert.equal(result.tuesdayPromotionApplied, true);
-  assert.equal(result.tuesdayDiscount, 200);
-  assert.equal(result.total, 200);
-  assert.equal(result.beforeTuesdayDiscount, 400);
-});
-
-test('applyTuesdayPromotion: no-op on any non-Tuesday', () => {
-  const monday = nextDateOnWeekday(1);
-  const pricing = { base: 400, discount: 0, penalty: 0, total: 400 };
-  const result = applyTuesdayPromotion(pricing, monday);
-  assert.equal(result, pricing); // same object back, untouched
-  assert.equal(result.tuesdayPromotionApplied, undefined);
-});
-
-test('applyTuesdayPromotion: stacks on top of an already-applied normal promotion', () => {
-  const tuesday = nextDateOnWeekday(2);
-  // e.g. a 400 base with a 100 fixed promo already applied -> total 300 before Tuesday
-  const pricing = { base: 400, discount: 100, penalty: 0, total: 300 };
-  const result = applyTuesdayPromotion(pricing, tuesday);
-  assert.equal(result.beforeTuesdayDiscount, 300);
-  assert.equal(result.tuesdayDiscount, 150);
-  assert.equal(result.total, 150);
 });
 
 test('findOverlappingLockdown: detects a lockdown that overlaps the requested window', () => {

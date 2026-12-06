@@ -126,6 +126,13 @@ test('membershipTier: no access is Nula; an unreadable plan is null, never Nula'
   assert.equal(membershipTier(active, null), null);
 });
 
+test('membershipTier: una dada en el panel usa su propio nivel', () => {
+  const manual = { source: 'manual', tier: 'Platino', status: 'ACTIVE', paidThrough: new Date(Date.now() + 86400000).toISOString() };
+  assert.equal(membershipTier(manual, null), 'Platino');
+  assert.equal(membershipTier({ ...manual, tier: 'Diamante' }, null), null);
+  assert.equal(membershipTier({ ...manual, status: 'REVOKED' }, null), 'Nula');
+});
+
 test('listPlans: only active plans with a tier, sorted by tier then period', async () => {
   const plans = await listPlans();
   assert.deepEqual(

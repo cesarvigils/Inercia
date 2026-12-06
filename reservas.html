@@ -154,6 +154,8 @@
                             </p>
                         </div>
 
+                        <div class="promo-banner" id="promoBanner" role="status" hidden></div>
+
                         <input
                             type="hidden"
                             id="reservationDate"
@@ -847,6 +849,16 @@
                         <strong id="summaryDiscount">− L 0</strong>
                     </div>
 
+                </div>
+
+
+                <div class="promo-code">
+                    <label for="promoCodeInput">¿Tenés un código promocional?</label>
+                    <div class="promo-code-row">
+                        <input id="promoCodeInput" type="text" maxlength="20" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="CÓDIGO" />
+                        <button type="button" id="promoCodeApply">APLICAR</button>
+                    </div>
+                    <small id="promoCodeStatus" class="promo-code-status" hidden></small>
                 </div>
 
 

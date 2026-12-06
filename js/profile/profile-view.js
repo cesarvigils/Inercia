@@ -204,7 +204,9 @@ function renderMembership(result, { cancelled = false } = {}) {
 
     if (result.active) {
         addDetail('PLAN', PERIOD_LABELS[result.period] || null);
-        if (result.status === 'ACTIVE') {
+        if (result.manual) {
+            addDetail('ACTIVA HASTA', result.paidThrough && formatDate(result.paidThrough));
+        } else if (result.status === 'ACTIVE') {
             addDetail('PRÓXIMO COBRO', result.nextBillingTime && formatDate(result.nextBillingTime));
         } else {
             addDetail('ACTIVA HASTA', result.paidThrough && formatDate(result.paidThrough));
@@ -236,7 +238,8 @@ function renderMembership(result, { cancelled = false } = {}) {
 
     // Only a renewing membership can be cancelled (PayPal ACTIVE/SUSPENDED);
     // a cancelled one already shows "ACTIVA HASTA".
-    if (result.active && (result.status === 'ACTIVE' || result.status === 'SUSPENDED')) {
+    // A membership granted by Inercia (manual) has nothing in PayPal to cancel.
+    if (result.active && !result.manual && (result.status === 'ACTIVE' || result.status === 'SUSPENDED')) {
         const cancel = el('button', 'pf-link pf-link--quiet', 'CANCELAR MEMBRESÍA');
         cancel.type = 'button';
         cancel.addEventListener('click', () => showCancelConfirm(box, result));
