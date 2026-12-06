@@ -84,6 +84,8 @@ import { formatHour, formatDateLong, formatDateShort } from '../lib/time.js';
 
 import { showNotice } from './notice.js';
 
+import { applyMembershipPerks, monthOf, perksFor } from '../lib/membership-perks.js';
+
 
 import {
     onAuthStateChanged
@@ -239,6 +241,14 @@ let paymentAccess = {
     paypal: true,
     efectivo: false
 };
+
+/*
+ * Membresía del usuario (GET /api/subscription/status): nivel y horas
+ * gratis ya usadas por mes, para mostrar el precio de miembro. Solo es una
+ * vista previa: el servidor recalcula el precio al reservar.
+ */
+let memberStatus =
+    null;
 
 
 let loginRequiredShown =
@@ -2354,7 +2364,7 @@ function localPricing() {
         );
 
 
-    return {
+    const normal = {
         base,
         discount,
         total:
@@ -2363,6 +2373,70 @@ function localPricing() {
                 base -
                 discount
             )
+    };
+
+    return memberPricing(normal, base, hours) || normal;
+}
+
+
+/*
+ * Precio de miembro (descuento + horas gratis), igual que
+ * api/_lib/member-pricing.js: gana el total más bajo entre esto y el
+ * precio normal (martes incluido). null si no aplica o no conviene.
+ */
+function memberPricing(normal, base, hours) {
+    const tier =
+        memberStatus?.active ? memberStatus.tier : null;
+
+    const perks =
+        perksFor(tier);
+
+    if (!perks || !base) {
+        return null;
+    }
+
+    // Descuento de promociones (sin el martes), como en el servidor.
+    let promoDiscount = 0;
+
+    for (const promo of promos) {
+        if (promo.type === 'percent') {
+            promoDiscount += base * (Math.max(0, Math.min(100, Number(promo.value) || 0)) / 100);
+        } else if (promo.type === 'fixed') {
+            promoDiscount += Math.max(0, Number(promo.value) || 0);
+        }
+    }
+
+    promoDiscount = Math.min(base, promoDiscount);
+
+    const used =
+        Number(memberStatus.freeHoursUsed?.[monthOf(dateSelect?.value)] || 0);
+
+    const member =
+        applyMembershipPerks(
+            {
+                base,
+                discount: promoDiscount,
+                penalty: 0,
+                total: base - promoDiscount
+            },
+            {
+                tier,
+                rigs: [...selected.values()],
+                duration: hours,
+                prices: appConfig?.prices,
+                freeHoursLeft: Math.max(0, perks.freeHoursPerMonth - used)
+            }
+        );
+
+    if (!member?.membershipApplied || !(member.total < normal.total)) {
+        return null;
+    }
+
+    return {
+        base,
+        discount: Math.max(0, base - member.total),
+        total: member.total,
+        member
     };
 }
 
@@ -2467,11 +2541,22 @@ function summary() {
         discountLine.hidden =
             !(pricing.discount > 0);
 
+        const member =
+            pricing.member;
+
         setText(
             'summaryDiscountLabel',
-            getTuesdayDiscount() && !promos.length
-                ? 'Descuento martes 50%'
-                : 'Descuento'
+            member
+                ? `Membresía ${member.membershipTier.toUpperCase()}` +
+                    (member.membershipFreeHours
+                        ? ` · ${member.membershipFreeHours} h gratis`
+                        : '') +
+                    (member.membershipDiscount
+                        ? ` · ${member.membershipDiscountPercent}%`
+                        : '')
+                : getTuesdayDiscount() && !promos.length
+                    ? 'Descuento martes 50%'
+                    : 'Descuento'
         );
 
         setText(
@@ -2543,10 +2628,15 @@ async function loadPaymentAccess() {
     paymentAccess.efectivo =
         false;
 
+    memberStatus =
+        null;
+
 
     if (!currentUser) {
 
         updatePaymentAccess();
+
+        summary();
 
         return;
     }
@@ -2563,6 +2653,9 @@ async function loadPaymentAccess() {
         paymentAccess.efectivo =
             data?.active === true;
 
+        memberStatus =
+            data || null;
+
 
     } catch (error) {
 
@@ -2577,6 +2670,9 @@ async function loadPaymentAccess() {
 
 
     updatePaymentAccess();
+
+    // El precio de miembro depende de la membresía recién leída.
+    summary();
 }
 /* =========================================================
    USER PROFILE

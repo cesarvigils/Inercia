@@ -33,7 +33,6 @@ import {
     validateWhen,
     activePromotions,
     priceReservation,
-    applyTuesdayPromotion,
     getActiveLockdowns,
     findOverlappingLockdown,
     isRigBookable,
@@ -43,6 +42,7 @@ import {
     bad
 } from './reservations.js';
 import { getPaypalRate, hnlToUsd } from './paypal.js';
+import { assertFreeHours, assertPayable, priceForMember } from './member-pricing.js';
 
 const MAX_RIGS = 10;
 const CHECKOUT_TTL_MINUTES = 15;
@@ -111,7 +111,17 @@ export async function buildPaypalReservationData(user, body) {
 
     const promotions = await activePromotions(body.date, rigs.map((rig) => rig.type));
     let pricing = priceReservation(rigs, Number(body.duration), config, promotions, when.lead);
-    pricing = applyTuesdayPromotion(pricing, body.date);
+
+    // Martes 50% vs beneficios de la membresía: gana el más barato
+    // (api/_lib/member-pricing.js, mismo cálculo que transferencia/efectivo).
+    const booking = {
+        date: body.date,
+        time: body.time,
+        duration: Number(body.duration),
+        rigIds: rigs.map((rig) => rig.id)
+    };
+    ({ pricing } = await priceForMember({ uid: user.uid, pricing, booking, rigs, prices: config.prices }));
+    assertPayable(pricing, 'paypal');
 
     const exchangeRate = await getPaypalRate();
     const amountUSD = hnlToUsd(pricing.total, exchangeRate);
@@ -137,6 +147,7 @@ export async function buildPaypalReservationData(user, body) {
         reservationRef,
         reservationCode,
         lockRefs,
+        booking,
         customer,
         rigs,
         pricing,
@@ -198,6 +209,8 @@ export async function createPaypalPendingReservation(user, body) {
     const draft = await buildPaypalReservationData(user, body);
 
     await adminDb.runTransaction(async (transaction) => {
+        // Antes de escribir: que las horas gratis sigan disponibles.
+        await assertFreeHours(transaction, { uid: user.uid, pricing: draft.pricing, booking: draft.booking });
         await claimSlots(transaction, draft.lockRefs, user.uid);
 
         for (const lockRef of draft.lockRefs) {

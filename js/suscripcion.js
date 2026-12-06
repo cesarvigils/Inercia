@@ -24,6 +24,7 @@
 
 import { auth } from '../firebase-config.js';
 import { onAuthStateChanged } from 'firebase/auth';
+import { perkLines } from '../lib/membership-perks.js';
 
 const TIERS = ['Gold', 'Platino', 'Zafiro'];
 const PERIODS = [
@@ -169,8 +170,13 @@ function renderTiers() {
         head.append(el('h2', 'sub-tier-name', tier.toUpperCase()), tierLadder(index + 1));
         column.append(head);
 
+        // Beneficios (los mismos en todas las frecuencias de pago).
+        const perks = el('ul', 'sub-perks');
+        perks.setAttribute('aria-label', `Beneficios ${tier}`);
+        perkLines(tier).forEach((line) => perks.append(el('li', null, line)));
+
         if (!plan) {
-            column.append(el('p', 'sub-tier-missing', 'No disponible con esta frecuencia.'));
+            column.append(el('p', 'sub-tier-missing', 'No disponible con esta frecuencia.'), perks);
             tiersEl.append(column);
             return;
         }
@@ -183,6 +189,7 @@ function renderTiers() {
         );
         column.append(price);
         if (shown.note) column.append(el('p', 'sub-price-note', shown.note));
+        column.append(perks);
 
         const current = membership?.active && membership.tier === tier && membership.period === period;
         const upgrade = isUpgrade(tier);

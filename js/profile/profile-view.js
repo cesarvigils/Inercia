@@ -16,6 +16,12 @@
 import '../../css/profile.css';
 import { loadIdentity, identityFromUser } from './identity.js';
 import { loadMembership, PERIOD_LABELS } from './membership.js';
+import { perkLines, perksFor } from '../../lib/membership-perks.js';
+
+// Mes actual en Honduras (YYYY-MM): las horas gratis son por mes calendario.
+function currentMonth() {
+    return new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Tegucigalpa', year: 'numeric', month: '2-digit' }).format(new Date());
+}
 import { loadRecords, sortByLap } from './records.js';
 import { loadEvents } from './events.js';
 import { loadReservations } from './reservations.js';
@@ -207,7 +213,21 @@ function renderMembership(result, { cancelled = false } = {}) {
         details.append(el('dd', 'pf-tier-note', 'Sin membresía activa.'));
     }
 
+    const perks = result.active ? perksFor(result.tier) : null;
+    if (perks) {
+        const used = Number(result.freeHoursUsed?.[currentMonth()] || 0);
+        const left = Math.max(0, perks.freeHoursPerMonth - used);
+        addDetail('HORAS GRATIS', `${left} de ${perks.freeHoursPerMonth} este mes`);
+    }
+
     if (details.childElementCount) box.append(details);
+
+    if (perks) {
+        const list = el('ul', 'pf-perks');
+        list.setAttribute('aria-label', 'Beneficios de tu membresía');
+        perkLines(result.tier).forEach((line) => list.append(el('li', null, line)));
+        box.append(list);
+    }
 
     const actions = el('div', 'pf-membership-actions');
     const cta = el('a', result.active ? 'pf-link' : 'pf-cta', result.active ? 'VER PLANES' : 'SUSCRIBITE');

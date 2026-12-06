@@ -54,7 +54,6 @@ import {
     validateWhen,
     activePromotions,
     priceReservation,
-    applyTuesdayPromotion,
     getActiveLockdowns,
     findOverlappingLockdown,
     isRigBookable,
@@ -69,6 +68,12 @@ import {
     getMembership,
     isMembershipActive
 } from '../_lib/membership.js';
+
+import {
+    assertFreeHours,
+    assertPayable,
+    priceForMember
+} from '../_lib/member-pricing.js';
 
 
 /* =========================================================
@@ -560,14 +565,27 @@ export default async function handler(req, res) {
                 when.lead
             );
 
-        // Antes esta promoción solo se aplicaba en el flujo de PayPal
-        // (api/_lib/paypal-reservation.js), así que pagar por transferencia
-        // un martes no daba el 50% de descuento. Ahora es la misma función.
-        pricing =
-            applyTuesdayPromotion(
+        // Martes 50% y beneficios de la membresía (descuento y horas
+        // gratis): gana el que más le ahorre al cliente. Mismo cálculo que
+        // en PayPal (api/_lib/member-pricing.js).
+        const booking = {
+            date: body.date,
+            time: body.time,
+            duration: Number(body.duration),
+            rigIds: rigs.map((rig) => rig.id)
+        };
+
+        ({ pricing } =
+            await priceForMember({
+                uid: user.uid,
                 pricing,
-                body.date
-            );
+                booking,
+                rigs,
+                prices: config.prices,
+                membership: membership || undefined
+            }));
+
+        assertPayable(pricing, payment);
 
 
         /* =================================================
@@ -782,6 +800,13 @@ export default async function handler(req, res) {
                 /* -------------------------------------------------
                    CHECK LOCKS
                    ------------------------------------------------- */
+
+                // Horas gratis: se vuelven a contar aca (antes de escribir)
+                // para que dos reservas a la vez no usen las mismas.
+                await assertFreeHours(
+                    transaction,
+                    { uid: user.uid, pricing, booking }
+                );
 
                 await claimSlots(
                     transaction,

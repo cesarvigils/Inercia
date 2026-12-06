@@ -572,3 +572,43 @@
         transition: none;
     }
 }
+
+/* Beneficios de cada membresía (lib/membership-perks.js). */
+.sub-perks {
+    margin: 0 0 22px;
+    padding: 0;
+
+    list-style: none;
+
+    color: #cfcfcf;
+
+    font-size: 12.5px;
+    line-height: 1.45;
+}
+
+.sub-perks li {
+    position: relative;
+    padding: 5px 0 5px 20px;
+
+    border-top: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+.sub-perks li:first-child {
+    border-top: 0;
+}
+
+.sub-perks li::before {
+    content: "";
+
+    position: absolute;
+    top: 11px;
+    left: 2px;
+
+    width: 8px;
+    height: 4px;
+
+    border-bottom: 2px solid var(--orange);
+    border-left: 2px solid var(--orange);
+
+    transform: rotate(-45deg);
+}

@@ -41,7 +41,8 @@ export function normalizeMembership(data) {
         period: active ? data?.period || null : null,
         status: data?.status || 'NONE',
         nextBillingTime: data?.nextBillingTime || null,
-        paidThrough: data?.paidThrough || null
+        paidThrough: data?.paidThrough || null,
+        freeHoursUsed: active && data?.freeHoursUsed && typeof data.freeHoursUsed === 'object' ? data.freeHoursUsed : {}
     };
 }
 
