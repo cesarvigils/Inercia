@@ -34,6 +34,7 @@
                     ><button class="nav" data-view="ventas" data-title="VENTAS">VENTAS</button
                     ><button class="nav" data-view="usuarios" data-title="USUARIOS">USUARIOS</button
                     ><button class="nav" data-view="promos" data-title="PROMOS">PROMOS</button
+                    ><button class="nav" data-view="solicitudes" data-title="SOLICITUDES">SOLICITUDES<span id="requestsBadge" class="nav-badge" hidden></span></button
                     ><button class="nav" data-view="reembolsos" data-title="REEMBOLSOS">REEMBOLSOS</button
                     ><button class="nav" data-view="configuracion" data-title="CONFIGURACIÓN">CONFIGURACIÓN</button
                     ><button class="nav" data-view="actividad" data-title="ACTIVIDAD">ACTIVIDAD</button>
@@ -223,6 +224,31 @@
                             <label>CÓDIGO<input id="simCode" type="text" maxlength="20" placeholder="Opcional" autocomplete="off" /></label>
                             <div id="simResult" class="sim-result"></div>
                         </form>
+                    </div>
+                </section>
+                <section id="view-solicitudes" class="view">
+                    <div class="heading">
+                        <div>
+                            <span class="eyebrow">DESDE MIS RESERVAS</span>
+                            <h2>SOLICITUDES DE CAMBIO</h2>
+                        </div>
+                    </div>
+                    <p class="view-hint">El cliente pide cambiar la fecha u hora, o cancelar. Nada cambia hasta que la aprobás: un cambio de fecha abre EDITAR con lo que pidió, para revisar choques y precio antes de guardar.</p>
+                    <div class="table">
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th>PEDIDA</th>
+                                    <th>CÓDIGO</th>
+                                    <th>CLIENTE</th>
+                                    <th>RESERVA ACTUAL</th>
+                                    <th>PIDE</th>
+                                    <th>COMENTARIO</th>
+                                    <th></th>
+                                </tr>
+                            </thead>
+                            <tbody id="requestsTable"></tbody>
+                        </table>
                     </div>
                 </section>
                 <section id="view-reembolsos" class="view">

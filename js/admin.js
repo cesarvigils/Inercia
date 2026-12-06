@@ -82,6 +82,7 @@ import {
 } from './reservation-writes.js';
 
 import { esc, safeUrl } from './html-safety.js';
+import { currentLabel, replyMessage, requestBlocker, requestTypeLabel, requestedLabel, sortRequests } from './change-request-logic.js';
 import { watchBotStatus } from './bot-status.js';
 import { createBotPanel } from './bot-panel.js';
 import { buildBotConfigPayload, readBotConfig, whatsappChips } from './bot-panel-logic.js';
@@ -210,6 +211,8 @@ let membershipDocs = null;
 let logEntries = null;
 let heatReservations = null;
 let heatWeeks = 8;
+// SOLICITUDES pendientes (changeRequests con status pending, en vivo).
+let changeRequests = [];
 
 // Utility functions
 const money = (v) => `L ${Number(v || 0).toLocaleString('es-HN', { maximumFractionDigits: 2 })}`;
@@ -525,6 +528,7 @@ function rebuildData() {
 
 function renderReservationData() {
     renderCalendar();
+    renderChangeRequests();
     renderSales();
     renderRefunds(reservations);
     renderPendingBadge();
@@ -607,6 +611,11 @@ function listen() {
         rebuildData();
         renderReservationData();
     }, listenError('RESERVAS')));
+    // SOLICITUDES: solo las pendientes (pocas); las resueltas quedan en ACTIVIDAD.
+    unsubscribers.push(onSnapshot(query(collection(db, 'changeRequests'), where('status', '==', 'pending')), (s) => {
+        changeRequests = sortRequests(s.docs.map((d) => ({ id: d.id, ...d.data() })));
+        renderChangeRequests();
+    }, listenError('SOLICITUDES')));
     unsubscribers.push(onSnapshot(collection(db, 'rigs'), (s) => {
         rigs = s.docs.map((d) => ({ id: d.id, ...d.data() })).sort((a, b) => (a.order || 99) - (b.order || 99));
         renderRigs();
@@ -1087,6 +1096,7 @@ async function openReservation(id) {
         ${r.noShow === true ? '<div class="noshow-banner">NO-SHOW: EL CLIENTE NO LLEGÓ</div>' : ''}
         <div class="status-pill ${esc(calendarStatus(r))}">${esc(statusLabel(r))}</div>
         ${rejectionReason ? `<p class="rejection-reason"><span>MOTIVO DEL RECHAZO</span>${esc(rejectionReason)}</p>` : ''}
+        ${r.changeRequest?.status === 'pending' ? `<p class="change-request-banner"><span>EL CLIENTE PIDE</span>${esc(requestedLabel(r.changeRequest))} · <button type="button" class="link-btn" id="goToRequests">VER EN SOLICITUDES</button></p>` : ''}
         <div class="detail-grid">
             ${[
                 ['CÓDIGO', r.code],
@@ -1135,6 +1145,10 @@ async function openReservation(id) {
     $('#editReservation')?.addEventListener('click', () => openEditReservation(r));
     $('#noShowBtn')?.addEventListener('click', (e) => toggleNoShow(r, e.currentTarget));
     $('#deleteReservation')?.addEventListener('click', (e) => removeReservation(r, e.currentTarget));
+    $('#goToRequests')?.addEventListener('click', () => {
+        closeDrawer();
+        showView('solicitudes');
+    });
 
     // El comprobante se carga con el panel ya abierto: getDownloadURL puede
     // tardar, y antes el panel no aparecía hasta que respondía.
@@ -1446,14 +1460,22 @@ async function loadMemberContext(r) {
     };
 }
 
-function openEditReservation(r) {
+/*
+ * options.prefill: { date, time } para abrir con otra fecha / hora (la que
+ * pidió el cliente en SOLICITUDES). options.onSaved corre después de
+ * guardar bien.
+ */
+function openEditReservation(r, { prefill = null, onSaved = null } = {}) {
     const availableRigs = activeRigs();
+    const startDate = prefill?.date || r.date;
+    const startTime = prefill?.time || r.time;
     const currentRigIds = new Set(availableRigs.filter((rig) => hasRig(r, rig)).map((rig) => rig.id));
     const paymentOptions = paymentOptionsFor(currentPaymentMethod(r));
 
     modal(`
         <span class="eyebrow">RESERVA ${esc(r.code || '')}</span>
         <h2>EDITAR RESERVA</h2>
+        ${prefill ? `<p class="price-note">El cliente pidió ${esc(fdate(prefill.date))} a las ${esc(ftime(prefill.time))}. Antes era ${esc(fdate(r.date))} a las ${esc(ftime(r.time))}. Revisá y guardá para aprobar.</p>` : ''}
         <form id="editReservationForm">
             <div class="form-row">
                 <label>CLIENTE<input id="erName" value="${esc(r.customer?.name || '')}" required autocomplete="off"></label>
@@ -1461,8 +1483,8 @@ function openEditReservation(r) {
             </div>
             <label>CORREO<input id="erEmail" type="email" value="${esc(r.customer?.email || '')}" autocomplete="off"></label>
             <div class="form-row">
-                <label>FECHA<input id="erDate" type="date" value="${esc(r.date)}" required></label>
-                <label>HORA<select id="erTime" required>${timeOptionsHtml(r.time)}</select></label>
+                <label>FECHA<input id="erDate" type="date" value="${esc(startDate)}" required></label>
+                <label>HORA<select id="erTime" required>${timeOptionsHtml(startTime)}</select></label>
             </div>
             <label>DURACIÓN<select id="erDuration">${durationOptionsHtml(r.duration)}</select></label>
             <div>
@@ -1548,11 +1570,190 @@ function openEditReservation(r) {
             logAction('edit', reservationTarget(r), kept ? 'Mismo precio' : `Total ${money(before)} → ${money(pricing.total)}`);
             closeModal();
             closeDrawer();
+            if (typeof onSaved === 'function') await onSaved();
         } else if ($('#editReservationForm')) {
             form.markTaken();
         }
     };
 }
+
+/* =========================================================
+   SOLICITUDES (cambiar fecha / hora o cancelar, desde el sitio)
+
+   Nada cambia solo: un cambio de fecha abre EDITAR con lo que
+   pidió el cliente (mismas revisiones de choque y precio) y la
+   solicitud se aprueba al guardar; una cancelación usa la misma
+   cancelación de ELIMINAR (libera los horarios). Rechazar pide
+   un motivo opcional que el cliente ve en MIS RESERVAS.
+   ========================================================= */
+
+function requestReservation(request) {
+    return reservations.find((r) => r.id === request.reservationId) || null;
+}
+
+async function fetchReservation(id) {
+    const local = reservations.find((r) => r.id === id);
+    if (local) return local;
+    const snapshot = await getDoc(doc(db, 'reservations', id));
+    return snapshot.exists() ? { id: snapshot.id, ...snapshot.data() } : null;
+}
+
+function renderChangeRequests() {
+    const n = changeRequests.length;
+    const badge = $('#requestsBadge');
+    if (badge) {
+        badge.textContent = n;
+        badge.hidden = n === 0;
+        badge.title = plural(n, 'solicitud pendiente', 'solicitudes pendientes');
+    }
+
+    const body = $('#requestsTable');
+    if (!body) return;
+
+    if (!n) {
+        body.innerHTML = '<tr><td colspan="7" class="empty">No hay solicitudes pendientes.</td></tr>';
+        return;
+    }
+
+    body.innerHTML = changeRequests
+        .map((request) => {
+            const reservation = requestReservation(request);
+            const created = typeof request.createdAt?.toDate === 'function' ? request.createdAt.toDate() : new Date(request.createdAt || 0);
+            const blocker = reservation ? requestBlocker(request, reservation, today()) : null;
+            const approveLabel = request.type === 'cancel' ? 'APROBAR CANCELACIÓN' : 'EDITAR Y APROBAR';
+            return `<tr data-request="${esc(request.id)}">
+                <td>${esc(created.toLocaleDateString('es-HN'))}<br><small>${esc(created.toLocaleTimeString('es-HN', { hour: 'numeric', minute: '2-digit' }))}</small></td>
+                <td>${esc(request.reservationCode || 'N/D')}</td>
+                <td>${esc(request.customer?.name || 'Cliente')}<br><small>${esc(request.customer?.phoneNumber || '')}</small></td>
+                <td>${esc(currentLabel(request, reservation))}${blocker ? `<br><small class="warn-text">${esc(blocker)}</small>` : ''}</td>
+                <td><strong>${esc(requestTypeLabel(request))}</strong><br><small>${esc(requestedLabel(request))}</small></td>
+                <td class="request-note">${esc(request.note || '—')}</td>
+                <td class="row-actions">
+                    ${blocker ? '' : `<button type="button" class="primary" data-request-action="approve">${approveLabel}</button>`}
+                    <button type="button" class="danger" data-request-action="reject">${blocker ? 'CERRAR' : 'RECHAZAR'}</button>
+                    ${reservation ? '<button type="button" class="ghost" data-request-action="open">VER RESERVA</button>' : ''}
+                </td>
+            </tr>`;
+        })
+        .join('');
+}
+
+/* Cierra la solicitud y deja el resultado en la reserva (lo ve el cliente). */
+async function resolveChangeRequest(request, status, adminNote = '') {
+    const batch = writeBatch(db);
+    const note = String(adminNote || '').trim().slice(0, 300) || null;
+    batch.update(doc(db, 'changeRequests', request.id), {
+        status,
+        resolvedAt: serverTimestamp(),
+        resolvedBy: currentUser.uid,
+        adminNote: note
+    });
+    const reservation = await fetchReservation(request.reservationId);
+    if (reservation) {
+        batch.update(doc(db, 'reservations', request.reservationId), {
+            'changeRequest.status': status,
+            'changeRequest.adminNote': note
+        });
+    }
+    await batch.commit();
+    const target = { type: 'reservation', id: request.reservationId, label: `${request.reservationCode || request.reservationId} · ${request.customer?.name || 'Cliente'}` };
+    logAction(status === 'approved' ? 'changeApprove' : 'changeReject', target, `${requestTypeLabel(request)} · ${requestedLabel(request)}${note ? ` · ${note}` : ''}`);
+}
+
+function replyToast(request, outcome, note = '') {
+    const wa = whatsappUrl(request.customer?.phoneNumber, replyMessage(request, outcome, note));
+    if (!wa) return;
+    document.querySelector('.request-reply')?.remove();
+    const box = document.createElement('div');
+    box.className = 'request-reply';
+    box.setAttribute('role', 'status');
+    box.innerHTML = `<span>¿Le avisás al cliente?</span><a href="${esc(wa)}" target="_blank" rel="noopener noreferrer">ESCRIBIRLE POR WHATSAPP</a><button type="button" aria-label="Cerrar">×</button>`;
+    box.querySelector('button').onclick = () => box.remove();
+    box.querySelector('a').addEventListener('click', () => setTimeout(() => box.remove(), 300));
+    document.body.append(box);
+    setTimeout(() => box.remove(), 20000);
+}
+
+async function approveChangeRequest(request, button) {
+    let reservation;
+    try {
+        reservation = await fetchReservation(request.reservationId);
+    } catch (error) {
+        return toastError(error, 'No se pudo leer la reserva.');
+    }
+    const blocker = requestBlocker(request, reservation, today());
+    if (blocker) return toast(blocker, 'error');
+
+    if (request.type === 'reschedule') {
+        openEditReservation(reservation, {
+            prefill: request.requested,
+            onSaved: async () => {
+                try {
+                    await resolveChangeRequest(request, 'approved');
+                    toast('Solicitud aprobada. El bot le manda el WhatsApp con la reserva actualizada.', 'ok', 6000);
+                } catch (error) {
+                    toastError(error, 'La reserva se guardó, pero no se pudo cerrar la solicitud.');
+                }
+            }
+        });
+        return;
+    }
+
+    const answer = await confirmDialog({
+        title: '¿APROBAR CANCELACIÓN?',
+        message: `${request.reservationCode || ''} · ${request.customer?.name || 'Cliente'} · ${currentLabel(request, reservation)}. Se cancela y se liberan sus horarios.${reservation.payment?.method === 'paypal' ? ' Pagó con PayPal: hacé el reembolso en REEMBOLSOS.' : ''}`,
+        confirmLabel: 'CANCELAR RESERVA',
+        danger: true
+    });
+    if (!answer) return;
+
+    const rigIds = [...new Set([
+        ...rigs.filter((rig) => hasRig(reservation, rig)).map((rig) => rig.id),
+        ...rr(reservation).map((x) => (typeof x === 'string' ? x : x.id || x.rigId)).filter(Boolean)
+    ])];
+
+    const ok = await withBusy(
+        button,
+        'CANCELANDO...',
+        async () => {
+            await deleteReservation(firestore, { reservation, rigIds, uid: auth.currentUser.uid, mode: 'cancel' });
+            await resolveChangeRequest(request, 'approved');
+        },
+        { success: `Reserva ${request.reservationCode || ''} cancelada.`, error: 'No se pudo cancelar la reserva.' }
+    );
+    if (ok) replyToast(request, 'approved');
+}
+
+async function rejectChangeRequest(request, button) {
+    const reservation = requestReservation(request);
+    const closing = Boolean(reservation && requestBlocker(request, reservation, today()));
+    const answer = await confirmDialog({
+        title: closing ? '¿CERRAR SOLICITUD?' : '¿RECHAZAR SOLICITUD?',
+        message: `${request.reservationCode || ''} · ${request.customer?.name || 'Cliente'} pide: ${requestedLabel(request)}. La reserva queda como está.`,
+        confirmLabel: closing ? 'CERRAR' : 'RECHAZAR',
+        danger: true,
+        reason: true,
+        reasonLabel: 'MOTIVO (OPCIONAL, LO VE EL CLIENTE EN MIS RESERVAS)'
+    });
+    if (!answer) return;
+    const ok = await withBusy(button, 'GUARDANDO...', () => resolveChangeRequest(request, 'rejected', answer.reason), {
+        success: 'Solicitud rechazada.',
+        error: 'No se pudo rechazar la solicitud.'
+    });
+    if (ok && !closing) replyToast(request, 'rejected', answer.reason);
+}
+
+$('#requestsTable')?.addEventListener('click', (event) => {
+    const button = event.target.closest('[data-request-action]');
+    if (!button) return;
+    const id = button.closest('tr')?.dataset.request;
+    const request = changeRequests.find((x) => x.id === id);
+    if (!request) return;
+    const action = button.dataset.requestAction;
+    if (action === 'approve') approveChangeRequest(request, button);
+    if (action === 'reject') rejectChangeRequest(request, button);
+    if (action === 'open') openReservation(request.reservationId);
+});
 
 $('#newReservationBtn').onclick = () =>
     openNewReservation({ date: calendarMode === 'day' ? $('#calendarDate').value || today() : today() });

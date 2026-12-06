@@ -1699,3 +1699,103 @@ tr.clickable:focus-visible {
 .heat-table tr > th:first-child {
     width: 80px;
 }
+
+
+/* =========================================================
+   SOLICITUDES (cambio de fecha / hora o cancelación)
+   ========================================================= */
+
+.view-hint {
+    max-width: 760px;
+    margin: 0 0 16px;
+    color: var(--muted);
+    font-size: 14px;
+    line-height: 1.5;
+}
+
+#requestsTable td {
+    vertical-align: top;
+}
+
+#requestsTable small {
+    color: var(--muted);
+}
+
+#requestsTable .warn-text {
+    color: var(--red);
+}
+
+#requestsTable .request-note {
+    max-width: 260px;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+
+#requestsTable .row-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    justify-content: flex-end;
+}
+
+#requestsTable .row-actions button {
+    white-space: nowrap;
+}
+
+.change-request-banner {
+    margin: 0 0 16px;
+    padding: 12px 14px;
+    border-left: 3px solid var(--orange);
+    background: var(--orange-soft);
+    color: var(--text);
+    font-size: 14px;
+}
+
+.change-request-banner span {
+    display: block;
+    margin-bottom: 4px;
+    color: var(--muted);
+    font-family: var(--display);
+    font-size: 13px;
+}
+
+.link-btn {
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--orange);
+    font: inherit;
+    text-decoration: underline;
+    cursor: pointer;
+}
+
+.request-reply {
+    position: fixed;
+    right: 20px;
+    bottom: 20px;
+    z-index: 90;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 12px 14px;
+    border: 1px solid var(--border-light);
+    border-left: 3px solid var(--green);
+    background: #161616;
+    color: var(--white);
+    font-size: 14px;
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
+}
+
+.request-reply a {
+    color: var(--orange);
+    font-weight: 600;
+}
+
+.request-reply button {
+    padding: 0 4px;
+    border: 0;
+    background: none;
+    color: var(--muted);
+    font-size: 18px;
+    cursor: pointer;
+}

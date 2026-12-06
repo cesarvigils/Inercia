@@ -112,6 +112,29 @@ service cloud.firestore {
         && request.resource.data.at == request.time;
     }
 
+    // SOLICITUDES de cambio / cancelación. Las crea el sitio (Admin SDK);
+    // el panel solo las lee y las cierra (aprobada / rechazada).
+    match /changeRequests/{id} {
+      allow read: if isAdmin();
+      allow update: if isAdmin()
+        && resource.data.status == 'pending'
+        && request.resource.data.status in ['approved', 'rejected']
+        && request.resource.data.resolvedBy == request.auth.uid
+        && request.resource.data.resolvedAt == request.time
+        && request.resource.data.diff(resource.data).affectedKeys()
+             .hasOnly(['status', 'resolvedAt', 'resolvedBy', 'adminNote']);
+    }
+
+    // INERCIA COINS. Solo el servidor escribe (Admin SDK, cron diario).
+    // Cada cliente puede leer su saldo y sus movimientos; el panel, todos.
+    match /coinBalances/{uid} {
+      allow read: if isAdmin() || (signedIn() && request.auth.uid == uid);
+    }
+
+    match /coinLedger/{id} {
+      allow read: if isAdmin() || (signedIn() && resource.data.uid == request.auth.uid);
+    }
+
     /* ---------------- WHATSAPP BOT (panel side) ----------------
        The bot itself uses the Admin SDK and bypasses these rules. */
 

@@ -149,7 +149,9 @@ export const LOG_ACTIONS = {
     promoUpdate: "EDITÓ PROMO",
     promoToggle: "PRENDIÓ/APAGÓ PROMO",
     promoDelete: "BORRÓ PROMO",
-    settings: "CAMBIÓ CONFIGURACIÓN"
+    settings: "CAMBIÓ CONFIGURACIÓN",
+    changeApprove: "APROBÓ SOLICITUD",
+    changeReject: "RECHAZÓ SOLICITUD"
 };
 
 /*
