@@ -11,7 +11,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createFakeFirestore, lockDoc, SERVER_TIMESTAMP } from './helpers/fake-firestore.mjs';
 import { createManualReservation } from '../js/reservation-writes.js';
-import { calculateReservationTotal, slotIds } from '../js/reservation-logic.js';
+import { quoteReservation, slotIds } from '../js/reservation-logic.js';
 
 const TUESDAY = '2026-06-16';
 const WEDNESDAY = '2026-06-17';
@@ -37,14 +37,16 @@ function input(overrides = {}) {
 
   const merged = { ...base, ...overrides };
 
-  const { subtotal, tuesdayDiscount, total } = calculateReservationTotal({
+  const { pricing } = quoteReservation({
     rigs: merged.selectedRigs,
     selectedIds: merged.selectedRigs.map((rig) => rig.id),
     duration: merged.duration,
-    date: merged.date
+    date: merged.date,
+    time: merged.time,
+    prices: { standard: 200, premium: 350 }
   });
 
-  return { ...merged, pricing: { subtotal, tuesdayDiscount, total } };
+  return { ...merged, pricing };
 }
 
 test('creates the reservation doc with the customer, schedule and rigs from the form', async () => {
@@ -148,13 +150,12 @@ test('the Tuesday discount reaches the saved pricing block', async () => {
     selectedRigs: [STANDARD_1, PREMIUM_1]
   }));
 
-  assert.deepEqual(fake.get('reservations', id).pricing, {
-    beforeTuesdayDiscount: 1100,
-    tuesdayDiscount: 550,
-    tuesdayDiscountPercent: 50,
-    tuesdayPromotionApplied: true,
-    total: 550
-  });
+  const pricing = fake.get('reservations', id).pricing;
+  assert.equal(pricing.base, 1100);
+  assert.equal(pricing.beforeTuesdayDiscount, 1100);
+  assert.equal(pricing.tuesdayDiscount, 550);
+  assert.equal(pricing.tuesdayPromotionApplied, true);
+  assert.equal(pricing.total, 550);
 });
 
 test('refuses to double-book a rig/time another reservation already holds', async () => {

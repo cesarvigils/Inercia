@@ -16,7 +16,6 @@
  * celda).
  */
 import {
-    buildPricingFields,
     isLockSnapshotActive,
     lockExpiresAtDate,
     planManualReservation,
@@ -96,7 +95,8 @@ export async function createManualReservation(deps, input) {
             duration,
             rigs: reservationRigs,
 
-            pricing: buildPricingFields(pricing),
+            // El bloque de js/pricing-engine.js (quoteReservation), tal cual.
+            pricing,
 
             payment: { method: paymentMethod },
 
@@ -185,7 +185,7 @@ export async function saveReservationEdit(deps, input) {
             time,
             duration,
             rigs: reservationRigs,
-            pricing: buildPricingFields(pricing),
+            pricing,
             payment: { method: paymentMethod },
             ...customerFields,
             updatedAt: serverTimestamp()

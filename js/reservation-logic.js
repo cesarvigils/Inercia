@@ -1,6 +1,7 @@
 /*
- * Lógica pura del panel de reservas: precios, promoción de martes, ids de
- * reservationLocks y los payloads que se escriben en Firestore.
+ * Lógica pura del panel de reservas: precios (con js/pricing-engine.js, el
+ * mismo motor que cobra el sitio), ids de reservationLocks y los payloads
+ * que se escriben en Firestore.
  *
  * Vive fuera de js/admin.js a propósito: admin.js toca el DOM y el SDK de
  * Firebase apenas se importa, así que nada de lo que hay adentro se puede
@@ -8,14 +9,12 @@
  * dependencias, que es lo que hace posible probarlo en tests/.
  */
 
-// Regla de negocio permanente: todos los martes son 50% off (espeja
-// applyTuesdayPromotion en api/_lib/reservations.js del sitio principal
-// para que las reservas creadas desde el panel coincidan).
-export const TUESDAY_DISCOUNT_PERCENT = 50;
+import { normalizePromo, priceBooking, promoRunsOn } from "./pricing-engine.js";
 
+// Los mismos que DEFAULT_CONFIG.prices en api/_lib/reservations.js (sitio).
 export const DEFAULT_PRICES = {
     standard: 200,
-    premium: 350
+    premium: 400
 };
 
 export const LOCK_SLOT_MINUTES = 30;
@@ -31,12 +30,6 @@ export const EDITABLE_PAYMENT_METHODS = [
 // corrección que una pendiente. Una rejected ya no cuenta para el
 // calendario ni para disponibilidad.
 export const EDITABLE_STATUSES = ["pending", "approved"];
-
-export const isTuesday = (dateStr) => {
-    if (!dateStr) return false;
-    const [y, m, d] = String(dateStr).split("-").map(Number);
-    return new Date(Date.UTC(y, m - 1, d, 12)).getUTCDay() === 2;
-};
 
 export function normalizeRigType(value) {
     return String(value || "")
@@ -89,40 +82,123 @@ export function rigPricePerHour(rig) {
 }
 
 /*
- * El total que muestran (y guardan) tanto NUEVA RESERVA como EDITAR
- * RESERVA. Redondea a centavos en cada paso igual que lo hacía el cálculo
- * inline en admin.js, para no introducir diferencias de centavos contra
- * las reservas ya guardadas.
+ * ¿Cambió algo que mueve el precio? (fecha, hora, duración o simuladores)
  */
-export function calculateReservationTotal({ rigs = [], selectedIds = [], duration = 1, date } = {}) {
-    const hours = Number(duration) || 1;
-    const ids = new Set(selectedIds.map(String));
-
-    const selectedRigs = rigs.filter((rig) => ids.has(String(rig.id)));
-
-    const subtotal = selectedRigs.reduce(
-        (sum, rig) => sum + (rigPricePerHour(rig) * hours),
-        0
+export function pricingChanged(reservation, { date, time, duration, rigIds = [] }) {
+    const before = [...new Set((reservation?.rigs || []).map((rig) => String(typeof rig === "string" ? rig : rig?.id || rig?.rigId)))].sort();
+    const after = [...new Set(rigIds.map(String))].sort();
+    return (
+        reservation?.date !== date ||
+        reservation?.time !== time ||
+        Number(reservation?.duration || 1) !== Number(duration) ||
+        before.join("|") !== after.join("|")
     );
-
-    const tuesdayDiscount = isTuesday(date)
-        ? Math.round(subtotal * (TUESDAY_DISCOUNT_PERCENT / 100) * 100) / 100
-        : 0;
-
-    const total = Math.round((subtotal - tuesdayDiscount) * 100) / 100;
-
-    return { subtotal, tuesdayDiscount, total, selectedRigs };
 }
 
-// El bloque `pricing` tal cual se guarda en el doc de la reserva.
-export function buildPricingFields({ subtotal, tuesdayDiscount, total }) {
-    return {
-        beforeTuesdayDiscount: subtotal,
-        tuesdayDiscount,
-        tuesdayDiscountPercent: tuesdayDiscount ? TUESDAY_DISCOUNT_PERCENT : 0,
-        tuesdayPromotionApplied: tuesdayDiscount > 0,
-        total
-    };
+/*
+ * Promociones que el panel aplica solo: activas, sin código y sin límite de
+ * usos (el panel no cuenta usos; esas las cobra el sitio).
+ */
+export function panelPromotions(promotions = []) {
+    return promotions.filter((promo) => promo?.active && !promo.code && !promo.maxUses && !promo.maxUsesPerCustomer);
+}
+
+/*
+ * El precio de NUEVA RESERVA y EDITAR RESERVA, con el mismo motor que el
+ * sitio (js/pricing-engine.js): una sola oferta, la que más ahorra.
+ *
+ *   rigs, selectedIds   los simuladores del formulario y los marcados
+ *   prices              { standard, premium } de CONFIGURACIÓN
+ *   promotions          todas las de Firestore, normalizadas
+ *   tuesday             settings.tuesdayPromotion !== false
+ *   membership          { tier, freeHoursLeft } o null
+ *   original            al editar: la reserva como está guardada
+ *
+ * Al editar se respeta el trato original:
+ *   - si no cambió fecha, hora, duración ni simuladores, el precio guardado
+ *     queda igual (kept: true);
+ *   - si cambió, se recalcula, y la promoción que tenía (aunque tenga
+ *     código, límite o ya no esté activa) sigue contando si aplica a la
+ *     reserva nueva. La membresía la pasa quien llama, con las horas gratis
+ *     que le quedan sin contar esta reserva.
+ *
+ * Devuelve { pricing, selectedRigs, kept }.
+ */
+export function quoteReservation({
+    rigs = [],
+    selectedIds = [],
+    duration = 1,
+    date,
+    time,
+    prices = DEFAULT_PRICES,
+    promotions = [],
+    tuesday = true,
+    membership = null,
+    original = null
+} = {}) {
+    const ids = new Set(selectedIds.map(String));
+    const selectedRigs = rigs.filter((rig) => ids.has(String(rig.id)));
+    const hours = Number(duration) || 1;
+
+    if (
+        original &&
+        original.pricing?.total != null &&
+        !pricingChanged(original, { date, time, duration: hours, rigIds: selectedRigs.map((rig) => rig.id) })
+    ) {
+        return { pricing: original.pricing, selectedRigs, kept: true };
+    }
+
+    const list = panelPromotions(promotions);
+    let code = null;
+
+    const deal = original?.pricing?.appliedDeal;
+    if (deal?.kind === "promo" && deal.promoId) {
+        const own = promotions.find((promo) => promo.id === deal.promoId);
+        if (own) {
+            const honored = { ...own, active: true, maxUses: null, maxUsesPerCustomer: null };
+            if (promoRunsOn(honored, date)) {
+                list.push(honored);
+                code = honored.code;
+            }
+        }
+    }
+
+    const pricing = priceBooking({
+        rigs: selectedRigs.map((rig) => ({ id: rig.id, type: normalizeRigType(rig.type) })),
+        duration: hours,
+        date,
+        time,
+        prices,
+        promotions: list,
+        code,
+        tuesday,
+        membership
+    });
+
+    return { pricing, selectedRigs, kept: false };
+}
+
+/* Lo que se muestra junto al total ("MARTES 50%", "2X1", "MEMBRESÍA GOLD · 2 H GRATIS"). */
+export function dealLabel(pricing) {
+    const deal = pricing?.appliedDeal;
+    if (deal) {
+        if (deal.kind === "membership") {
+            return [
+                `MEMBRESÍA ${String(pricing.membershipTier || "").toUpperCase()}`,
+                pricing.membershipFreeHours ? `${pricing.membershipFreeHours} H GRATIS` : "",
+                pricing.membershipDiscount ? `${pricing.membershipDiscountPercent}%` : ""
+            ].filter(Boolean).join(" · ");
+        }
+        return String(deal.code ? `${deal.name} (${deal.code})` : deal.name).toUpperCase();
+    }
+    // Reservas viejas del panel (antes de appliedDeal).
+    if (pricing?.tuesdayPromotionApplied) return "MARTES 50%";
+    return "";
+}
+
+/* Las promociones de Firestore (docs crudos) listas para el motor. */
+export function normalizePromotions(docs = []) {
+    return docs.map((doc) => normalizePromo(doc, doc.id)).filter(Boolean);
 }
 
 // El array `rigs` congelado dentro de la reserva: guarda nombre, tipo,

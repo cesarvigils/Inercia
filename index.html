@@ -33,8 +33,10 @@
                     ><button class="nav" data-view="rigs" data-title="RIGS">RIGS</button
                     ><button class="nav" data-view="ventas" data-title="VENTAS">VENTAS</button
                     ><button class="nav" data-view="usuarios" data-title="USUARIOS">USUARIOS</button
+                    ><button class="nav" data-view="promos" data-title="PROMOS">PROMOS</button
                     ><button class="nav" data-view="reembolsos" data-title="REEMBOLSOS">REEMBOLSOS</button
-                    ><button class="nav" data-view="configuracion" data-title="CONFIGURACIÓN">CONFIGURACIÓN</button>
+                    ><button class="nav" data-view="configuracion" data-title="CONFIGURACIÓN">CONFIGURACIÓN</button
+                    ><button class="nav" data-view="actividad" data-title="ACTIVIDAD">ACTIVIDAD</button>
                 </nav>
                 <div class="user"><button id="botStatus" type="button" class="bot-status" data-state="off" hidden><i></i><span class="bot-status-label">BOT</span></button><span id="adminEmail"></span><button id="logoutBtn">CERRAR SESIÓN</button></div>
             </aside>
@@ -60,7 +62,11 @@
                             <input id="resSearch" type="search" placeholder="Buscar código, nombre o teléfono" autocomplete="off" aria-label="Buscar reservas" />
                             <div id="resSearchResults" class="search-results" hidden></div>
                         </div>
-                        <button id="newReservationBtn" class="primary">NUEVA RESERVA</button>
+                        <div class="toolbar-actions">
+                            <button id="approveAllBtn" class="ghost" type="button" hidden>APROBAR PENDIENTES</button>
+                            <button id="exportReservationsBtn" class="ghost" type="button">EXPORTAR</button>
+                            <button id="newReservationBtn" class="primary">NUEVA RESERVA</button>
+                        </div>
                     </div>
                     <div id="daySummary" class="metrics day-summary"></div>
                     <div class="legend">
@@ -121,7 +127,21 @@
             <tbody id="salesTable"></tbody>
         </table>
     </div>
-
+    <div class="card heatmap-card">
+        <div class="heatmap-head">
+            <div>
+                <span class="eyebrow">OCUPACIÓN</span>
+                <h3>¿CUÁNDO SE LLENA?</h3>
+                <p class="settings-description">Simuladores ocupados en promedio por día y hora (reservas aprobadas). Sirve para decidir dónde poner una promo.</p>
+            </div>
+            <div class="segmented" role="group" aria-label="Semanas">
+                <button class="filter" data-heat-weeks="4" type="button">4 SEM</button
+                ><button class="filter active" data-heat-weeks="8" type="button">8 SEM</button
+                ><button class="filter" data-heat-weeks="12" type="button">12 SEM</button>
+            </div>
+        </div>
+        <div id="heatmap" class="heatmap"><p class="settings-description">Cargando…</p></div>
+    </div>
 </section>
                 <section id="view-usuarios" class="view">
                     <div class="heading">
@@ -133,8 +153,10 @@
                     </div>
                     <div class="users-toolbar">
                         <input id="userSearch" type="search" placeholder="Buscar por nombre, correo o teléfono" />
+                        <label class="check"><input id="membersOnly" type="checkbox" />SOLO MIEMBROS</label>
                         <span id="userCount"></span>
                     </div>
+                    <div id="expiringMembers" class="card expiring-card" hidden></div>
                     <div class="table">
                         <table>
                             <thead>
@@ -146,10 +168,61 @@
                                     <th>RECHAZADAS</th>
                                     <th>NO-SHOW</th>
                                     <th>REPUTACIÓN</th>
+                                    <th>MEMBRESÍA</th>
                                 </tr>
                             </thead>
                             <tbody id="usersTable"></tbody>
                         </table>
+                    </div>
+                </section>
+                <section id="view-promos" class="view">
+                    <div class="heading">
+                        <div>
+                            <span class="eyebrow">PRECIOS</span>
+                            <h2>PROMOCIONES</h2>
+                        </div>
+                        <button id="newPromoBtn" class="primary" type="button">NUEVA PROMO</button>
+                    </div>
+                    <p class="settings-description promos-rule">Cada reserva lleva UNA sola oferta: la que más le ahorra al cliente (martes, una promo o su membresía). Nunca se suman. El sitio y el panel calculan igual.</p>
+                    <div class="promos-layout">
+                        <div class="promos-main">
+                            <div class="card promo-card tuesday-card">
+                                <div class="promo-row">
+                                    <div class="promo-info">
+                                        <strong>MARTES 50%</strong>
+                                        <small>Regla fija del sitio: 50% de descuento todos los martes.</small>
+                                    </div>
+                                    <label class="switch"><input id="tuesdayToggle" type="checkbox" /><span>ACTIVA</span></label>
+                                </div>
+                            </div>
+                            <div id="promoList" class="promo-list"></div>
+                        </div>
+                        <form id="promoSimForm" class="card promo-sim">
+                            <span class="eyebrow">SIMULADOR</span>
+                            <h3>¿CUÁNTO PAGARÍA?</h3>
+                            <div class="form-row">
+                                <label>FECHA<input id="simDate" type="date" required /></label>
+                                <label>HORA<input id="simTime" type="time" value="15:00" step="1800" required /></label>
+                            </div>
+                            <div class="form-row form-row--3">
+                                <label>HORAS<input id="simDuration" type="number" min="1" max="8" value="2" required /></label>
+                                <label>STANDARD<input id="simStandard" type="number" min="0" max="20" value="1" /></label>
+                                <label>PREMIUM<input id="simPremium" type="number" min="0" max="20" value="0" /></label>
+                            </div>
+                            <div class="form-row">
+                                <label>MEMBRESÍA
+                                    <select id="simTier">
+                                        <option value="">NINGUNA</option>
+                                        <option value="Gold">GOLD</option>
+                                        <option value="Platino">PLATINO</option>
+                                        <option value="Zafiro">ZAFIRO</option>
+                                    </select>
+                                </label>
+                                <label>HORAS GRATIS LIBRES<input id="simFree" type="number" min="0" max="40" value="0" /></label>
+                            </div>
+                            <label>CÓDIGO<input id="simCode" type="text" maxlength="20" placeholder="Opcional" autocomplete="off" /></label>
+                            <div id="simResult" class="sim-result"></div>
+                        </form>
                     </div>
                 </section>
                 <section id="view-reembolsos" class="view">
@@ -183,6 +256,31 @@
                         </table>
                     </div>
                 </section>
+                <section id="view-actividad" class="view">
+                    <div class="heading">
+                        <div>
+                            <span class="eyebrow">REGISTRO</span>
+                            <h2>ACTIVIDAD DEL PANEL</h2>
+                        </div>
+                        <button id="refreshLogBtn" class="ghost" type="button">ACTUALIZAR</button>
+                    </div>
+                    <div class="users-toolbar">
+                        <input id="logSearch" type="search" placeholder="Buscar por acción, cliente o admin" />
+                        <span id="logCount"></span>
+                    </div>
+                    <div class="table">
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th>CUÁNDO</th>
+                                    <th>ADMIN</th>
+                                    <th>QUÉ</th>
+                                </tr>
+                            </thead>
+                            <tbody id="logTable"></tbody>
+                        </table>
+                    </div>
+                </section>
                 <section id="view-configuracion" class="view">
                     <div class="heading">
                         <div>
@@ -194,7 +292,7 @@
                         <form id="pricingForm" class="card">
                             <span class="eyebrow">PRECIOS</span>
                             <h3>TARIFAS POR HORA</h3>
-                            <p class="settings-description">Lo que cobra el sitio y el panel por hora y simulador, según su tipo. Los martes llevan 50% de descuento automático.</p>
+                            <p class="settings-description">Lo que cobra el sitio y el panel por hora y simulador, según su tipo. Los descuentos (martes 50% y promociones) se manejan en PROMOS.</p>
                             <label>Standard (L)<input id="standardPrice" type="number" min="0" step="1" required /></label
                             ><label>Premium (L)<input id="premiumPrice" type="number" min="0" step="1" required /></label
                             ><button class="primary" type="submit">GUARDAR PRECIOS</button>

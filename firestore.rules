@@ -1,23 +1,146 @@
 rules_version = '2';
-service cloud.firestore { match /databases/{database}/documents {
-  function signedIn(){ return request.auth != null; }
-  function isAdmin(){ return signedIn() && exists(/databases/$(database)/documents/adminUsers/$(request.auth.uid)) && get(/databases/$(database)/documents/adminUsers/$(request.auth.uid)).data.enabled == true; }
-  match /adminUsers/{uid}{ allow read: if signedIn() && request.auth.uid == uid; allow write: if false; }
-  // USUARIOS: el panel lista todos los perfiles para mostrar la reputación. Solo lectura.
-  match /users/{uid}{ allow read: if isAdmin(); }
-  // delete: ELIMINAR RESERVA del panel (libera el horario y la borra).
-  match /reservations/{id}{ allow read,create,update,delete: if isAdmin(); }
-  match /reservationLocks/{id}{ allow read,create,update,delete: if isAdmin(); }
-  match /rigs/{id}{ allow read,write: if isAdmin(); }
-  match /sales/{id}{ allow read,write: if isAdmin(); }
-  match /products/{id}{ allow read,write: if isAdmin(); }
-  match /settings/{id}{ allow read,write: if isAdmin(); }
-  // BOT DE WHATSAPP: settings/botStatus (lo escribe el bot) y settings/botConfig
-  // entran en la regla de settings. Ordenes al bot: el panel solo crea
-  // "pending" de tipos conocidos y puede cancelar una que el bot no tomo.
-  match /botCommands/{id}{
-    allow read: if isAdmin();
-    allow create: if isAdmin() && request.resource.data.status == 'pending' && request.resource.data.type in ['restart', 'test'];
-    allow update: if isAdmin() && resource.data.status == 'pending' && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status']) && request.resource.data.status == 'cancelled';
+
+// Reglas de Firestore EN PRODUCCIÓN (sitio + panel + bot). Es el mismo
+// conjunto que está publicado, con PROMOS, membresías dadas en el panel y
+// ACTIVIDAD. Publicar con `firebase deploy --only firestore:rules` o
+// pegándolo en Firebase Console > Firestore > Reglas.
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function isAdmin() {
+      return signedIn()
+             && get(/databases/$(database)/documents/adminUsers/$(request.auth.uid)).data.enabled == true;
+    }
+
+    /* ---------------- CUSTOMER SITE (main) ---------------- */
+
+    match /users/{uid} {
+      allow read: if signedIn() && request.auth.uid == uid;
+      allow create, update: if signedIn()
+        && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly([
+             'name', 'email', 'phone', 'phoneNumber',
+             'provider', 'photoURL', 'createdAt', 'updatedAt'
+           ]);
+    }
+
+    /* ---------------- ADMIN PANEL (admin) ---------------- */
+
+    // Panel lists every profile to show reputation. Read only.
+    match /users/{uid} {
+      allow read: if isAdmin();
+    }
+
+    match /adminUsers/{uid} {
+      allow read: if signedIn() && request.auth.uid == uid;
+      allow write: if false;
+    }
+
+    // delete — ELIMINAR RESERVA (deleteReservation in reservation-writes.js).
+    match /reservations/{id} {
+      allow read, create, update, delete: if isAdmin();
+    }
+
+    match /reservationLocks/{id} {
+      allow read, create, update, delete: if isAdmin();
+    }
+
+    match /availabilityLockdowns/{id} {
+      allow read, create, delete: if isAdmin();
+    }
+
+    match /rigs/{id} {
+      allow read, write: if isAdmin();
+    }
+
+    match /sales/{id} {
+      allow read, create: if isAdmin();
+    }
+
+    match /products/{id} {
+      allow read, create, delete: if isAdmin();
+    }
+
+    // Precios, horario y el interruptor del martes (tuesdayPromotion).
+    match /settings/reservations {
+      allow read, write: if isAdmin();
+    }
+
+    // PROMOS. El sitio las lee con el Admin SDK (no pasa por acá).
+    match /promotions/{id} {
+      allow read, delete: if isAdmin();
+      allow create: if isAdmin()
+        && request.resource.data.name is string
+        && request.resource.data.name.size() > 0
+        && request.resource.data.name.size() <= 60
+        && request.resource.data.active is bool;
+      allow update: if isAdmin()
+        && request.resource.data.active is bool;
+    }
+
+    // Membresías. Las de PayPal las escribe el sitio (Admin SDK). El panel
+    // solo lee, y da / extiende / quita membresías manuales: nunca escribe
+    // encima de una de PayPal ACTIVE o SUSPENDED.
+    match /memberships/{uid} {
+      function validManual() {
+        let d = request.resource.data;
+        return d.uid == uid
+          && d.source == 'manual'
+          && d.tier in ['Gold', 'Platino', 'Zafiro']
+          && d.status in ['ACTIVE', 'REVOKED']
+          && d.paidThrough is string;
+      }
+
+      allow read: if isAdmin();
+      allow create: if isAdmin() && validManual();
+      allow update: if isAdmin()
+        && validManual()
+        && !(resource.data.get('source', 'paypal') != 'manual'
+             && resource.data.get('status', '') in ['ACTIVE', 'SUSPENDED']);
+    }
+
+    // ACTIVIDAD: registro del panel. Se crea, no se edita ni se borra.
+    match /adminLog/{id} {
+      allow read: if isAdmin();
+      allow create: if isAdmin()
+        && request.resource.data.adminUid == request.auth.uid
+        && request.resource.data.at == request.time;
+    }
+
+    /* ---------------- WHATSAPP BOT (panel side) ----------------
+       The bot itself uses the Admin SDK and bypasses these rules. */
+
+    // Heartbeat, health and QR, written by the bot. Panel only reads.
+    match /settings/botStatus {
+      allow read: if isAdmin();
+    }
+
+    // Bot switches and timings in CONFIGURACIÓN.
+    match /settings/botConfig {
+      allow read, write: if isAdmin();
+    }
+
+    // MENSAJE DE PRUEBA / REINICIAR: the panel creates a pending order of a
+    // known type, and may cancel one the bot never picked up (45 s timeout).
+    match /botCommands/{id} {
+      allow read: if isAdmin();
+      allow create: if isAdmin()
+        && request.resource.data.status == 'pending'
+        && request.resource.data.type in ['restart', 'test'];
+      allow update: if isAdmin()
+        && resource.data.status == 'pending'
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status'])
+        && request.resource.data.status == 'cancelled';
+    }
+
+    /* Default deny. paypalWebhookEvents is Admin-SDK only. */
+    match /{document=**} {
+      allow read, write: if false;
+    }
   }
-}}
+}

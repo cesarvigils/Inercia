@@ -27,22 +27,45 @@ import {
     runTransaction,
     Timestamp,
     orderBy,
+    limit,
     deleteField
 } from 'firebase/firestore';
 
 import {
-    calculateReservationTotal,
     canEditReservation,
     currentPaymentMethod,
+    dealLabel,
     displayRigName,
     hm,
     hourRangeLabel,
     normalizeRigType,
     paymentOptionsFor,
+    quoteReservation,
     rigNumber,
     planCustomerUpdate,
     takenRigIds
 } from './reservation-logic.js';
+
+import { freeHoursUsed, monthOf, perksFor } from './membership-perks.js';
+import { normalizedPromotions, renderPromos, setPromotions, setupPromos } from './promos-view.js';
+import { DAY_SHORT } from './promo-logic.js';
+import {
+    MANUAL_TIERS,
+    PERIOD_UNITS,
+    buildGrant,
+    buildRevoke,
+    expiringSoon,
+    membershipState,
+    periodLabel
+} from './membership-admin.js';
+import {
+    bulkApprovable,
+    describeLog,
+    filterLog,
+    logEntry,
+    occupancyHeatmap,
+    reservationsCsv
+} from './admin-insights.js';
 
 import {
     isInSalesRange,
@@ -182,6 +205,11 @@ let userRows = null;
 let usersLoading = false;
 let lastSalesRows = [];
 let unsubscribers = [];
+// memberships/{uid} (USUARIOS): uid -> documento. null = no se pudo leer.
+let membershipDocs = null;
+let logEntries = null;
+let heatReservations = null;
+let heatWeeks = 8;
 
 // Utility functions
 const money = (v) => `L ${Number(v || 0).toLocaleString('es-HN', { maximumFractionDigits: 2 })}`;
@@ -287,6 +315,9 @@ onAuthStateChanged(auth, async (u) => {
         currentUser = null;
         // Al cerrar sesión se olvida la lista; el próximo admin la vuelve a leer.
         userRows = null;
+        membershipDocs = null;
+        logEntries = null;
+        heatReservations = null;
         closeDrawer();
         closeModal();
         adminShell.hidden = true;
@@ -303,9 +334,50 @@ onAuthStateChanged(auth, async (u) => {
     adminShell.hidden = false;
     listen();
     if (activeView() === 'usuarios') loadUsers();
+    if (activeView() === 'actividad') loadLog();
+    if (activeView() === 'ventas') loadHeatmap();
 });
 
 setupRefunds({ currentUser: () => currentUser });
+
+/*
+ * ACTIVIDAD: cada cambio importante del panel deja un registro en
+ * adminLog (quién, qué y sobre qué). Si no se puede escribir (reglas
+ * viejas, sin conexión) el cambio igual queda hecho: solo se avisa en la
+ * consola.
+ */
+function logAction(action, target = {}, details = '') {
+    if (!currentUser) return;
+    addDoc(collection(db, 'adminLog'), {
+        ...logEntry({ action, admin: currentUser, target, details }),
+        at: serverTimestamp()
+    })
+        .then(() => {
+            // La lista se vuelve a leer al abrir ACTIVIDAD (o ya, si está abierta).
+            logEntries = null;
+            if (activeView() === 'actividad') loadLog();
+        })
+        .catch((error) => console.warn('[ACTIVIDAD] No se pudo registrar:', error?.code || error));
+}
+
+const reservationTarget = (r) => ({ type: 'reservation', id: r.id, label: `${r.code || r.id} · ${r.customer?.name || 'Cliente'}` });
+
+setupPromos({
+    firestore: { db, collection, doc, addDoc, setDoc, updateDoc, deleteDoc, getDocs, query, where, serverTimestamp },
+    getSettings: () => settings,
+    setSettings: (patch) => {
+        settings = { ...settings, ...patch };
+    },
+    prices: () => readPrices(settings),
+    today: () => today(),
+    modal: (html) => modal(html),
+    closeModal: () => closeModal(),
+    confirmDialog,
+    withBusy,
+    toast,
+    toastError,
+    log: logAction
+});
 
 /* =========================================================
    NAVEGACIÓN
@@ -325,6 +397,8 @@ function showView(view, { updateHash = true } = {}) {
     writePref('admin:view', view);
     if (updateHash && location.hash !== `#${view}`) history.replaceState(null, '', `#${view}`);
     if (view === 'usuarios' && currentUser && !userRows) loadUsers();
+    if (view === 'actividad' && currentUser && !logEntries) loadLog();
+    if (view === 'ventas' && currentUser && !heatReservations) loadHeatmap();
     maybeLoadArchive();
 }
 
@@ -543,6 +617,13 @@ function listen() {
         rebuildData();
         renderSales();
     }, listenError('VENTAS')));
+    // PROMOS: pocas y cambian poco; las usa también el precio de las reservas.
+    unsubscribers.push(onSnapshot(collection(db, 'promotions'), (snapshot) => {
+        setPromotions(snapshot.docs.map((d) => ({ id: d.id, ...d.data() })));
+    }, (error) => {
+        console.error('[PROMOS]', error);
+        setPromotions([], error);
+    }));
     unsubscribers.push(onSnapshot(collection(db, 'products'), (snapshot) => {
         products = snapshot.docs
             .map((d) => ({ id: d.id, ...d.data() }))
@@ -768,7 +849,126 @@ function renderPendingBadge() {
     badge.hidden = n === 0;
     badge.title = `${plural(n, 'reserva pendiente', 'reservas pendientes')}`;
     document.title = n ? `(${n}) Simuladores Inercia` : 'Simuladores Inercia';
+    renderApproveAll();
 }
+
+/*
+ * APROBAR PENDIENTES: las pendientes de hoy en adelante, menos las de
+ * transferencia (esas tienen comprobante y se revisan una por una).
+ */
+const pendingFromToday = () => reservations.filter((r) => r.status === 'pending' && String(r.date || '') >= today());
+const approvableNow = () => bulkApprovable(pendingFromToday());
+
+function renderApproveAll() {
+    const n = approvableNow().length;
+    const button = $('#approveAllBtn');
+    button.hidden = n === 0;
+    button.textContent = `APROBAR PENDIENTES (${n})`;
+    button.title = 'Aprueba las pendientes de hoy en adelante, menos las de transferencia.';
+}
+
+$('#approveAllBtn').onclick = async (e) => {
+    const button = e.currentTarget;
+    const list = approvableNow();
+    if (!list.length) return;
+    const transfers = pendingFromToday().length - list.length;
+    const answer = await confirmDialog({
+        title: `¿APROBAR ${list.length}?`,
+        message: [
+            `Se ${list.length === 1 ? 'aprueba 1 reserva pendiente' : `aprueban ${list.length} reservas pendientes`} (efectivo, tarjeta y PayPal).`,
+            transfers === 1 ? 'Queda 1 de transferencia para revisar el comprobante.' : '',
+            transfers > 1 ? `Quedan ${transfers} de transferencia para revisar el comprobante.` : ''
+        ]
+            .filter(Boolean)
+            .join(' '),
+        confirmLabel: 'APROBAR TODAS'
+    });
+    if (!answer) return;
+    const ok = await withBusy(
+        button,
+        'APROBANDO...',
+        async () => {
+            // Un lote de Firestore admite 500 escrituras.
+            for (let i = 0; i < list.length; i += 400) {
+                const batch = writeBatch(db);
+                for (const r of list.slice(i, i + 400)) {
+                    batch.update(doc(db, 'reservations', r.id), {
+                        status: 'approved',
+                        'confirmation.status': 'approved',
+                        'confirmation.approvedAt': serverTimestamp(),
+                        'confirmation.approvedBy': currentUser.uid,
+                        updatedAt: serverTimestamp()
+                    });
+                }
+                await batch.commit();
+            }
+        },
+        {
+            success: `${plural(list.length, 'reserva aprobada', 'reservas aprobadas')}.`,
+            error: 'No se pudieron aprobar las reservas.'
+        }
+    );
+    if (ok) {
+        logAction(
+            'approveAll',
+            { type: 'reservation', label: plural(list.length, 'reserva', 'reservas') },
+            list.map((r) => r.code || r.id).join(', ')
+        );
+    }
+};
+
+/* EXPORTAR: CSV de las reservas de un rango (todos los estados). */
+function downloadCsv(text, filename) {
+    const blob = new Blob([text], { type: 'text/csv;charset=utf-8' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = filename;
+    document.body.append(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+
+$('#exportReservationsBtn').onclick = () => {
+    const t = today();
+    modal(`
+        <span class="eyebrow">RESERVAS</span>
+        <h2>EXPORTAR</h2>
+        <form id="exportForm">
+            <div class="form-row">
+                <label>DESDE<input id="exFrom" type="date" value="${esc(t.slice(0, 8))}01" required></label>
+                <label>HASTA<input id="exTo" type="date" value="${esc(t)}" required></label>
+            </div>
+            <p class="settings-description">Un CSV para Excel con todas las reservas del rango (todos los estados): cliente, simuladores, pago, oferta, descuento y total. Hasta un año por archivo.</p>
+            <button class="primary" type="submit">DESCARGAR CSV</button>
+        </form>
+    `);
+    $('#exportForm').onsubmit = async (ev) => {
+        ev.preventDefault();
+        const from = $('#exFrom').value;
+        const to = $('#exTo').value;
+        if (!from || !to) return toast('Elegí las dos fechas.', 'error');
+        if (to < from) return toast('La fecha final es anterior a la inicial.', 'error');
+        if (addDays(from, 366) < to) return toast('El rango puede ser de hasta un año.', 'error');
+        let list = [];
+        const ok = await withBusy(
+            $('#exportForm button[type="submit"]'),
+            'LEYENDO...',
+            async () => {
+                const snap = await getDocs(
+                    query(collection(db, 'reservations'), where('date', '>=', from), where('date', '<=', to))
+                );
+                list = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+            },
+            { error: 'No se pudieron leer las reservas.' }
+        );
+        if (!ok) return;
+        if (!list.length) return toast('No hay reservas en ese rango.', 'error');
+        downloadCsv(reservationsCsv(list), `reservas_inercia_${from}_a_${to}.csv`);
+        toast(`${plural(list.length, 'reserva exportada', 'reservas exportadas')}.`);
+        closeModal();
+    };
+};
 
 /* =========================================================
    BÚSQUEDA DE RESERVAS
@@ -977,9 +1177,11 @@ async function removeReservation(r, button) {
         try {
             await deleteReservation(firestore, { ...input, mode: 'delete' });
             toast(`Reserva ${r.code || ''} eliminada. El horario quedó libre.`, 'ok');
+            logAction('delete', reservationTarget(r), `${fdate(r.date)} ${ftime(r.time)}`);
         } catch (error) {
             if (error?.code !== 'permission-denied') throw error;
             await deleteReservation(firestore, { ...input, mode: 'cancel' });
+            logAction('delete', reservationTarget(r), 'Cancelada (las reglas no dejan borrarla)');
             toast(`Reserva ${r.code || ''} cancelada y horario liberado. (Las reglas de Firestore no permiten borrarla del todo.)`, 'ok', 6000);
         }
         closeDrawer();
@@ -1032,7 +1234,10 @@ async function approve(r, button) {
             }),
         { success: `Reserva ${r.code || ''} aprobada.`, error: 'No se pudo aprobar la reserva.' }
     );
-    if (ok) closeDrawer();
+    if (ok) {
+        logAction('approve', reservationTarget(r));
+        closeDrawer();
+    }
 }
 
 // RECHAZAR pide confirmación y un motivo opcional, que queda guardado en
@@ -1067,6 +1272,7 @@ async function reject(r, button) {
         { success: `Reserva ${r.code || ''} rechazada.`, error: 'No se pudo rechazar la reserva.' }
     );
     if (ok) {
+        logAction('reject', reservationTarget(r), answer.reason || '');
         userRows = null;
         closeDrawer();
     }
@@ -1105,20 +1311,42 @@ const rigOptionsHtml = (availableRigs, name, checkedIds) =>
  * cerrado, fuera de horario o en un bloqueo, sin impedirlo: el admin
  * puede abrir a mano.
  */
-function wireReservationForm({ prefix, availableRigs, reservation = null, currentRigIds = new Set() }) {
+function wireReservationForm({ prefix, availableRigs, reservation = null, currentRigIds = new Set(), pricingContext = {} }) {
     const field = (k) => $(`#${prefix}${k}`);
     const rigInputs = () => $$(`input[name="${prefix}Rig"]`);
 
+    /*
+     * El precio sale de quoteReservation() (js/reservation-logic.js), con el
+     * mismo motor que el sitio: martes, promociones y membresía, una sola
+     * oferta. Al editar, si no cambió nada que mueva el precio, queda el
+     * guardado (no se pierde el descuento de la membresía ni el código).
+     * pricingContext.membership lo llena openEditReservation cuando termina
+     * de leer la membresía del cliente.
+     */
     function calculate() {
-        const result = calculateReservationTotal({
+        const result = quoteReservation({
             rigs: availableRigs,
             selectedIds: rigInputs()
                 .filter((i) => i.checked)
                 .map((i) => i.value),
             duration: field('Duration').value,
-            date: field('Date').value
+            date: field('Date').value,
+            time: field('Time').value,
+            prices: readPrices(settings),
+            promotions: normalizedPromotions(),
+            tuesday: settings.tuesdayPromotion !== false,
+            membership: pricingContext.membership || null,
+            original: reservation
         });
-        field('Total').textContent = result.tuesdayDiscount ? `${money(result.total)} (-50% MARTES)` : money(result.total);
+        const label = dealLabel(result.pricing);
+        field('Total').textContent = label ? `${money(result.pricing.total)} (${label})` : money(result.pricing.total);
+        const note = field('PriceNote');
+        if (note) {
+            note.textContent = result.kept
+                ? 'Mismo precio de antes: no cambiaste fecha, hora, duración ni simuladores.'
+                : pricingContext.note || '';
+            note.hidden = !note.textContent;
+        }
         return result;
     }
 
@@ -1174,6 +1402,50 @@ function wireReservationForm({ prefix, availableRigs, reservation = null, curren
     return { calculate, markTaken };
 }
 
+/*
+ * Para EDITAR: el nivel de membresía con el que se recalcula y cuántas horas
+ * gratis le quedan en el mes de la reserva SIN contar esta (nunca se dan más
+ * de las que tiene).
+ *   - Si la reserva se cobró con la membresía, se respeta ese nivel.
+ *   - Si no, la membresía vigente: la dada en el panel trae su nivel; la de
+ *     PayPal no lo guarda, así que se toma el de su última reserva con
+ *     membresía (si no hay, va sin beneficios).
+ */
+async function loadMemberContext(r) {
+    const [membershipSnap, ownSnap] = await Promise.all([
+        getDoc(doc(db, 'memberships', r.uid)).catch((error) => {
+            if (error?.code === 'permission-denied') return null;
+            throw error;
+        }),
+        getDocs(query(collection(db, 'reservations'), where('uid', '==', r.uid)))
+    ]);
+    const own = ownSnap.docs.map((d) => ({ id: d.id, ...d.data() }));
+    const state = membershipState(membershipSnap?.exists() ? membershipSnap.data() : null);
+
+    let tier = r.pricing?.appliedDeal?.kind === 'membership' ? r.pricing.membershipTier : null;
+    if (!tier && state.active) {
+        tier =
+            state.source === 'manual'
+                ? state.tier
+                : own
+                      .filter((x) => x.pricing?.membershipTier)
+                      .sort((a, b) => String(b.date).localeCompare(String(a.date)))[0]?.pricing.membershipTier || null;
+    }
+
+    const perks = perksFor(tier);
+    if (!perks) return { membership: null, note: '' };
+
+    // El mes puede cambiar si se mueve la fecha: se cuenta al calcular.
+    return {
+        note: '',
+        get membership() {
+            const date = $('#erDate')?.value || r.date;
+            const used = freeHoursUsed(own, monthOf(date), { exceptId: r.id });
+            return { tier, freeHoursLeft: Math.max(0, perks.freeHoursPerMonth - used) };
+        }
+    };
+}
+
 function openEditReservation(r) {
     const availableRigs = activeRigs();
     const currentRigIds = new Set(availableRigs.filter((rig) => hasRig(r, rig)).map((rig) => rig.id));
@@ -1204,11 +1476,33 @@ function openEditReservation(r) {
             </label>
             <div id="erWarn" class="form-warn" hidden></div>
             <div class="manual-total"><span>TOTAL</span><strong id="erTotal">L 0</strong></div>
+            <p id="erPriceNote" class="price-note" hidden></p>
             <button type="submit" class="primary">GUARDAR CAMBIOS</button>
         </form>
     `);
 
-    const form = wireReservationForm({ prefix: 'er', availableRigs, reservation: r, currentRigIds });
+    const pricingContext = { membership: null, note: '' };
+    const form = wireReservationForm({ prefix: 'er', availableRigs, reservation: r, currentRigIds, pricingContext });
+    const submit = $('#editReservationForm button[type="submit"]');
+
+    // Membresía del cliente (nivel y horas gratis que le quedan sin contar
+    // esta reserva): hasta tenerla no se puede guardar un precio nuevo.
+    if (r.uid) {
+        submit.disabled = true;
+        loadMemberContext(r)
+            .then((context) => {
+                Object.defineProperties(pricingContext, Object.getOwnPropertyDescriptors(context));
+            })
+            .catch((error) => {
+                console.error('[EDITAR] Membresía:', error);
+                pricingContext.note = 'No se pudo leer la membresía del cliente: el precio nuevo va sin sus beneficios.';
+            })
+            .finally(() => {
+                if (!$('#editReservationForm')) return;
+                submit.disabled = false;
+                form.calculate();
+            });
+    }
 
     /*
      * Reconcilia los reservationLocks viejos contra los nuevos dentro de
@@ -1217,7 +1511,7 @@ function openEditReservation(r) {
      */
     $('#editReservationForm').onsubmit = async (event) => {
         event.preventDefault();
-        const { subtotal, tuesdayDiscount, total, selectedRigs } = form.calculate();
+        const { pricing, selectedRigs, kept } = form.calculate();
         if (!selectedRigs.length) return toast('Seleccioná al menos un simulador.', 'error');
         const customerUpdate = planCustomerUpdate(r, {
             name: $('#erName').value,
@@ -1238,7 +1532,7 @@ function openEditReservation(r) {
                     duration: Number($('#erDuration').value),
                     selectedRigs,
                     paymentMethod: $('#erPayment').value,
-                    pricing: { subtotal, tuesdayDiscount, total },
+                    pricing,
                     uid: auth.currentUser.uid,
                     customerUpdate
                 }),
@@ -1250,6 +1544,8 @@ function openEditReservation(r) {
             }
         );
         if (ok) {
+            const before = Number(r.pricing?.total ?? 0);
+            logAction('edit', reservationTarget(r), kept ? 'Mismo precio' : `Total ${money(before)} → ${money(pricing.total)}`);
             closeModal();
             closeDrawer();
         } else if ($('#editReservationForm')) {
@@ -1312,7 +1608,7 @@ function openNewReservation({ date = today(), time = '', rigId = '' } = {}) {
 
     $('#manualReservationForm').onsubmit = async (event) => {
         event.preventDefault();
-        const { subtotal, tuesdayDiscount, total, selectedRigs } = form.calculate();
+        const { pricing, selectedRigs } = form.calculate();
         const name = $('#mrName').value.trim();
         if (!name) return toast('Ingresá el nombre del cliente.', 'error');
         if (!selectedRigs.length) return toast('Seleccioná al menos un simulador.', 'error');
@@ -1339,11 +1635,12 @@ function openNewReservation({ date = today(), time = '', rigId = '' } = {}) {
                     status: $('#mrStatus').value,
                     code,
                     uid: auth.currentUser.uid,
-                    pricing: { subtotal, tuesdayDiscount, total }
+                    pricing
                 }),
             { success: `Reserva ${code} creada.`, error: 'No se pudo crear la reserva.' }
         );
         if (ok) {
+            logAction('create', { type: 'reservation', id: code, label: `${code} · ${name}` }, `${fdate(date)} · ${money(pricing.total)}`);
             closeModal();
             // Mostrar el día de la reserva recién creada.
             $('#calendarDate').value = date;
@@ -1571,16 +1868,75 @@ function renderSales() {
 $('#exportSalesBtn').onclick = () => {
     if (!lastSalesRows.length) return;
     const label = range === 'custom' ? `${customRange.from || 'inicio'}_a_${customRange.to || 'hoy'}` : `${range}_${today()}`;
-    const blob = new Blob([salesCsv(lastSalesRows)], { type: 'text/csv;charset=utf-8' });
-    const a = document.createElement('a');
-    a.href = URL.createObjectURL(blob);
-    a.download = `ventas_inercia_${label}.csv`;
-    document.body.append(a);
-    a.click();
-    a.remove();
-    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+    downloadCsv(salesCsv(lastSalesRows), `ventas_inercia_${label}.csv`);
     toast(`${plural(lastSalesRows.length, 'venta exportada', 'ventas exportadas')}.`);
 };
+
+/*
+ * OCUPACIÓN (VENTAS): simuladores ocupados en promedio por día y hora en
+ * las últimas 4, 8 o 12 semanas (sin hoy). Se lee una vez por sesión
+ * (12 semanas de reservas) y los botones solo cambian el rango.
+ */
+let heatLoading = false;
+const HEAT_WEEKDAYS = [1, 2, 3, 4, 5, 6, 0];
+
+async function loadHeatmap() {
+    if (heatLoading) return;
+    heatLoading = true;
+    $('#heatmap').innerHTML = '<p class="settings-description">Cargando…</p>';
+    try {
+        const to = today();
+        const snap = await getDocs(
+            query(collection(db, 'reservations'), where('date', '>=', addDays(to, -84)), where('date', '<', to))
+        );
+        heatReservations = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+        renderHeatmap();
+    } catch (error) {
+        console.error('[OCUPACIÓN]', error);
+        heatReservations = null;
+        $('#heatmap').innerHTML = '<p class="settings-description">No se pudo cargar la ocupación.</p>';
+    } finally {
+        heatLoading = false;
+    }
+}
+
+function renderHeatmap() {
+    if (!heatReservations) return;
+    const to = today();
+    const { cells, hours } = occupancyHeatmap(heatReservations, { from: addDays(to, -7 * heatWeeks), to });
+    const box = $('#heatmap');
+    if (!hours.length) {
+        box.innerHTML = '<p class="settings-description">No hay reservas aprobadas en estas semanas.</p>';
+        return;
+    }
+    const rigTotal = Math.max(1, activeRigs().length);
+    const rowsHours = [];
+    for (let h = hours[0]; h <= hours[hours.length - 1]; h += 1) rowsHours.push(h);
+    const label = (h) => ftime(`${String(h).padStart(2, '0')}:00`);
+
+    box.innerHTML = `<table class="heat-table">
+        <thead><tr><th></th>${HEAT_WEEKDAYS.map((d) => `<th>${DAY_SHORT[d]}</th>`).join('')}</tr></thead>
+        <tbody>${rowsHours
+            .map(
+                (h) =>
+                    `<tr><th>${esc(label(h))}</th>${HEAT_WEEKDAYS.map((d) => {
+                        const value = cells[d]?.[h] || 0;
+                        const level = Math.min(1, value / rigTotal);
+                        return `<td style="--heat:${level.toFixed(2)}" title="${DAY_SHORT[d]} ${esc(label(h))}: ${value} de ${rigTotal} simuladores en promedio">${value ? value.toLocaleString('es-HN') : ''}</td>`;
+                    }).join('')}</tr>`
+            )
+            .join('')}</tbody>
+    </table>`;
+}
+
+$$('[data-heat-weeks]').forEach(
+    (b) =>
+        (b.onclick = () => {
+            heatWeeks = Number(b.dataset.heatWeeks);
+            $$('[data-heat-weeks]').forEach((x) => x.classList.toggle('active', x === b));
+            renderHeatmap();
+        })
+);
 
 $('#newSaleBtn').onclick = () => {
     const activeProducts = products.filter((product) => product.active !== false);
@@ -1720,6 +2076,7 @@ async function loadSettings() {
     renderSettingsForms();
     renderRigs();
     renderCalendar();
+    renderPromos();
     loadBotConfig();
 }
 
@@ -1782,8 +2139,10 @@ $('#pricingForm').onsubmit = async (e) => {
     );
     if (ok) {
         settings = { ...settings, ...payload };
+        logAction('settings', { type: 'settings', id: 'prices', label: 'Precios' }, `Standard ${money(payload.prices.standard)} · Premium ${money(payload.prices.premium)}`);
         renderRigs();
         renderCalendar();
+        renderPromos();
     }
 };
 
@@ -1805,6 +2164,7 @@ $('#scheduleForm').onsubmit = async (e) => {
     );
     if (ok) {
         settings = { ...settings, hours: { ...(settings.hours || {}), ...payload.hours } };
+        logAction('settings', { type: 'settings', id: 'hours', label: 'Horario de atención' });
         renderCalendar();
     }
 };
@@ -2024,16 +2384,61 @@ lockdownForm.onsubmit = async (event) => {
 
 const userDeps = { db, collection, query, where, getDocs, doc, updateDoc, serverTimestamp };
 
+/*
+ * memberships/{uid} de todos (una lectura por membresía). Si las reglas
+ * todavía no dejan leerlas, la columna queda en N/D y el resto funciona.
+ */
+async function loadMemberships() {
+    try {
+        const snap = await getDocs(collection(db, 'memberships'));
+        return new Map(snap.docs.map((d) => [d.id, d.data()]));
+    } catch (error) {
+        console.warn('[USUARIOS] Membresías:', error?.code || error);
+        return null;
+    }
+}
+
+const userMembership = (u) => membershipState(membershipDocs?.get(u.id) || null);
+const fdateMs = (ms) => (ms ? new Date(ms).toLocaleDateString('es-HN') : 'N/D');
+
+function membershipCell(u) {
+    if (!membershipDocs) return '<span class="muted">N/D</span>';
+    const m = userMembership(u);
+    if (m.active) {
+        const tierClass = m.tier ? `member-${m.tier.toLowerCase()}` : 'member-paypal';
+        const until = m.until ? `<small>${m.renews ? 'renueva' : 'hasta'} ${esc(fdateMs(m.until))}</small>` : '';
+        return `<span class="member-badge ${tierClass}">${esc(m.label)}</span>${until}`;
+    }
+    return m.label ? `<span class="muted">${esc(m.label)}</span>` : '<span class="muted">—</span>';
+}
+
+function renderExpiringMembers() {
+    const box = $('#expiringMembers');
+    const soon = membershipDocs ? expiringSoon(userRows.map((u) => ({ ...u, membership: userMembership(u) }))) : [];
+    box.hidden = !soon.length;
+    if (!soon.length) return;
+    box.innerHTML = `
+        <span class="eyebrow">MEMBRESÍAS</span>
+        <h3>VENCEN ESTA SEMANA</h3>
+        <div class="expiring-list">${soon
+            .map(
+                (u) =>
+                    `<button type="button" class="history-item" data-expiring="${esc(u.id)}"><span><strong>${esc(u.name || u.email || 'Sin nombre')}</strong><small>${esc(u.membership.label)} · vence ${esc(fdateMs(u.membership.until))}</small></span></button>`
+            )
+            .join('')}</div>`;
+    $$('[data-expiring]').forEach((b) => (b.onclick = () => openUserHistory(userRows.find((u) => u.id === b.dataset.expiring))));
+}
+
 async function loadUsers() {
     if (usersLoading) return;
     usersLoading = true;
-    $('#usersTable').innerHTML = '<tr><td colspan="7">Cargando usuarios...</td></tr>';
+    $('#usersTable').innerHTML = '<tr><td colspan="8">Cargando usuarios...</td></tr>';
     try {
-        userRows = await loadUserReputation(userDeps);
+        [userRows, membershipDocs] = await Promise.all([loadUserReputation(userDeps), loadMemberships()]);
     } catch (error) {
         console.error('[USUARIOS]', error);
         userRows = null;
-        $('#usersTable').innerHTML = '<tr><td colspan="7">No se pudieron cargar los usuarios.</td></tr>';
+        $('#usersTable').innerHTML = '<tr><td colspan="8">No se pudieron cargar los usuarios.</td></tr>';
         $('#userCount').textContent = '';
         return;
     } finally {
@@ -2044,17 +2449,19 @@ async function loadUsers() {
 
 function renderUsers() {
     if (!userRows) return;
-    const rows = filterUserRows(userRows, $('#userSearch').value);
+    const membersOnly = $('#membersOnly').checked;
+    const rows = filterUserRows(userRows, $('#userSearch').value).filter((u) => !membersOnly || userMembership(u).active);
     $('#userCount').textContent =
         rows.length === userRows.length ? `${userRows.length} USUARIOS` : `${rows.length} DE ${userRows.length} USUARIOS`;
     $('#usersTable').innerHTML = rows.length
         ? rows
               .map(
                   (u) =>
-                      `<tr class="clickable" data-user="${esc(u.id)}" tabindex="0"><td>${esc(u.name || 'N/D')}</td><td>${esc(u.email || 'N/D')}</td><td>${esc(u.phone || 'N/D')}</td><td>${esc(u.createdAt ? dt(u.createdAt).toLocaleDateString('es-HN') : 'N/D')}</td><td>${u.rejected}</td><td>${u.noShows}</td><td><strong class="rep rep-${u.reputation}">${u.reputation}/${MAX_REPUTATION}</strong></td></tr>`
+                      `<tr class="clickable" data-user="${esc(u.id)}" tabindex="0"><td>${esc(u.name || 'N/D')}</td><td>${esc(u.email || 'N/D')}</td><td>${esc(u.phone || 'N/D')}</td><td>${esc(u.createdAt ? dt(u.createdAt).toLocaleDateString('es-HN') : 'N/D')}</td><td>${u.rejected}</td><td>${u.noShows}</td><td><strong class="rep rep-${u.reputation}">${u.reputation}/${MAX_REPUTATION}</strong></td><td class="member-cell">${membershipCell(u)}</td></tr>`
               )
               .join('')
-        : '<tr><td colspan="7">No hay usuarios que coincidan.</td></tr>';
+        : '<tr><td colspan="8">No hay usuarios que coincidan.</td></tr>';
+    renderExpiringMembers();
     $$('[data-user]').forEach((tr) => {
         const open = () => openUserHistory(userRows.find((u) => u.id === tr.dataset.user));
         tr.onclick = open;
@@ -2066,6 +2473,7 @@ function renderUsers() {
 
 $('#refreshUsersBtn').onclick = loadUsers;
 $('#userSearch').oninput = renderUsers;
+$('#membersOnly').onchange = renderUsers;
 
 /*
  * Historial de un usuario: sus reservas de todos los años, por uid (las
@@ -2088,10 +2496,14 @@ async function openUserHistory(user) {
                 .join('')}
         </div>
         ${contactLinksHtml({ phone: user.phone, email: user.email })}
+        <h3 class="history-title">MEMBRESÍA</h3>
+        <div id="userMembership" class="member-box">Cargando...</div>
+        <div id="userStats" class="detail-grid"></div>
         <h3 class="history-title">RESERVAS</h3>
         <div id="userHistory" class="user-history">Cargando...</div>
     `;
     openDrawer();
+    loadUserMembership(user);
 
     try {
         const reservationsRef = collection(db, 'reservations');
@@ -2103,7 +2515,17 @@ async function openUserHistory(user) {
         );
         const box = $('#userHistory');
         if (!box) return;
-        const spent = list.filter((r) => r.status === 'approved').reduce((s, r) => s + Number(r.pricing?.total || 0), 0);
+        const approved = list.filter((r) => r.status === 'approved');
+        const spent = approved.reduce((s, r) => s + Number(r.pricing?.total || 0), 0);
+        const played = approved.filter((r) => String(r.date) <= today() && r.noShow !== true);
+        const hours = played.reduce((s, r) => s + (Number(r.duration) || 1) * ((r.rigs || r.simulators || []).length || 1), 0);
+        $('#userStats').innerHTML = [
+            ['TOTAL GASTADO', money(spent)],
+            ['HORAS JUGADAS', `${hours} H`],
+            ['ÚLTIMA VISITA', played.length ? fdate(played[0].date) : 'N/D']
+        ]
+            .map((x) => `<div class="detail"><span>${x[0]}</span><strong>${esc(x[1])}</strong></div>`)
+            .join('');
         box.innerHTML = list.length
             ? `<p class="history-summary">${plural(list.length, 'RESERVA', 'RESERVAS')} · ${money(spent)} EN APROBADAS</p>${list
                   .map(
@@ -2136,6 +2558,219 @@ async function openUserHistory(user) {
 }
 
 /*
+ * MEMBRESÍA en el perfil del usuario: se lee el documento fresco (no el de
+ * la lista) y se ofrece DAR, EXTENDER o QUITAR. Una de PayPal vigente solo
+ * se muestra: la maneja PayPal.
+ */
+async function loadUserMembership(user) {
+    let existing = null;
+    try {
+        const snap = await getDoc(doc(db, 'memberships', user.id));
+        existing = snap.exists() ? snap.data() : null;
+        membershipDocs?.set(user.id, existing);
+    } catch (error) {
+        console.error('[USUARIOS] Membresía:', error);
+        const box = $('#userMembership');
+        if (box) {
+            box.textContent =
+                error?.code === 'permission-denied'
+                    ? 'Falta publicar las reglas de Firestore para ver y dar membresías.'
+                    : 'No se pudo leer la membresía.';
+        }
+        return;
+    }
+    renderUserMembership(user, existing);
+}
+
+function renderUserMembership(user, existing) {
+    const box = $('#userMembership');
+    if (!box) return;
+    const m = membershipState(existing);
+    let text;
+    if (m.active && m.source === 'manual') {
+        text = `<strong>${esc(m.label)}</strong> · dada en el panel, vence ${esc(fdateMs(m.until))}${
+            existing.note ? `<small>${esc(existing.note)}</small>` : ''
+        }`;
+    } else if (m.active) {
+        text = `<strong>PAYPAL</strong> · ${m.renews ? `se renueva ${esc(fdateMs(m.until))}` : `cancelada, vale hasta ${esc(fdateMs(m.until))}`}<small>${esc(m.reason)}</small>`;
+    } else {
+        text = `<strong>SIN MEMBRESÍA</strong>${m.label ? ` · la anterior está ${esc(m.label.toLowerCase())}` : ''}`;
+    }
+    const buttons = !m.canGrant
+        ? ''
+        : m.active
+          ? '<button id="grantMemberBtn" class="ghost" type="button">EXTENDER</button><button id="revokeMemberBtn" class="danger" type="button">QUITAR</button>'
+          : '<button id="grantMemberBtn" class="primary" type="button">DAR MEMBRESÍA</button>';
+    box.innerHTML = `<p>${text}</p>${buttons ? `<div class="actions">${buttons}</div>` : ''}`;
+    $('#grantMemberBtn')?.addEventListener('click', () => openGrantMembership(user, existing));
+    $('#revokeMemberBtn')?.addEventListener('click', (e) => revokeMembership(user, e.currentTarget));
+}
+
+const userTarget = (user) => ({ type: 'user', id: user.id, label: user.name || user.email || user.id });
+
+function openGrantMembership(user, existing) {
+    const state = membershipState(existing);
+    const extending = state.active && state.source === 'manual';
+    modal(`
+        <span class="eyebrow">MEMBRESÍA</span>
+        <h2>${extending ? 'EXTENDER' : 'DAR'} MEMBRESÍA</h2>
+        <p class="settings-description">${esc(user.name || user.email || 'Usuario')}${
+            extending ? ` · ${esc(state.label)} hasta ${esc(fdateMs(state.until))}. El tiempo se suma desde ese día.` : ''
+        }</p>
+        <form id="grantForm">
+            <label>NIVEL<select id="gTier">${MANUAL_TIERS.map(
+                (t) => `<option value="${t}" ${t === (state.tier || 'Gold') ? 'selected' : ''}>${t.toUpperCase()}</option>`
+            ).join('')}</select></label>
+            <div class="form-row">
+                <label>DURACIÓN<input id="gAmount" type="number" min="1" max="1000" step="1" value="1" required></label>
+                <label>UNIDAD<select id="gUnit">${Object.entries(PERIOD_UNITS)
+                    .map(([key, unit]) => `<option value="${key}" ${key === 'meses' ? 'selected' : ''}>${unit.label}</option>`)
+                    .join('')}</select></label>
+            </div>
+            <label>NOTA<input id="gNote" type="text" maxlength="200" placeholder="Opcional: premio, cortesía, canje…" autocomplete="off"></label>
+            <p id="gPreview" class="price-note"></p>
+            <button class="primary" type="submit">${extending ? 'EXTENDER' : 'DAR MEMBRESÍA'}</button>
+        </form>
+    `);
+
+    const values = () => ({
+        uid: user.id,
+        tier: $('#gTier').value,
+        amount: $('#gAmount').value,
+        unit: $('#gUnit').value,
+        note: $('#gNote').value,
+        adminUid: currentUser.uid
+    });
+    const preview = () => {
+        const result = buildGrant({ ...values(), existing });
+        $('#gPreview').textContent = result.error
+            ? result.error
+            : `${result.doc.tier.toUpperCase()} hasta el ${fdateMs(result.until)}: ${periodLabel(Number($('#gAmount').value), $('#gUnit').value)}${result.extended ? ' más' : ''}.`;
+        $('#gPreview').classList.toggle('is-error', Boolean(result.error));
+    };
+    ['#gTier', '#gAmount', '#gUnit'].forEach((id) => $(id).addEventListener('input', preview));
+    preview();
+
+    $('#grantForm').onsubmit = async (ev) => {
+        ev.preventDefault();
+        const ref = doc(db, 'memberships', user.id);
+        let result = null;
+        const ok = await withBusy(
+            $('#grantForm button[type="submit"]'),
+            'GUARDANDO...',
+            async () => {
+                // Se vuelve a leer: pudo suscribirse por PayPal mientras tanto.
+                const snap = await getDoc(ref);
+                const fresh = snap.exists() ? snap.data() : null;
+                result = buildGrant({ ...values(), existing: fresh });
+                if (result.error) throw new Error(result.error);
+                const keepGrantedAt = result.extended && fresh?.grantedAt;
+                await setDoc(ref, {
+                    ...result.doc,
+                    grantedAt: keepGrantedAt ? fresh.grantedAt : serverTimestamp(),
+                    updatedAt: serverTimestamp()
+                });
+            },
+            { error: 'No se pudo guardar la membresía.' }
+        );
+        if (!ok) return;
+        const summary = `${result.doc.tier} · ${periodLabel(Number(values().amount), values().unit)} · hasta ${fdateMs(result.until)}`;
+        toast(`Membresía ${result.extended ? 'extendida' : 'dada'}: ${summary}.`, 'ok');
+        logAction(result.extended ? 'membershipExtend' : 'membershipGrant', userTarget(user), [summary, result.doc.note].filter(Boolean).join(' · '));
+        membershipDocs?.set(user.id, { ...result.doc });
+        closeModal();
+        renderUsers();
+        renderUserMembership(user, { ...result.doc });
+    };
+}
+
+async function revokeMembership(user, button) {
+    const answer = await confirmDialog({
+        title: '¿QUITAR MEMBRESÍA?',
+        message: `${user.name || user.email || 'El usuario'} pierde los beneficios desde ya. Las reservas que ya hizo quedan con su precio.`,
+        confirmLabel: 'QUITAR',
+        danger: true
+    });
+    if (!answer) return;
+    const ref = doc(db, 'memberships', user.id);
+    let revoked = null;
+    const ok = await withBusy(
+        button,
+        '...',
+        async () => {
+            const snap = await getDoc(ref);
+            const fresh = snap.exists() ? snap.data() : null;
+            const result = buildRevoke({ existing: fresh, adminUid: currentUser.uid });
+            if (result.error) throw new Error(result.error);
+            await updateDoc(ref, { ...result.doc, updatedAt: serverTimestamp() });
+            revoked = { ...fresh, ...result.doc };
+        },
+        { success: 'Membresía quitada.', error: 'No se pudo quitar la membresía.' }
+    );
+    if (!ok) return;
+    logAction('membershipRevoke', userTarget(user), revoked.tier || '');
+    membershipDocs?.set(user.id, revoked);
+    renderUsers();
+    renderUserMembership(user, revoked);
+}
+
+/*
+ * ACTIVIDAD: los últimos 200 registros de adminLog (una lectura por
+ * registro, solo al abrir la vista o tocar ACTUALIZAR).
+ */
+let logLoading = false;
+
+async function loadLog() {
+    if (logLoading) return;
+    logLoading = true;
+    $('#logTable').innerHTML = '<tr><td colspan="3">Cargando...</td></tr>';
+    try {
+        const snap = await getDocs(query(collection(db, 'adminLog'), orderBy('at', 'desc'), limit(200)));
+        logEntries = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+        renderLog();
+    } catch (error) {
+        console.error('[ACTIVIDAD]', error);
+        logEntries = null;
+        $('#logCount').textContent = '';
+        $('#logTable').innerHTML = `<tr><td colspan="3">${
+            error?.code === 'permission-denied'
+                ? 'Falta publicar las reglas de Firestore para ver la actividad.'
+                : 'No se pudo cargar la actividad.'
+        }</td></tr>`;
+    } finally {
+        logLoading = false;
+    }
+}
+
+function renderLog() {
+    if (!logEntries) return;
+    const rows = filterLog(logEntries, $('#logSearch').value);
+    $('#logCount').textContent =
+        rows.length === logEntries.length ? plural(logEntries.length, 'REGISTRO', 'REGISTROS') : `${rows.length} DE ${logEntries.length}`;
+    $('#logTable').innerHTML = rows.length
+        ? rows
+              .map((entry) => {
+                  const when = dt(entry.at);
+                  const open = entry.targetType === 'reservation' && reservations.some((r) => r.id === entry.targetId);
+                  return `<tr${open ? ` class="clickable" data-log-reservation="${esc(entry.targetId)}" tabindex="0"` : ''}><td>${esc(
+                      when ? when.toLocaleString('es-HN', { dateStyle: 'short', timeStyle: 'short' }) : '…'
+                  )}</td><td>${esc(entry.adminEmail || entry.adminUid || 'N/D')}</td><td>${esc(describeLog(entry))}</td></tr>`;
+              })
+              .join('')
+        : `<tr><td colspan="3">${logEntries.length ? 'No hay registros que coincidan.' : 'Todavía no hay actividad registrada.'}</td></tr>`;
+    $$('[data-log-reservation]').forEach((tr) => {
+        const open = () => openReservation(tr.dataset.logReservation);
+        tr.onclick = open;
+        tr.onkeydown = (e) => {
+            if (e.key === 'Enter') open();
+        };
+    });
+}
+
+$('#refreshLogBtn').onclick = loadLog;
+$('#logSearch').oninput = renderLog;
+
+/*
  * NO-SHOW en el detalle de una reserva aprobada que ya empezó. Queda como
  * campo aparte (noShow) y no como status, así que la reserva sigue en el
  * calendario y en ventas; solo resta un punto de reputación.
@@ -2164,6 +2799,7 @@ async function toggleNoShow(r, button) {
         error: 'No se pudo guardar el no-show.'
     });
     if (!ok) return;
+    logAction('noShow', reservationTarget(r), marking ? 'Marcó no-show' : 'Quitó no-show');
     // La reputación cambió: la lista se vuelve a leer la próxima vez.
     userRows = null;
     closeDrawer();

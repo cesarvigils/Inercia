@@ -87,7 +87,7 @@ export function paymentBreakdown(rows) {
     return [...totals.values()].sort((a, b) => b.total - a.total);
 }
 
-const csvCell = (value) => {
+export const csvCell = (value) => {
     let text = String(value ?? "");
     // Una celda que empieza con = + - @ la ejecuta Excel como fórmula.
     if (/^[=+\-@\t\r]/.test(text)) text = `'${text}`;

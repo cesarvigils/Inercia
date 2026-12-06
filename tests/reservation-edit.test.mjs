@@ -14,11 +14,11 @@ import assert from 'node:assert/strict';
 import { createFakeFirestore, lockDoc, SERVER_TIMESTAMP } from './helpers/fake-firestore.mjs';
 import { saveReservationEdit } from '../js/reservation-writes.js';
 import {
-  calculateReservationTotal,
   canEditReservation,
   currentPaymentMethod,
   paymentOptionsFor,
-  planReservationEdit
+  planReservationEdit,
+  quoteReservation
 } from '../js/reservation-logic.js';
 
 const TUESDAY = '2026-06-16';
@@ -68,7 +68,7 @@ function seeded({ reservation = {}, extraLocks = {} } = {}) {
 }
 
 // Mirrors what js/admin.js hands saveReservationEdit(): the form's values
-// plus the totals calculateEditTotal() just returned.
+// plus the price quoteReservation() just returned for them.
 function edit(reservation, overrides = {}) {
   const base = {
     reservation,
@@ -83,14 +83,17 @@ function edit(reservation, overrides = {}) {
 
   const merged = { ...base, ...overrides };
 
-  const { subtotal, tuesdayDiscount, total } = calculateReservationTotal({
+  const { pricing } = quoteReservation({
     rigs: merged.selectedRigs,
     selectedIds: merged.selectedRigs.map((rig) => rig.id),
     duration: merged.duration,
-    date: merged.date
+    date: merged.date,
+    time: merged.time,
+    prices: { standard: 200, premium: 350 },
+    original: reservation
   });
 
-  return { ...merged, pricing: { subtotal, tuesdayDiscount, total } };
+  return { ...merged, pricing };
 }
 
 /* ============================================================
@@ -234,13 +237,12 @@ test('moving a booking onto a Tuesday applies the 50% discount to the saved pric
 
   await saveReservationEdit(fake.deps, edit(reservation, { date: TUESDAY }));
 
-  assert.deepEqual(fake.get('reservations', 'res-1').pricing, {
-    beforeTuesdayDiscount: 200,
-    tuesdayDiscount: 100,
-    tuesdayDiscountPercent: 50,
-    tuesdayPromotionApplied: true,
-    total: 100
-  });
+  const pricing = fake.get('reservations', 'res-1').pricing;
+  assert.equal(pricing.beforeTuesdayDiscount, 200);
+  assert.equal(pricing.tuesdayDiscount, 100);
+  assert.equal(pricing.tuesdayPromotionApplied, true);
+  assert.equal(pricing.total, 100);
+  assert.equal(pricing.appliedDeal.kind, 'tuesday');
 });
 
 test('moving a booking off a Tuesday drops the discount again', async () => {
@@ -257,12 +259,21 @@ test('moving a booking off a Tuesday drops the discount again', async () => {
   await saveReservationEdit(fake.deps, edit(reservation, { date: WEDNESDAY }));
 
   assert.deepEqual(fake.get('reservations', 'res-1').pricing, {
-    beforeTuesdayDiscount: 200,
-    tuesdayDiscount: 0,
-    tuesdayDiscountPercent: 0,
-    tuesdayPromotionApplied: false,
-    total: 200
+    base: 200, discount: 0, penalty: 0, total: 200, appliedDeal: null
   });
+});
+
+test('editing only the customer or payment keeps the saved price as it was', async () => {
+  const memberPricing = {
+    base: 200, discount: 200, penalty: 0, total: 0,
+    appliedDeal: { kind: 'membership', promoId: null, name: 'Membresía Gold', code: null, savings: 200 },
+    membershipApplied: true, membershipTier: 'Gold', membershipFreeHours: 1
+  };
+  const { fake, reservation } = seeded({ reservation: { pricing: memberPricing } });
+
+  await saveReservationEdit(fake.deps, edit(reservation, { paymentMethod: 'tarjeta' }));
+
+  assert.deepEqual(fake.get('reservations', 'res-1').pricing, memberPricing);
 });
 
 test('keeping the same slot leaves its existing lock untouched', async () => {
