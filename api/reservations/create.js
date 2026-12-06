@@ -545,7 +545,7 @@ export default async function handler(req, res) {
             rigIds: rigs.map((rig) => rig.id)
         };
 
-        const { pricing, promotion } =
+        const { pricing, promotion, tier } =
             await priceForBooking({
                 uid: user.uid,
                 rigs,
@@ -949,6 +949,10 @@ export default async function handler(req, res) {
                            ============================= */
 
                         pricing,
+
+                        // Membresía al reservar: multiplica los INERCIA COINS (api/_lib/coins.js).
+                        membershipTierAtBooking:
+                            tier || null,
 
 
                         /* =============================

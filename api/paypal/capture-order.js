@@ -54,7 +54,10 @@ export default async function handler(req, res) {
                 code: reservation.code,
                 captureId: reservation.payment.paypalCaptureId,
                 totalHNL: reservation.pricing?.total,
-                amountUSD: reservation.payment?.amountUSD
+                amountUSD: reservation.payment?.amountUSD,
+                date: reservation.date,
+                time: reservation.time,
+                duration: reservation.duration
             });
         }
 
@@ -120,7 +123,10 @@ export default async function handler(req, res) {
             captureId: capture.id,
             totalHNL: reservation.pricing?.total,
             amountUSD: actualValue,
-            currency: 'USD'
+            currency: 'USD',
+            date: reservation.date,
+            time: reservation.time,
+            duration: reservation.duration
         });
     } catch (error) {
         return fail(res, error);

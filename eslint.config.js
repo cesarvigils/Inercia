@@ -86,6 +86,10 @@ export default [
         IntersectionObserver: 'readonly',
         queueMicrotask: 'readonly',
         AbortController: 'readonly',
+        CustomEvent: 'readonly',
+        Node: 'readonly',
+        Blob: 'readonly',
+        URL: 'readonly',
       },
     },
     rules: {

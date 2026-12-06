@@ -39,7 +39,12 @@ function openMenu() {
     requestAnimationFrame(() => {
         sideMenu.querySelector('.side-menu-link')?.focus();
     });
+
+    // Horario de hoy en el menú: se carga la primera vez que se abre.
+    hoursLoaded = hoursLoaded || import('./hours.js').catch(() => null);
 }
+
+let hoursLoaded = null;
 
 function closeMenu({ restoreFocus = true } = {}) {
     const hadFocus = sideMenu.contains(document.activeElement);
@@ -108,6 +113,12 @@ if (menuBtn && sideMenu && menuOverlay) {
     markCurrentPage();
 
     menuBtn.addEventListener('click', openMenu);
+
+    // MI CUENTA Y MIS RESERVAS: js/auth.js abre el perfil (o el login).
+    document.getElementById('menuAccount')?.addEventListener('click', () => {
+        closeMenu({ restoreFocus: false });
+        document.dispatchEvent(new CustomEvent('inercia:open-account', { detail: { section: 'reservations' } }));
+    });
     menuClose?.addEventListener('click', () => closeMenu());
     menuOverlay.addEventListener('click', () => closeMenu());
 

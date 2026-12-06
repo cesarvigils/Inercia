@@ -612,3 +612,30 @@
 
     transform: rotate(-45deg);
 }
+
+
+/* Ahorro de pagar cada 3 / 6 / 12 meses (js/suscripcion.js, planSavings). */
+.sub-savings {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+
+    margin: 0 0 12px;
+    padding: 8px 10px;
+
+    border-left: 3px solid #46c86e;
+    background: rgba(70, 200, 110, 0.1);
+
+    font-family: 'Poppins', 'Segoe UI', sans-serif;
+    font-size: 13px;
+    line-height: 1.4;
+}
+
+.sub-savings strong {
+    color: #6fe08f;
+    font-weight: 600;
+}
+
+.sub-savings span {
+    color: rgba(255, 255, 255, 0.7);
+}

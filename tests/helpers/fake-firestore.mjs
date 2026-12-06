@@ -1,6 +1,6 @@
 // Minimal in-memory stand-in for the slice of the Firestore Admin SDK this
 // codebase actually uses (doc().get()/set()/create()/delete(),
-// collection().where('==').get(), getAll(...refs), runTransaction()). Not a
+// collection().where('==' | '>=' | '<=' | '>' | '<' | 'in').get(), getAll(...refs), runTransaction()). Not a
 // general-purpose Firestore emulator — just enough to drive
 // api/_lib/reservations.js and the handlers built on it without a real
 // Firebase project. Transactions run their callback once, with no
@@ -59,8 +59,8 @@ export function createFakeFirestore(seed = {}) {
     let idRange = null; // { start, end } — set via orderBy(documentId()).startAt()/.endAt()
     const ref = {
       where(field, op, value) {
-        if (op !== '==') throw new Error(`fake-firestore: unsupported operator "${op}"`);
-        filters.push({ field, value });
+        if (!['==', '>=', '<=', '>', '<', 'in'].includes(op)) throw new Error(`fake-firestore: unsupported operator "${op}"`);
+        filters.push({ field, op, value });
         return ref;
       },
       // Only supports ordering by document ID (the one pattern this codebase
@@ -88,7 +88,15 @@ export function createFakeFirestore(seed = {}) {
         let docs = store[name] || [];
         // Dotted paths reach into maps, like Firestore ('pricing.appliedDeal.promoId').
         const read = (d, field) => field.split('.').reduce((v, k) => (v == null ? undefined : v[k]), d);
-        for (const f of filters) docs = docs.filter((d) => read(d, f.field) === f.value);
+        const test = {
+          '==': (a, b) => a === b,
+          '>=': (a, b) => a !== undefined && a >= b,
+          '<=': (a, b) => a !== undefined && a <= b,
+          '>': (a, b) => a !== undefined && a > b,
+          '<': (a, b) => a !== undefined && a < b,
+          in: (a, b) => b.includes(a)
+        };
+        for (const f of filters) docs = docs.filter((d) => test[f.op](read(d, f.field), f.value));
         if (idRange) {
           docs = docs.filter((d) =>
             (idRange.start === undefined || d.id >= idRange.start) &&

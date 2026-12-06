@@ -8,11 +8,13 @@
  * This is a plain <div> we control, styled like the login modal
  * (same auth-modal classes as css/auth.css).
  *
- * showNotice(text, { title, onClose, autoCloseMs })
+ * showNotice(text, { title, onClose, autoCloseMs, extra })
  *   - text is rendered with textContent (never HTML) and keeps line breaks.
  *   - onClose runs exactly once: on ACEPTAR, ×, Escape, backdrop click, or
  *     after autoCloseMs (default 8 s) so flows that wait on it (e.g. the
  *     PayPal reload) never hang. Pass autoCloseMs: 0 to disable.
+ *   - extra: optional DOM node shown under the text (e.g. the calendar /
+ *     Maps links from js/booking-links.js).
  */
 
 const NOTICE_ID = 'inercia-notice';
@@ -22,7 +24,8 @@ export function showNotice(
     {
         title = 'LISTO',
         onClose,
-        autoCloseMs = 8000
+        autoCloseMs = 8000,
+        extra = null
     } = {}
 ) {
 
@@ -51,6 +54,10 @@ export function showNotice(
 
     overlay.querySelector('.auth-heading h2').textContent = title;
     overlay.querySelector('.notice-text').textContent = text;
+
+    if (extra instanceof Node) {
+        overlay.querySelector('.auth-heading').append(extra);
+    }
 
     const close = () => {
         if (closed) return;

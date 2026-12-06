@@ -329,3 +329,98 @@ a.logo:focus-visible {
     outline-offset: 4px;
     border-radius: 6px;
 }
+
+
+/* =========================================================
+   MENÚ DEL TELÉFONO: cuenta, WhatsApp y horario de hoy
+   ========================================================= */
+
+.side-menu-extra {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+
+    margin-top: 24px;
+}
+
+.side-menu-account,
+.side-menu-whatsapp {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+
+    min-height: 46px;
+    padding: 0 14px;
+
+    border-radius: 10px;
+
+    font-family: var(--font-body);
+    font-size: 13px;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    text-decoration: none;
+
+    cursor: pointer;
+}
+
+.side-menu-account {
+    border: 1px solid rgba(255, 255, 255, 0.2);
+    background: transparent;
+    color: var(--ink);
+}
+
+.side-menu-whatsapp {
+    border: 0;
+    background: var(--orange);
+    color: #111;
+}
+
+.side-menu-whatsapp svg {
+    width: 18px;
+    height: 18px;
+    flex: none;
+}
+
+.side-menu-account:focus-visible,
+.side-menu-whatsapp:focus-visible {
+    outline: 2px solid var(--orange);
+    outline-offset: 2px;
+}
+
+.side-menu-hours {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+
+    margin: 4px 0 0;
+
+    color: var(--ink-dim);
+
+    font-family: var(--font-body);
+    font-size: 13px;
+}
+
+.side-menu-hours-status {
+    padding: 3px 8px;
+
+    border-radius: 999px;
+
+    background: rgba(255, 255, 255, 0.08);
+    color: #ddd;
+
+    font-size: 10px;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+}
+
+.side-menu-hours-status.is-open {
+    background: rgba(70, 200, 110, 0.16);
+    color: #6fe08f;
+}
+
+.side-menu-hours-status[hidden] {
+    display: none;
+}

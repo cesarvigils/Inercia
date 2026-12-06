@@ -1,0 +1,33 @@
+# robots.txt for inerciahn.com. Served from public/ so Vite copies it into the build.
+# All pages are open to search engines and AI assistants; only the backend (/api/) is blocked.
+
+User-agent: *
+Allow: /
+Disallow: /api/
+Disallow: /admin/
+Disallow: /auth/
+
+# AI search and assistant crawlers: explicitly allowed so Inercia shows up in AI answers.
+User-agent: GPTBot
+User-agent: OAI-SearchBot
+User-agent: ChatGPT-User
+User-agent: ClaudeBot
+User-agent: Claude-SearchBot
+User-agent: Claude-User
+User-agent: anthropic-ai
+User-agent: PerplexityBot
+User-agent: Perplexity-User
+User-agent: Google-Extended
+User-agent: Applebot
+User-agent: Applebot-Extended
+User-agent: Bingbot
+User-agent: DuckAssistBot
+User-agent: meta-externalagent
+User-agent: Amazonbot
+User-agent: CCBot
+Allow: /
+Disallow: /api/
+Disallow: /admin/
+Disallow: /auth/
+
+Sitemap: https://inerciahn.com/sitemap.xml

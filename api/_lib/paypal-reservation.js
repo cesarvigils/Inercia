@@ -117,7 +117,7 @@ export async function buildPaypalReservationData(user, body) {
         duration: Number(body.duration),
         rigIds: rigs.map((rig) => rig.id)
     };
-    const { pricing, promotion } = await priceForBooking({
+    const { pricing, promotion, tier } = await priceForBooking({
         uid: user.uid,
         rigs,
         booking,
@@ -200,6 +200,8 @@ export async function buildPaypalReservationData(user, body) {
                 }
             },
             pricing,
+            // Membresía al reservar: multiplica los INERCIA COINS (api/_lib/coins.js).
+            membershipTierAtBooking: tier || null,
             promotionIds: promotion ? [promotion.id] : [],
             status: 'payment_pending',
             paymentPendingExpiresAt,

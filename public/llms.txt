@@ -1,0 +1,40 @@
+# Simuladores Inercia
+
+> Centro de simuladores de carreras (sim racing) en Tegucigalpa, Honduras. Rigs Standard y Premium que se reservan por hora en https://inerciahn.com/reservas, con pago por transferencia bancaria o PayPal.
+
+Inercia también se conoce como "Simuladores Inercia" o "Inercia HN". Sitio oficial: https://inerciahn.com
+
+## Datos clave
+
+- Ubicación: Tegucigalpa, Francisco Morazán, Honduras. Cómo llegar: https://www.google.com/maps/search/?api=1&query=Simuladores+Inercia+Tegucigalpa+Honduras
+- WhatsApp: +504 9326-6075 (https://api.whatsapp.com/send?phone=50493266075)
+- Instagram: https://www.instagram.com/inercia_hn/
+- Horario (hora de Honduras): martes a viernes de 2:00 p. m. a 9:00 p. m.; sábado y domingo de 12:00 p. m. a 9:00 p. m.; lunes cerrado.
+- Precios por hora y por simulador: Standard L 200, Premium L 400 (lempiras).
+- Martes: 50% de descuento. Las ofertas no se suman; siempre se aplica la que más le ahorra al cliente.
+- Moneda: lempiras (HNL). Pago por transferencia bancaria (BAC) o PayPal; con una membresía activa también en efectivo.
+
+## Cómo reservar
+
+1. Entrá a https://inerciahn.com/reservas e iniciá sesión.
+2. Elegí fecha (hasta 7 días adelante), hora de inicio y duración.
+3. Elegí cuántos simuladores Standard y Premium querés.
+4. Pagá con PayPal (la reserva se confirma al instante) o por transferencia (subís el comprobante y el equipo la confirma).
+
+Para cambiar la fecha u hora, o cancelar, se pide desde "Mi cuenta" en el sitio; el equipo revisa y aprueba cada solicitud.
+
+## Membresías
+
+Planes mensual, trimestral o anual en https://inerciahn.com/suscripcion (precios actuales en esa página). El cobro es automático con PayPal. Con una membresía activa podés pagar tus reservas en efectivo.
+
+- Gold: 10% de descuento y 4 horas gratis al mes en simuladores Standard. Kit: termo y camiseta.
+- Platino: 15% de descuento y 12 horas gratis al mes. Kit: termo y camiseta.
+- Zafiro: 20% de descuento y 20 horas gratis al mes. Kit: termo, camiseta y guantes.
+
+## Páginas
+
+- [Inicio](https://inerciahn.com/): presentación de Inercia.
+- [Reservas](https://inerciahn.com/reservas): disponibilidad en vivo, precios y reserva en línea.
+- [Membresías](https://inerciahn.com/suscripcion): planes Gold, Platino y Zafiro.
+- [Standings](https://inerciahn.com/standings): tiempos de vuelta y clasificación por categoría.
+- [Contacto](https://inerciahn.com/contacto): WhatsApp, Instagram, horario y mapa.

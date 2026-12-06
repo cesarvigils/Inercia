@@ -26,6 +26,7 @@
 
 import { auth } from '../firebase-config.js';
 import { showNotice } from './notice.js';
+import { bookingLinks } from './booking-links.js';
 
 const $ = (id) => document.getElementById(id);
 
@@ -231,6 +232,7 @@ async function renderPaypalButtons() {
                  */
                 let captureSucceeded = false;
                 let successText = '';
+                let bookedSlot = null;
 
                 try {
                     if (!checkoutReservationId) {
@@ -248,6 +250,9 @@ async function renderPaypalButtons() {
                     });
 
                     const code = result.code || 'N/D';
+                    bookedSlot = result.date && result.time
+                        ? { date: result.date, time: result.time, duration: result.duration, code: result.code }
+                        : null;
                     const total = Number(result.pricing?.total || result.totalHNL || 0);
                     checkoutReservationId = null;
                     checkoutOrderId = null;
@@ -276,6 +281,9 @@ async function renderPaypalButtons() {
                     // (o al toque de 8s de respaldo), nunca antes.
                     showNotice(successText, {
                         title: 'PAGO CONFIRMADO',
+                        // Con los enlaces del calendario no se cierra solo.
+                        autoCloseMs: bookedSlot ? 0 : 8000,
+                        extra: bookedSlot ? bookingLinks(bookedSlot) : null,
                         onClose: () => {
                             // Recarga limpia: refresca disponibilidad y borra la selección privada de reservas.js.
                             window.location.reload();

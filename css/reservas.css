@@ -2554,3 +2554,76 @@ body.reservation-login-modal-open {
 .promo-code-status[data-kind="error"] {
     color: #ff6b6b;
 }
+
+
+/* =========================================================
+   NOMBRE DEL SIMULADOR EN LA TARJETA
+
+   En pantallas angostas "SIMULADOR 1" no entra y se cortaba
+   en "SIMULAD". Ahí se muestra solo el número (el tipo ya
+   está en la línea de arriba); el nombre entero queda en el
+   lector de pantalla y en el title de la tarjeta.
+   ========================================================= */
+
+.simulator-card-info strong .rig-name-short {
+    display: none;
+}
+
+.simulator-card-info strong {
+    overflow-wrap: anywhere;
+}
+
+@media (max-width: 600px) {
+    .simulator-card-info strong.has-short-name .rig-name-full {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip: rect(0 0 0 0);
+        white-space: nowrap;
+    }
+
+    .simulator-card-info strong.has-short-name .rig-name-short {
+        display: block;
+        font-size: 30px;
+        line-height: 1;
+    }
+}
+
+
+/* Resumen sin simuladores elegidos: texto suave, no un número. */
+.summary-line strong.summary-empty {
+    color: rgba(255, 255, 255, 0.55);
+    font-family: inherit;
+    font-size: 14px;
+    font-weight: 400;
+}
+
+
+/* Hora del reloj: número arriba, "am"/"pm" chiquito abajo. */
+.clock-hour {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 0;
+    line-height: 1;
+}
+
+.clock-hour .clock-hour-number {
+    line-height: 1;
+}
+
+.clock-hour .clock-hour-period {
+    margin-top: 1px;
+    font-size: 7px;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    line-height: 1;
+    opacity: 0.75;
+}
+
+/* Al bajar solo al paso 02, que no quede tapado por la barra de arriba. */
+.reservation-section {
+    scroll-margin-top: 84px;
+}

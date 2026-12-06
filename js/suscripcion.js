@@ -106,6 +106,45 @@ function planPrice(plan) {
     return { main: formatUsd(plan.price), note: null, currency: plan.price?.currency || 'USD' };
 }
 
+const PERIOD_MONTHS = { mensual: 1, trimestral: 3, semestral: 6, anual: 12 };
+
+/*
+ * Cuánto se ahorra pagando cada 3 / 6 / 12 meses contra pagar mes a mes el
+ * mismo nivel. Compara en lempiras (o en USD si no hay tipo de cambio).
+ * null si no hay plan mensual para comparar o si no se ahorra nada.
+ */
+function planSavings(plan) {
+    const months = PERIOD_MONTHS[plan.period];
+    if (!months || months === 1) return null;
+
+    const monthly = plans.find((item) => item.tier === plan.tier && item.period === 'mensual');
+    if (!monthly) return null;
+
+    const amount = (item) => {
+        const hnl = Number(item.priceHNL);
+        if (Number.isFinite(hnl) && hnl > 0) return { value: hnl, hnl: true };
+        const usd = Number(item.price?.value);
+        return Number.isFinite(usd) && usd > 0 ? { value: usd, hnl: false } : null;
+    };
+
+    const own = amount(plan);
+    const base = amount(monthly);
+    if (!own || !base || own.hnl !== base.hnl) return null;
+
+    const full = base.value * months;
+    const saved = full - own.value;
+    if (saved <= 0) return null;
+
+    const format = (value) => (own.hnl
+        ? `L ${Math.round(value).toLocaleString('es-HN')}`
+        : `$${value.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`);
+
+    return {
+        text: `Ahorrás ${format(saved)} (${Math.round((saved / full) * 100)}%) contra pagar mes a mes`,
+        perMonth: `Sale a ${format(own.value / months)} por mes`
+    };
+}
+
 function formatDate(value) {
     const date = new Date(value);
     if (Number.isNaN(date.getTime())) return null;
@@ -188,6 +227,12 @@ function renderTiers() {
             el('span', null, shown.currency ? `${shown.currency} ${suffix}` : suffix)
         );
         column.append(price);
+        const savings = planSavings(plan);
+        if (savings) {
+            const box = el('p', 'sub-savings');
+            box.append(el('strong', null, savings.text), el('span', null, savings.perMonth));
+            column.append(box);
+        }
         if (shown.note) column.append(el('p', 'sub-price-note', shown.note));
         column.append(perks);
 

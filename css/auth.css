@@ -1085,3 +1085,50 @@ body.auth-modal-open {
         right: max(32px, calc((100vw - 1080px) / 2));
     }
 }
+
+
+/* =========================================================
+   ENLACES DE UNA RESERVA (js/booking-links.js)
+   Agregar al calendario y Cómo llegar: en el aviso de
+   reserva creada y en MIS RESERVAS.
+   ========================================================= */
+
+.booking-links {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 14px;
+}
+
+.booking-links span {
+  flex-basis: 100%;
+  color: rgba(255, 255, 255, 0.6);
+  font-size: 12px;
+}
+
+.booking-links a,
+.booking-links button {
+  display: inline-flex;
+  align-items: center;
+  min-height: 36px;
+  padding: 0 12px;
+  border: 1px solid rgba(255, 139, 0, 0.45);
+  border-radius: 8px;
+  background: transparent;
+  color: var(--orange);
+  font: 600 12px/1 'Poppins', 'Segoe UI', sans-serif;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.booking-links a:hover,
+.booking-links button:hover {
+  background: rgba(255, 139, 0, 0.12);
+}
+
+.booking-links a:focus-visible,
+.booking-links button:focus-visible {
+  outline: 2px solid var(--orange);
+  outline-offset: 2px;
+}

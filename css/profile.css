@@ -937,3 +937,235 @@ button.pf-link {
         font-size: 16px;
     }
 }
+
+
+/* ---------------------------------------------------------
+   MIS RESERVAS: calendario, Cómo llegar y SOLICITAR CAMBIO
+   --------------------------------------------------------- */
+
+.pf-booking-extra {
+    grid-column: 2 / -1;
+
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.pf-booking-links {
+    margin-top: 0;
+}
+
+.pf-change-open {
+    align-self: flex-start;
+
+    min-height: 36px;
+    padding: 0 14px;
+
+    border: 1px solid rgba(255, 255, 255, 0.22);
+    border-radius: 8px;
+
+    background: transparent;
+    color: #fff;
+
+    font-family: var(--pf-body);
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: 0.05em;
+
+    cursor: pointer;
+}
+
+.pf-change-open:hover {
+    border-color: var(--pf-orange);
+    color: var(--pf-orange);
+}
+
+.pf-change-state {
+    margin: 0;
+
+    font-family: var(--pf-body);
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+}
+
+.pf-change-state--pending {
+    color: var(--pf-orange);
+}
+
+.pf-change-state--rejected {
+    color: #ff8f8f;
+}
+
+.pf-change-text,
+.pf-change-hint {
+    margin: 2px 0 0;
+
+    color: rgba(255, 255, 255, 0.7);
+
+    font-family: var(--pf-body);
+    font-size: 13px;
+    line-height: 1.45;
+}
+
+.pf-change-form {
+    display: grid;
+    gap: 12px;
+
+    padding: 14px;
+
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    border-radius: 10px;
+
+    background: rgba(255, 255, 255, 0.03);
+}
+
+.pf-change-title {
+    margin: 0;
+
+    color: #fff;
+
+    font-family: var(--pf-body);
+    font-size: 14px;
+    font-weight: 600;
+}
+
+.pf-change-choices {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+.pf-change-choice {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+
+    min-height: 40px;
+    padding: 0 12px;
+
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    border-radius: 8px;
+
+    color: #fff;
+
+    font-family: var(--pf-body);
+    font-size: 13px;
+
+    cursor: pointer;
+}
+
+.pf-change-choice:has(input:checked) {
+    border-color: var(--pf-orange);
+}
+
+.pf-change-choice input {
+    accent-color: var(--pf-orange);
+}
+
+.pf-change-when {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+}
+
+.pf-change-when[hidden] {
+    display: none;
+}
+
+.pf-change-field {
+    display: grid;
+    gap: 6px;
+
+    color: rgba(255, 255, 255, 0.7);
+
+    font-family: var(--pf-body);
+    font-size: 12px;
+}
+
+.pf-change-field input,
+.pf-change-field select,
+.pf-change-field textarea {
+    width: 100%;
+    min-height: 42px;
+    padding: 8px 10px;
+
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    border-radius: 8px;
+
+    background: #151515;
+    color: #fff;
+    color-scheme: dark;
+
+    font-family: var(--pf-body);
+    font-size: 14px;
+}
+
+.pf-change-field textarea {
+    resize: vertical;
+}
+
+.pf-change-field input:focus-visible,
+.pf-change-field select:focus-visible,
+.pf-change-field textarea:focus-visible,
+.pf-change-open:focus-visible,
+.pf-change-actions button:focus-visible {
+    outline: 2px solid var(--pf-orange);
+    outline-offset: 2px;
+}
+
+.pf-change-error {
+    margin: 0;
+
+    color: #ff8f8f;
+
+    font-family: var(--pf-body);
+    font-size: 13px;
+}
+
+.pf-change-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 8px;
+}
+
+.pf-change-actions button {
+    min-height: 40px;
+    padding: 0 16px;
+
+    border-radius: 8px;
+
+    font-family: var(--pf-body);
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: 0.05em;
+
+    cursor: pointer;
+}
+
+.pf-change-back {
+    border: 1px solid rgba(255, 255, 255, 0.2);
+    background: transparent;
+    color: #fff;
+}
+
+.pf-change-send {
+    border: 0;
+    background: var(--pf-orange);
+    color: #111;
+}
+
+.pf-change-actions button:disabled {
+    opacity: 0.6;
+    cursor: default;
+}
+
+@media (max-width: 520px) {
+    .pf-booking-extra {
+        grid-column: 1 / -1;
+    }
+
+    .pf-change-when {
+        grid-template-columns: 1fr;
+    }
+}

@@ -24,7 +24,8 @@ function currentMonth() {
 }
 import { loadRecords, sortByLap } from './records.js';
 import { loadEvents } from './events.js';
-import { loadReservations } from './reservations.js';
+import { loadReservations, loadBookingConfig, requestChange, todayInHonduras } from './reservations.js';
+import { bookingLinks } from '../booking-links.js';
 import { postJson } from './api.js';
 import { formatHour, formatDateLong } from '../../lib/time.js';
 
@@ -336,7 +337,7 @@ function money(value) {
     return `L ${Number(value).toLocaleString('es-HN', { maximumFractionDigits: 2 })}`;
 }
 
-function reservationItem(item) {
+function reservationItem(item, { upcoming = false } = {}) {
     const row = el('li', `pf-booking pf-booking--${item.status.key}`);
 
     const day = new Date(`${item.date}T12:00:00`);
@@ -365,7 +366,255 @@ function reservationItem(item) {
     const status = el('span', 'pf-booking-status', item.status.label);
 
     row.append(date, info, status);
+
+    if (upcoming && ['pending', 'approved'].includes(item.rawStatus)) {
+        const extra = el('div', 'pf-booking-extra');
+        extra.append(
+            bookingLinks({ date: item.date, time: item.time, duration: item.duration, code: item.code, rigs: rigSummary(item) }, { className: 'booking-links pf-booking-links' }),
+            changeRequestBlock(item)
+        );
+        row.append(extra);
+    }
+
     return row;
+}
+
+/* ---------------------------------------------------------
+   SOLICITAR CAMBIO (fecha / hora o cancelar)
+
+   No cambia la reserva: crea una solicitud que un admin
+   aprueba o rechaza en el panel (api/_lib/change-requests.js).
+   --------------------------------------------------------- */
+
+function addDaysIso(date, days) {
+    const [y, m, d] = date.split('-').map(Number);
+    const next = new Date(Date.UTC(y, m - 1, d + days));
+    return next.toISOString().slice(0, 10);
+}
+
+function weekdayOf(date) {
+    const [y, m, d] = date.split('-').map(Number);
+    return new Date(Date.UTC(y, m - 1, d, 12)).getUTCDay();
+}
+
+function toMinutes(time) {
+    const [h, m] = String(time).split(':').map(Number);
+    return h * 60 + (m || 0);
+}
+
+function fromMinutes(minutes) {
+    return `${String(Math.floor(minutes / 60)).padStart(2, '0')}:${String(minutes % 60).padStart(2, '0')}`;
+}
+
+// Horas de inicio de ese día en las que entra la sesión entera.
+function startTimes(config, date, duration) {
+    const hours = config?.hours?.[weekdayOf(date)];
+    if (!hours) return [];
+    const out = [];
+    for (let start = toMinutes(hours[0]); start + duration * 60 <= toMinutes(hours[1]); start += 60) {
+        out.push(fromMinutes(start));
+    }
+    return out;
+}
+
+function requestSummary(request) {
+    if (request.type === 'cancel') return 'Pediste cancelar esta reserva.';
+    const when = request.requested
+        ? [formatDateLong(request.requested.date), formatHour(request.requested.time)].filter(Boolean).join(' · ')
+        : '';
+    // formatHour ya termina en "p. m.", así que no se agrega otro punto.
+    if (!when) return 'Pediste cambiar la fecha u hora.';
+    return /\.$/.test(when) ? `Pediste cambiarla a ${when}` : `Pediste cambiarla a ${when}.`;
+}
+
+function changeRequestBlock(item) {
+    const box = el('div', 'pf-change');
+    const request = item.changeRequest;
+
+    if (request?.status === 'pending') {
+        box.append(
+            el('p', 'pf-change-state pf-change-state--pending', 'SOLICITUD EN REVISIÓN'),
+            el('p', 'pf-change-text', `${requestSummary(request)} La estamos revisando; la respuesta aparece acá.`)
+        );
+        return box;
+    }
+
+    if (request?.status === 'rejected') {
+        box.append(
+            el('p', 'pf-change-state pf-change-state--rejected', 'TU ÚLTIMA SOLICITUD NO SE APROBÓ'),
+            el('p', 'pf-change-text', request.adminNote || 'Si necesitás algo, escribinos por WhatsApp.')
+        );
+    }
+
+    const open = el('button', 'pf-change-open', 'SOLICITAR CAMBIO');
+    open.type = 'button';
+    open.setAttribute('aria-expanded', 'false');
+    box.append(open);
+
+    open.addEventListener('click', () => {
+        open.hidden = true;
+        open.setAttribute('aria-expanded', 'true');
+        box.append(changeRequestForm(item, box, open));
+    });
+
+    return box;
+}
+
+function changeRequestForm(item, box, openButton) {
+    const form = el('form', 'pf-change-form');
+    form.noValidate = true;
+    const uid = `chg-${item.id}`;
+
+    const legend = el('p', 'pf-change-title', '¿Qué necesitás?');
+
+    const choices = el('div', 'pf-change-choices');
+    choices.setAttribute('role', 'radiogroup');
+    choices.setAttribute('aria-label', '¿Qué necesitás?');
+    const choice = (value, label, checked) => {
+        const wrap = el('label', 'pf-change-choice');
+        const input = el('input');
+        input.type = 'radio';
+        input.name = `${uid}-type`;
+        input.value = value;
+        input.checked = checked;
+        wrap.append(input, el('span', null, label));
+        return { wrap, input };
+    };
+    const reschedule = choice('reschedule', 'Cambiar fecha u hora', true);
+    const cancel = choice('cancel', 'Cancelar la reserva', false);
+    choices.append(reschedule.wrap, cancel.wrap);
+
+    const when = el('div', 'pf-change-when');
+    const dateLabel = el('label', 'pf-change-field');
+    dateLabel.append(el('span', null, 'Fecha nueva'));
+    const dateInput = el('input');
+    dateInput.type = 'date';
+    dateInput.required = true;
+    dateLabel.append(dateInput);
+
+    const timeLabel = el('label', 'pf-change-field');
+    timeLabel.append(el('span', null, 'Hora nueva'));
+    const timeSelect = el('select');
+    timeSelect.required = true;
+    timeLabel.append(timeSelect);
+    when.append(dateLabel, timeLabel);
+
+    const noteLabel = el('label', 'pf-change-field pf-change-field--wide');
+    noteLabel.append(el('span', null, 'Comentario (opcional)'));
+    const note = el('textarea');
+    note.maxLength = 300;
+    note.rows = 2;
+    noteLabel.append(note);
+
+    const hint = el('p', 'pf-change-hint',
+        'Tu reserva no cambia todavía: la revisamos y la respuesta aparece acá. Si se aprueba un cambio de fecha u hora, te llega la confirmación por WhatsApp.' +
+        (item.paymentMethod === 'paypal' ? ' Si pagaste con PayPal y se aprueba la cancelación, te hacemos el reembolso.' : ''));
+
+    const error = el('p', 'pf-change-error');
+    error.setAttribute('role', 'alert');
+    error.hidden = true;
+
+    const actions = el('div', 'pf-change-actions');
+    const back = el('button', 'pf-change-back', 'VOLVER');
+    back.type = 'button';
+    const send = el('button', 'pf-change-send', 'ENVIAR SOLICITUD');
+    send.type = 'submit';
+    actions.append(back, send);
+
+    form.append(legend, choices, when, noteLabel, hint, error, actions);
+
+    let config = null;
+    const fillTimes = () => {
+        const times = dateInput.value ? startTimes(config, dateInput.value, item.duration) : [];
+        timeSelect.replaceChildren();
+        if (!dateInput.value) {
+            timeSelect.append(el('option', null, 'Elegí la fecha'));
+            timeSelect.firstChild.value = '';
+        } else if (!times.length) {
+            timeSelect.append(el('option', null, 'Ese día estamos cerrados'));
+            timeSelect.firstChild.value = '';
+        } else {
+            times.forEach((time) => {
+                const option = el('option', null, formatHour(time));
+                option.value = time;
+                option.selected = time === item.time;
+                timeSelect.append(option);
+            });
+        }
+    };
+
+    const today = todayInHonduras();
+    dateInput.min = today;
+    dateInput.value = item.date;
+    timeSelect.disabled = true;
+    loadBookingConfig()
+        .then((loaded) => {
+            config = loaded;
+            dateInput.max = addDaysIso(today, Number(config?.bookingWindowDays) || 10);
+            timeSelect.disabled = false;
+            fillTimes();
+        })
+        .catch(() => {
+            timeSelect.disabled = false;
+            fillTimes();
+        });
+
+    dateInput.addEventListener('change', fillTimes);
+
+    const syncType = () => {
+        when.hidden = cancel.input.checked;
+        send.textContent = cancel.input.checked ? 'PEDIR CANCELACIÓN' : 'ENVIAR SOLICITUD';
+    };
+    reschedule.input.addEventListener('change', syncType);
+    cancel.input.addEventListener('change', syncType);
+
+    back.addEventListener('click', () => {
+        form.remove();
+        openButton.hidden = false;
+        openButton.setAttribute('aria-expanded', 'false');
+        openButton.focus();
+    });
+
+    form.addEventListener('submit', async (event) => {
+        event.preventDefault();
+        error.hidden = true;
+
+        const type = cancel.input.checked ? 'cancel' : 'reschedule';
+        if (type === 'reschedule' && (!dateInput.value || !timeSelect.value)) {
+            error.textContent = 'Elegí la fecha y la hora nuevas.';
+            error.hidden = false;
+            return;
+        }
+
+        send.disabled = true;
+        back.disabled = true;
+        send.setAttribute('aria-busy', 'true');
+        send.textContent = 'ENVIANDO…';
+
+        try {
+            const request = await requestChange(currentUser, {
+                reservationId: item.id,
+                type,
+                date: type === 'reschedule' ? dateInput.value : undefined,
+                time: type === 'reschedule' ? timeSelect.value : undefined,
+                note: note.value
+            });
+            item.changeRequest = { ...request, adminNote: null };
+            box.replaceWith(changeRequestBlock(item));
+        } catch (failure) {
+            error.textContent = failure.message && !failure.message.startsWith('HTTP')
+                ? failure.message
+                : 'No pudimos enviar la solicitud. Probá de nuevo o escribinos por WhatsApp.';
+            error.hidden = false;
+            send.disabled = false;
+            back.disabled = false;
+            send.removeAttribute('aria-busy');
+            syncType();
+        }
+    });
+
+    syncType();
+    return form;
 }
 
 function renderReservations(result) {
@@ -381,7 +630,7 @@ function renderReservations(result) {
         body.append(stateBlock('empty', 'SIN RESERVAS PRÓXIMAS', 'Cuando reserves un simulador lo vas a ver acá.'));
     } else {
         const list = el('ul', 'pf-events pf-bookings');
-        result.upcoming.forEach((item) => list.append(reservationItem(item)));
+        result.upcoming.forEach((item) => list.append(reservationItem(item, { upcoming: true })));
         body.append(list);
     }
 

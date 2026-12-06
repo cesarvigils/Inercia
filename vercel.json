@@ -70,10 +70,17 @@
     {
       "path": "/api/cron/cleanup-proofs",
       "schedule": "0 9 * * *"
+    },
+    {
+      "path": "/api/cron/award-coins",
+      "schedule": "30 10 * * *"
     }
   ],
   "functions": {
     "api/cron/cleanup-proofs.js": {
+      "maxDuration": 60
+    },
+    "api/cron/award-coins.js": {
       "maxDuration": 60
     }
   }

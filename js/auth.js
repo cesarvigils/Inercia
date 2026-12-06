@@ -1883,6 +1883,29 @@ profileBtn?.addEventListener('click', async () => {
     }
 });
 
+/*
+ * MI CUENTA Y MIS RESERVAS (menú del teléfono, js/menu.js): con sesión
+ * abre el perfil en MIS RESERVAS; sin sesión, el login.
+ */
+document.addEventListener('inercia:open-account', async (event) => {
+    if (!auth.currentUser) {
+        openAuthModal();
+        return;
+    }
+
+    try {
+        const view = await loadProfileView();
+        view.openProfile(auth.currentUser);
+        if (event.detail?.section === 'reservations') {
+            setTimeout(() => {
+                document.getElementById('pfReservations')?.scrollIntoView({ block: 'start' });
+            }, 50);
+        }
+    } catch (error) {
+        console.error('Error abriendo el perfil:', error);
+    }
+});
+
 // Signing out (here or in another tab) closes an open profile.
 onAuthStateChanged(auth, (user) => {
     if (!user && profileView) {

@@ -9,7 +9,12 @@
  *   standard: number, premium: number,   // rig counts
  *   total: number | null,                // HNL, before ISV (pricing.total)
  *   paymentMethod: 'transferencia' | 'paypal' | 'efectivo' | null,
- *   status: { key, label }               // see statusOf()
+ *   status: { key, label },              // see statusOf()
+ *   code: string,
+ *   rawStatus: string,                   // reservations.status as stored
+ *   changeRequest: { id, type, status, requested, adminNote } | null
+ *                                        // pedido de cambio (ver
+ *                                        // api/_lib/change-requests.js)
  * }
  *
  * Result of loadReservations(), one of:
@@ -21,7 +26,7 @@
  * money) are left out: the person never actually booked those.
  */
 
-import { getJson } from './api.js';
+import { getJson, postJson } from './api.js';
 
 const TIME_ZONE = 'America/Tegucigalpa';
 const PAST_LIMIT = 10;
@@ -94,7 +99,18 @@ function normalize(raw) {
         premium: rigs.filter((rig) => rig.type === 'premium').length,
         total: Number.isFinite(total) ? total : null,
         paymentMethod: raw.payment?.method || null,
-        status: statusOf(raw)
+        status: statusOf(raw),
+        code: raw.code || '',
+        rawStatus: raw.status || '',
+        changeRequest: raw.changeRequest && typeof raw.changeRequest === 'object'
+            ? {
+                id: raw.changeRequest.id || null,
+                type: raw.changeRequest.type === 'cancel' ? 'cancel' : 'reschedule',
+                status: raw.changeRequest.status || 'pending',
+                requested: raw.changeRequest.requested || null,
+                adminNote: raw.changeRequest.adminNote || null
+            }
+            : null
     };
 }
 
@@ -124,3 +140,30 @@ export async function loadReservations(user) {
         return { state: 'unavailable' };
     }
 }
+
+
+/*
+ * Pide cambiar la fecha / hora o cancelar. No cambia la reserva: un admin
+ * la revisa en el panel. body: { reservationId, type, date?, time?, note? }
+ */
+export async function requestChange(user, body) {
+    const data = await postJson('/api/reservations/change-request', body, { user });
+    return data.request;
+}
+
+/* Horario y días que se pueden reservar (público, cacheado por el CDN). */
+let bookingConfig = null;
+
+export async function loadBookingConfig() {
+    if (!bookingConfig) {
+        bookingConfig = getJson('/api/reservations/config')
+            .then((data) => data.config)
+            .catch((error) => {
+                bookingConfig = null;
+                throw error;
+            });
+    }
+    return bookingConfig;
+}
+
+export { todayInHonduras };

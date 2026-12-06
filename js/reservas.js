@@ -84,6 +84,8 @@ import { formatHour, formatDateLong, formatDateShort } from '../lib/time.js';
 
 import { showNotice } from './notice.js';
 
+import { bookingLinks } from './booking-links.js';
+
 import { monthOf, perksFor } from '../lib/membership-perks.js';
 
 import { describePromo, priceBooking, promoRunsOn, weekdayOf } from '../lib/pricing-engine.js';
@@ -1207,11 +1209,46 @@ function renderClock(
                     .split(':')
                     .map(Number);
 
-            button.textContent =
+            /*
+             * El número solo (2, 3...) se leía como de la mañana:
+             * cada hora lleva su "a. m." / "p. m." debajo.
+             */
+            const hourNumber =
+                document.createElement(
+                    'span'
+                );
+
+            hourNumber.className =
+                'clock-hour-number';
+
+            hourNumber.textContent =
                 String(
                     hh % 12 ||
                     12
                 );
+
+            const hourPeriod =
+                document.createElement(
+                    'small'
+                );
+
+            hourPeriod.className =
+                'clock-hour-period';
+
+            hourPeriod.setAttribute(
+                'aria-hidden',
+                'true'
+            );
+
+            hourPeriod.textContent =
+                hh < 12
+                    ? 'am'
+                    : 'pm';
+
+            button.append(
+                hourNumber,
+                hourPeriod
+            );
 
             if (!hour.available) {
 
@@ -1331,9 +1368,13 @@ function scrollToRigsIfHidden() {
             .top;
 
 
+    /*
+     * Si el paso 02 ya está arriba en la pantalla, no se mueve nada;
+     * si no, se sube para que se vean los simuladores.
+     */
     if (
         top <
-        window.innerHeight * 0.75
+        window.innerHeight * 0.25
     ) {
         return;
     }
@@ -1711,10 +1752,69 @@ function card(
             'strong'
         );
 
-    nameLabel.textContent =
+    /*
+     * En el teléfono la tarjeta es angosta y "SIMULADOR 1" se cortaba en
+     * "SIMULAD". El tipo ya va arriba (STANDARD / PREMIUM), así que ahí
+     * se muestra solo el número; en pantallas anchas, el nombre entero.
+     */
+    const fullName =
         String(
             rigName
         ).toUpperCase();
+
+    const shortMatch =
+        fullName.match(
+            /^(?:SIMULADOR|STANDARD|PREMIUM|RIG)\s*#?\s*(\d+)$/
+        );
+
+    const fullSpan =
+        document.createElement(
+            'span'
+        );
+
+    fullSpan.className =
+        'rig-name-full';
+
+    fullSpan.textContent =
+        fullName;
+
+    nameLabel.append(
+        fullSpan
+    );
+
+    if (
+        shortMatch
+    ) {
+
+        const shortSpan =
+            document.createElement(
+                'span'
+            );
+
+        shortSpan.className =
+            'rig-name-short';
+
+        shortSpan.setAttribute(
+            'aria-hidden',
+            'true'
+        );
+
+        shortSpan.textContent =
+            shortMatch[1];
+
+        nameLabel.classList.add(
+            'has-short-name'
+        );
+
+        nameLabel.append(
+            shortSpan
+        );
+    }
+
+    button.title =
+        String(
+            rigName
+        );
 
 
     info.append(
@@ -1906,7 +2006,7 @@ function render(
 
             counts[type]
                 .textContent =
-                `${available} DISPONIBLES`;
+                `${available} ${available === 1 ? 'DISPONIBLE' : 'DISPONIBLES'}`;
         }
 
 
@@ -1918,6 +2018,13 @@ function render(
     setText(
         'availableCount',
         totalAvailable
+    );
+
+    setText(
+        'availableCountLabel',
+        totalAvailable === 1
+            ? 'DISPONIBLE'
+            : 'DISPONIBLES'
     );
 
 
@@ -2405,13 +2512,32 @@ function summary() {
         premium
     );
 
-    // The Premium line only shows once a premium rig is picked.
+    /*
+     * Cada tipo aparece solo si se eligió alguno; sin ninguno, una sola
+     * línea que pide elegir (antes decía "Standard 0").
+     */
     const premiumLine =
         $('summaryPremiumLine');
 
     if (premiumLine) {
         premiumLine.hidden =
             premium === 0;
+    }
+
+    const standardLine =
+        $('summaryStandardLine');
+
+    if (standardLine) {
+        standardLine.hidden =
+            standard === 0;
+    }
+
+    const noRigsLine =
+        $('summaryNoRigsLine');
+
+    if (noRigsLine) {
+        noRigsLine.hidden =
+            standard + premium > 0;
     }
 
 
@@ -3223,6 +3349,10 @@ form
             let successMessage =
                 '';
 
+            // Fecha y hora reservadas, para los enlaces del calendario.
+            let bookedSlot =
+                null;
+
 
             try {
 
@@ -3491,6 +3621,14 @@ form
                     'CREADA';
 
 
+                bookedSlot = {
+                    date: body.date,
+                    time: body.time,
+                    duration: body.duration,
+                    code: response.code || response.reservationCode || ''
+                };
+
+
                 const total =
                     response
                         .pricing
@@ -3564,7 +3702,12 @@ form
                                 : 'RESERVA CONFIRMADA',
 
                         autoCloseMs:
-                            0
+                            0,
+
+                        extra:
+                            bookedSlot
+                                ? bookingLinks(bookedSlot)
+                                : null
                     }
                 );
 
