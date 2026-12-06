@@ -54,7 +54,7 @@ test('perkLines: lo que ve el cliente', () => {
     '4 horas gratis al mes en simuladores Standard',
     'Puntos x1.5',
     'Kit: Termo, Camiseta',
-    'Pago de reservas en el local'
+    'Pago con Efectivo'
   ]);
   assert.match(perkLines('Zafiro').join('|'), /20% de descuento en reservas\|20 horas gratis al mes\|Puntos x2\|Kit: Termo, Camiseta, Guantes/);
   assert.deepEqual(perkLines('Nula'), []);
