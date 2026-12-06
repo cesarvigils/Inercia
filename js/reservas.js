@@ -2272,40 +2272,6 @@ function dayPromoTag(date) {
     return list.length ? 'PROMO' : '';
 }
 
-/* Aviso de las ofertas del día elegido, arriba del calendario. */
-function renderPromoBanner() {
-    const banner = $('promoBanner');
-    if (!banner) return;
-
-    const date = dateSelect?.value;
-    const lines = [];
-
-    if (date && appConfig?.tuesdayPromotion !== false && weekdayOf(date) === 2) {
-        lines.push(['Martes 50%', '50% de descuento todo el día']);
-    }
-
-    for (const promo of date ? promosOn(date) : []) {
-        lines.push([promo.name, describePromo(promo)]);
-    }
-
-    banner.replaceChildren(
-        ...lines.map(([name, text]) => {
-            const item = document.createElement('p');
-            const strong = document.createElement('strong');
-            strong.textContent = name;
-            item.append(strong, ` ${text}`);
-            return item;
-        })
-    );
-
-    if (lines.length > 1) {
-        const note = document.createElement('small');
-        note.textContent = 'Se aplica la que más te ahorre (no se suman).';
-        banner.append(note);
-    }
-
-    banner.hidden = !lines.length;
-}
 
 
 /* =========================================================
@@ -2473,7 +2439,6 @@ function summary() {
             : '—'
     );
 
-    renderPromoBanner();
 
     const pricing =
         localPricing();

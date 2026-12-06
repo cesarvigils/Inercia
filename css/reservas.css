@@ -2470,43 +2470,8 @@ body.reservation-login-modal-open {
 
 
 /* =========================================================
-   PROMOCIONES — aviso del día + código promocional
+   PROMOCIONES — código promocional
    ========================================================= */
-
-.promo-banner {
-    margin-top: 12px;
-    padding: 12px 14px;
-
-    border: 1px solid rgba(255,139,0,.45);
-    border-radius: 14px;
-
-    background: rgba(255,139,0,.08);
-}
-
-.promo-banner p {
-    margin: 0;
-
-    color: var(--ink);
-    font-size: 13px;
-    line-height: 1.45;
-}
-
-.promo-banner p + p {
-    margin-top: 4px;
-}
-
-.promo-banner strong {
-    color: var(--orange);
-    font-weight: 600;
-}
-
-.promo-banner small {
-    display: block;
-    margin-top: 6px;
-
-    color: var(--ink-dim);
-    font-size: 11px;
-}
 
 .promo-code {
     display: grid;
