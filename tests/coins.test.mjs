@@ -46,7 +46,8 @@ test('coinsForReservation: L 10 = 1 coin, rounded down, times the membership mul
 });
 
 test('settings and multipliers fall back to safe defaults', () => {
-  assert.deepEqual(normalizeCoinSettings({}), { enabled: true, lempirasPerCoin: 10 });
+  assert.deepEqual(normalizeCoinSettings({}), { enabled: false, lempirasPerCoin: 10 }, 'off unless turned on');
+  assert.deepEqual(normalizeCoinSettings({ enabled: true }), { enabled: true, lempirasPerCoin: 10 });
   assert.deepEqual(normalizeCoinSettings({ enabled: false, lempirasPerCoin: -3 }), { enabled: false, lempirasPerCoin: 10 });
   assert.equal(coinMultiplier(null), 1);
   assert.equal(coinMultiplier('Nula'), 1);
@@ -69,7 +70,15 @@ test('reservationEnded uses date + start + duration in Honduras time', () => {
   assert.equal(reservationEnded({ date: 'nope' }, now), false);
 });
 
+test('no settings/coins doc: nothing is credited', async () => {
+  fake.setDocs('settings', []);
+  const run = await runCoinAwards({ now: NOW });
+  assert.equal(run.enabled, false);
+  assert.equal(run.checked, 0);
+});
+
 test('runCoinAwards credits finished approved bookings once', async () => {
+  fake.setDocs('settings', [{ id: 'coins', enabled: true }]);
   const first = await runCoinAwards({ now: NOW });
   assert.equal(first.awarded, 2, 'done + gold');
   assert.equal(first.coins, 40 + 27);
@@ -109,7 +118,7 @@ test('turned off in settings/coins: nothing is credited', async () => {
   const run = await runCoinAwards({ now: NOW });
   assert.equal(run.enabled, false);
   assert.equal(run.checked, 0);
-  fake.setDocs('settings', []);
+  fake.setDocs('settings', [{ id: 'coins', enabled: true }]);
 });
 
 test('getCoinAccount: balance and newest movements first, no zero entries', async () => {
