@@ -108,18 +108,21 @@ export function filterUserRows(rows, text) {
  * reservas solo se piden las que restan puntos, de todos los años: el
  * listener del calendario solo trae el año en curso, así que no alcanza.
  * `deps` son las funciones del SDK, igual que en js/reservation-writes.js.
+ * `users`: la lista de cuentas si ya se tiene (js/user-directory.js); si
+ * no, se lee `users` entera.
  */
-export async function loadUserReputation(deps) {
+export async function loadUserReputation(deps, { users = null } = {}) {
     const { db, collection, query, where, getDocs } = deps;
     const reservations = collection(db, 'reservations');
-    const [users, rejected, noShows] = await Promise.all([
-        getDocs(collection(db, 'users')),
+    const [userList, rejected, noShows] = await Promise.all([
+        users ? Promise.resolve(users) : getDocs(collection(db, 'users')).then(rows),
         getDocs(query(reservations, where('status', '==', 'rejected'))),
         getDocs(query(reservations, where('noShow', '==', true)))
     ]);
-    const rows = (snapshot) => snapshot.docs.map((d) => ({ id: d.id, ...d.data() }));
-    return buildUserRows(rows(users), [...rows(rejected), ...rows(noShows)]);
+    return buildUserRows(userList, [...rows(rejected), ...rows(noShows)]);
 }
+
+const rows = (snapshot) => snapshot.docs.map((d) => ({ id: d.id, ...d.data() }));
 
 /*
  * Marca (o desmarca) una reserva aprobada como no-show. No toca el status

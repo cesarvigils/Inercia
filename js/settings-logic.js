@@ -12,6 +12,8 @@
  * abrir el formulario y guardarlo sin tocar nada no cambie lo que cobra.
  */
 
+import { ftime } from "./format.js";
+
 export const SITE_DEFAULT_PRICES = { standard: 200, premium: 400 };
 
 export const SITE_DEFAULT_HOURS = {
@@ -94,4 +96,31 @@ export function openHoursCount(range) {
     const [oh, om] = range[0].split(":").map(Number);
     const [ch, cm] = range[1].split(":").map(Number);
     return Math.max(0, (ch * 60 + cm - (oh * 60 + om)) / 60);
+}
+
+const rangeLabel = (entry) => (entry ? `${ftime(entry[0])} – ${ftime(entry[1])}` : "CERRADO");
+
+/*
+ * Lo que cambia al guardar el horario, día por día ("LUNES: CERRADO →
+ * 2:00 PM – 9:00 PM"), para confirmarlo antes. Vacío si no cambia nada.
+ */
+export function hoursChanges(before, after) {
+    const lines = [];
+    for (const [day, label] of WEEK_DAYS) {
+        const a = before?.[day] || null;
+        const b = after?.[day] || null;
+        if (String(a) !== String(b)) lines.push(`${label}: ${rangeLabel(a)} → ${rangeLabel(b)}`);
+    }
+    return lines;
+}
+
+/* Lo mismo para los precios por hora. */
+export function priceChanges(before, after) {
+    const money = (v) => `L ${Number(v || 0).toLocaleString("es-HN")}`;
+    return [
+        ["STANDARD", "standard"],
+        ["PREMIUM", "premium"]
+    ]
+        .filter(([, key]) => Number(before?.[key]) !== Number(after?.[key]))
+        .map(([label, key]) => `${label}: ${money(before?.[key])} → ${money(after?.[key])}`);
 }

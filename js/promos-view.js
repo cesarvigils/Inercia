@@ -23,6 +23,8 @@ import {
     promoStatus
 } from "./promo-logic.js";
 
+import { money } from "./format.js";
+
 const $ = (s) => document.querySelector(s);
 const $$ = (s) => [...document.querySelectorAll(s)];
 
@@ -30,7 +32,6 @@ let deps = null;
 let docs = [];
 let loadError = null;
 
-const money = (v) => `L ${Number(v || 0).toLocaleString("es-HN", { maximumFractionDigits: 2 })}`;
 
 /*
  * deps: { firestore: { db, collection, doc, addDoc, setDoc, updateDoc,

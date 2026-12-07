@@ -15,14 +15,7 @@
  * tests/change-request-logic.test.mjs.
  */
 
-const fdate = (v) => (v ? String(v).split("-").reverse().join("/") : "N/D");
-
-function ftime(value) {
-    const [h, m] = String(value || "").split(":").map(Number);
-    if (!Number.isFinite(h)) return "";
-    const suffix = h >= 12 ? "p. m." : "a. m.";
-    return `${h % 12 || 12}:${String(m || 0).padStart(2, "0")} ${suffix}`;
-}
+import { fdate, ftimeCustomer as ftime } from "./format.js";
 
 export function requestTypeLabel(request) {
     return request?.type === "cancel" ? "CANCELAR" : "CAMBIAR FECHA / HORA";

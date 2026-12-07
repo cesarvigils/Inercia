@@ -9,6 +9,7 @@
  */
 
 import { esc } from "./html-safety.js";
+import { RESERVATION_STATUS_LABELS as RESERVATION_STATUS, fdate, money } from "./format.js";
 import {
     parseRefundAmount,
     refundInfo,
@@ -19,17 +20,6 @@ import {
 
 const $ = (s) => document.querySelector(s);
 
-const money = (v) =>
-    `L ${Number(v || 0).toLocaleString("es-HN", { minimumFractionDigits: 0, maximumFractionDigits: 2 })}`;
-const fdate = (v) => (v ? String(v).split("-").reverse().join("/") : "N/D");
-
-const RESERVATION_STATUS = {
-    approved: "APROBADA",
-    pending: "PENDIENTE",
-    rejected: "RECHAZADA",
-    cancelled: "CANCELADA",
-    payment_pending: "PAGO PENDIENTE"
-};
 
 let getUser = () => null;
 let lastReservations = [];

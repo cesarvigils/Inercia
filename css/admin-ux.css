@@ -1799,3 +1799,339 @@ tr.clickable:focus-visible {
     font-size: 18px;
     cursor: pointer;
 }
+
+/* =========================================================
+   BARRA SUPERIOR: título de la vista + sus botones (antes
+   cada vista repetía su título debajo)
+   ========================================================= */
+
+.top-actions > div {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 8px;
+}
+
+.top-actions > div[hidden] {
+    display: none;
+}
+
+@media (max-width: 760px) {
+    .top {
+        flex-wrap: wrap;
+        gap: 14px;
+    }
+
+    .top-actions,
+    .top-actions > div {
+        width: 100%;
+        justify-content: flex-start;
+    }
+}
+
+/* Confirmaciones con varias líneas (precios antes → después, etc.). */
+.confirm p {
+    white-space: pre-line;
+}
+
+/* AVISOS (sonido + notificación de pendientes y solicitudes nuevas). */
+.user .alerts-toggle {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 10px;
+}
+
+.user .alerts-toggle i {
+    flex: none;
+    width: 9px;
+    height: 9px;
+    border-radius: 50%;
+    border: 1px solid #555;
+}
+
+.user .alerts-toggle[data-state="on"] i {
+    border-color: var(--orange);
+    background: var(--orange);
+}
+
+.user .alerts-toggle span {
+    margin: 0;
+    color: #999;
+    font-family: var(--display);
+    font-size: 13px;
+    letter-spacing: 0.5px;
+}
+
+.user .alerts-toggle:hover span {
+    color: var(--orange);
+}
+
+/* =========================================================
+   RESERVAS: PENDIENTES, rigs desactivados, búsqueda en años
+   anteriores, cliente vinculado
+   ========================================================= */
+
+.metric-button {
+    font: inherit;
+    color: inherit;
+    text-align: left;
+    cursor: pointer;
+}
+
+.metric-button:not(:disabled):hover {
+    border-color: var(--orange);
+}
+
+.metric-button:disabled {
+    cursor: default;
+}
+
+.metric-button em {
+    display: block;
+    margin-top: 6px;
+    color: var(--orange);
+    font-family: var(--display);
+    font-size: 13px;
+    font-style: normal;
+    letter-spacing: 0.5px;
+}
+
+.metric-button:disabled em {
+    color: var(--muted);
+}
+
+.pending-list {
+    display: grid;
+    gap: 8px;
+    margin-top: 14px;
+}
+
+.pending-item {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 12px;
+    padding: 12px 14px;
+    border: 1px solid var(--border);
+    background: var(--panel);
+}
+
+.pending-main strong,
+.pending-main span,
+.pending-main small {
+    display: block;
+}
+
+.pending-main strong {
+    color: var(--white);
+    font-size: 15px;
+    font-weight: 500;
+}
+
+.pending-main span {
+    margin-top: 2px;
+    color: var(--text);
+    font-size: 13px;
+}
+
+.pending-main small {
+    margin: 2px 0 6px;
+    color: var(--muted);
+    font-size: 12px;
+}
+
+.pending-actions {
+    display: grid;
+    align-content: start;
+    gap: 6px;
+}
+
+.pending-actions button {
+    padding: 7px 12px;
+    font-size: 15px;
+}
+
+.pending-proof {
+    margin-top: 8px;
+    font-size: 12px;
+}
+
+.pending-proof img {
+    display: block;
+    max-width: 100%;
+    max-height: 260px;
+    margin-bottom: 6px;
+}
+
+.drawer-main-actions {
+    margin: 14px 0 4px;
+}
+
+.ghost-danger {
+    background: none;
+}
+
+.cal-head .cell.rig-off {
+    color: var(--muted);
+}
+
+.cal-head .cell small {
+    display: block;
+    font-size: 11px;
+    color: var(--orange);
+}
+
+.cal-row .cell.rig-off {
+    background: repeating-linear-gradient(135deg, transparent 0 6px, rgba(255, 255, 255, 0.03) 6px 12px);
+}
+
+.search-sep {
+    padding: 8px 13px 4px;
+    color: var(--muted);
+    font-family: var(--display);
+    font-size: 13px;
+    letter-spacing: 0.5px;
+    border-top: 1px solid var(--border-light);
+}
+
+.search-more {
+    width: 100%;
+    padding: 10px 13px;
+    border: 0;
+    border-top: 1px solid #222;
+    background: #101010;
+    color: var(--orange);
+    font-family: var(--display);
+    font-size: 15px;
+    letter-spacing: 0.5px;
+    text-align: left;
+    cursor: pointer;
+}
+
+.search-more:disabled {
+    color: var(--muted);
+    cursor: wait;
+}
+
+.customer-picker {
+    position: relative;
+    display: block;
+}
+
+.customer-picker .search-results {
+    max-height: 260px;
+}
+
+.linked-account {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 10px;
+    padding: 10px 12px;
+    border: 1px solid var(--border-light);
+    border-left: 3px solid var(--orange);
+    background: var(--orange-soft);
+    font-size: 13px;
+}
+
+.linked-account[hidden] {
+    display: none;
+}
+
+.linked-account span {
+    color: var(--muted);
+    font-family: var(--display);
+    letter-spacing: 0.5px;
+}
+
+.linked-account strong {
+    color: var(--white);
+    font-weight: 500;
+}
+
+.linked-account small {
+    color: var(--muted);
+}
+
+.linked-account .link-btn {
+    margin-left: auto;
+}
+
+/* RIGS: un rig desactivado con reservas por delante. */
+.rig .warn-text {
+    color: var(--orange);
+    font-weight: 500;
+}
+
+/* =========================================================
+   VENTAS: filtro por método, columna POR, ventas anuladas
+   ========================================================= */
+
+.filters .sales-method {
+    width: auto;
+    flex: 0 0 auto;
+    margin-left: auto;
+    min-width: 210px;
+}
+
+#salesTable tr.voided td {
+    color: var(--muted);
+}
+
+#salesTable tr.voided td:not(:nth-child(2)) {
+    text-decoration: line-through;
+}
+
+#salesTable .void-note {
+    color: var(--red);
+    text-decoration: none;
+}
+
+#salesTable td small {
+    color: var(--muted);
+}
+
+#salesTable .by-cell {
+    max-width: 180px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    color: var(--muted);
+    font-size: 12px;
+}
+
+#salesTable .row-actions {
+    text-align: right;
+}
+
+#salesMetrics .metric small {
+    display: block;
+    margin-top: 6px;
+    color: var(--muted);
+    font-family: var(--display);
+    font-size: 13px;
+}
+
+/* CONFIGURACIÓN: bloqueo de varios días / todo el día. */
+.field-hint {
+    display: block;
+    margin: 6px 0 12px;
+    color: var(--muted);
+    font-size: 12px;
+}
+
+.lockdown-hours.is-disabled {
+    opacity: 0.4;
+}
+
+#lockdownForm .check {
+    margin-bottom: 10px;
+}
+
+@media (max-width: 760px) {
+    .filters .sales-method {
+        flex: 1 1 100%;
+        width: 100%;
+        margin-left: 0;
+    }
+}

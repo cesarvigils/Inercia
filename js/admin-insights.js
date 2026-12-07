@@ -9,15 +9,10 @@
 
 import { csvCell, paymentLabel } from "./sales-logic.js";
 import { hm } from "./reservation-logic.js";
+import { paymentMethodOf, weekdayOf } from "./format.js";
 
 const rigCount = (reservation) => (reservation.rigs || reservation.simulators || []).length || 1;
-const methodOf = (reservation) =>
-    String(typeof reservation.payment === "string" ? reservation.payment : reservation.payment?.method || "").toLowerCase();
-
-const weekdayOf = (date) => {
-    const [y, m, d] = String(date).split("-").map(Number);
-    return new Date(Date.UTC(y, m - 1, d, 12)).getUTCDay();
-};
+const methodOf = paymentMethodOf;
 
 const daysBetween = (from, to) => {
     const [ay, am, ad] = from.split("-").map(Number);
@@ -151,12 +146,24 @@ export const LOG_ACTIONS = {
     promoDelete: "BORRÓ PROMO",
     settings: "CAMBIÓ CONFIGURACIÓN",
     changeApprove: "APROBÓ SOLICITUD",
-    changeReject: "RECHAZÓ SOLICITUD"
+    changeReject: "RECHAZÓ SOLICITUD",
+    saleCreate: "REGISTRÓ VENTA",
+    saleVoid: "ANULÓ VENTA",
+    rigCreate: "CREÓ RIG",
+    rigUpdate: "EDITÓ RIG",
+    rigDelete: "BORRÓ RIG",
+    productCreate: "CREÓ PRODUCTO",
+    productUpdate: "EDITÓ PRODUCTO",
+    productToggle: "ACTIVÓ/DESACTIVÓ PRODUCTO",
+    productDelete: "BORRÓ PRODUCTO",
+    lockdownCreate: "BLOQUEÓ HORARIO",
+    lockdownDelete: "QUITÓ BLOQUEO",
+    botSettings: "CAMBIÓ AJUSTES DEL BOT"
 };
 
 /*
  * Un registro de adminLog (sin el timestamp, que lo pone quien escribe).
- * target: { type: 'reservation'|'user'|'promo'|'settings', id, label }.
+ * target: { type: 'reservation'|'user'|'promo'|'settings'|'sale'|'rig'|'product'|'lockdown', id, label }.
  */
 export function logEntry({ action, admin, target = {}, details = "" }) {
     return {

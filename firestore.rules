@@ -58,12 +58,22 @@ service cloud.firestore {
       allow read, write: if isAdmin();
     }
 
+    // Una venta no se edita ni se borra: solo se ANULA (queda en la lista,
+    // tachada, con quién, cuándo y por qué) y una sola vez.
     match /sales/{id} {
       allow read, create: if isAdmin();
+      allow update: if isAdmin()
+        && resource.data.get('voided', false) != true
+        && request.resource.data.voided == true
+        && request.resource.data.voidedBy == request.auth.uid
+        && request.resource.data.voidedAt == request.time
+        && request.resource.data.diff(resource.data).affectedKeys()
+             .hasOnly(['voided', 'voidedAt', 'voidedBy', 'voidedByEmail', 'voidReason']);
     }
 
+    // update: GUARDAR y ACTIVAR / DESACTIVAR en PRODUCTOS.
     match /products/{id} {
-      allow read, create, delete: if isAdmin();
+      allow read, create, update, delete: if isAdmin();
     }
 
     // Precios, horario y el interruptor del martes (tuesdayPromotion).

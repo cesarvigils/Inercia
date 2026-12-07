@@ -3,7 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { isInSalesRange, paymentBreakdown, paymentLabel, salesCsv } from '../js/sales-logic.js';
+import { buildSalesRows, countsAsSale, isInSalesRange, matchesPaymentFilter, paymentBreakdown, paymentLabel, salesCsv } from '../js/sales-logic.js';
 
 const NOW = new Date(2026, 5, 17, 15, 30);
 
@@ -35,17 +35,44 @@ test('paymentBreakdown totals by method, biggest first', () => {
 test('salesCsv has a BOM, a header, quoted commas and neutralised formulas', () => {
   const csv = salesCsv([
     { date: new Date(2026, 5, 17, 10), description: 'Pepsi, lata', quantity: 2, paymentMethod: 'efectivo', type: 'manual', total: 60 },
-    { date: new Date(2026, 5, 16, 10), description: '=HYPERLINK("x")', paymentMethod: 'tarjeta', type: 'reservation', total: 200 }
+    { date: new Date(2026, 5, 16, 10, 5), description: '=HYPERLINK("x")', paymentMethod: 'tarjeta', type: 'reservation', total: 200, by: 'SITIO' },
+    { date: new Date(2026, 5, 16, 11), description: 'Anulada', paymentMethod: 'efectivo', type: 'manual', total: 99, voided: true }
   ]);
   assert.ok(csv.startsWith('﻿'));
   const lines = csv.slice(1).split('\r\n');
-  assert.equal(lines[0], 'FECHA,CONCEPTO,METODO,ORIGEN,TOTAL');
-  assert.equal(lines[1], '2026-06-17,"2 Pepsi, latas",EFECTIVO,MANUAL,60.00');
-  assert.equal(lines[2], `2026-06-16,"'=HYPERLINK(""x"")",TARJETA,RESERVA,200.00`);
+  assert.equal(lines[0], 'FECHA,HORA,CONCEPTO,METODO,ORIGEN,POR,TOTAL');
+  assert.equal(lines[1], '2026-06-17,10:00,"2 Pepsi, latas",EFECTIVO,MANUAL,,60.00');
+  assert.equal(lines[2], `2026-06-16,10:05,"'=HYPERLINK(""x"")",TARJETA,RESERVA,SITIO,200.00`);
+  assert.equal(lines.length, 3, 'voided sales are left out of the CSV');
+});
+
+test('buildSalesRows: approved reservations + manual sales, with who registered them', () => {
+  const rows = buildSalesRows({
+    reservations: [
+      { id: 'r1', status: 'approved', code: 'A1', customer: { name: 'Ana' }, pricing: { total: 400 }, payment: { method: 'paypal' }, uid: 'u1', confirmation: { approvedAt: new Date(2026, 5, 1, 9) } },
+      { id: 'r2', status: 'approved', code: 'A2', pricing: { total: 200 }, payment: 'efectivo', confirmation: { approvedBy: 'adm1', approvedAt: new Date(2026, 5, 2) } },
+      { id: 'r3', status: 'pending', pricing: { total: 999 } }
+    ],
+    sales: [
+      { id: 's1', description: 'Pepsi', total: '30', paymentMethod: 'efectivo', createdBy: 'adm1', createdAt: new Date(2026, 5, 3) },
+      { id: 's2', description: 'Agua', total: 20, paymentMethod: 'tarjeta', createdByEmail: 'b@x.test', createdAt: new Date(2026, 5, 3), voided: true }
+    ],
+    adminEmails: { adm1: 'a@x.test' }
+  });
+  assert.deepEqual(rows.map((r) => [r.id, r.type, r.total, r.by]), [
+    ['r1', 'reservation', 400, 'SITIO'],
+    ['r2', 'reservation', 200, 'a@x.test'],
+    ['s1', 'manual', 30, 'a@x.test'],
+    ['s2', 'manual', 20, 'b@x.test']
+  ]);
+  assert.equal(rows[0].paymentMethod, 'paypal');
+  assert.deepEqual(rows.filter(countsAsSale).map((r) => r.id), ['r1', 'r2', 's1']);
+  assert.deepEqual(rows.filter((r) => matchesPaymentFilter(r, 'efectivo')).map((r) => r.id), ['r2', 's1']);
+  assert.equal(rows.filter((r) => matchesPaymentFilter(r, '')).length, 4);
 });
 
 test('VENTAS filters are bound by [data-range], not every .filter button', () => {
-  const admin = readFileSync(new URL('../js/admin.js', import.meta.url), 'utf8');
+  const admin = readFileSync(new URL('../js/ventas-view.js', import.meta.url), 'utf8');
   const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
   assert.doesNotMatch(admin, /\$\$\(\s*["']\.filter["']\s*\)/);
   assert.match(admin, /\$\$\(\s*["']\[data-range\]["']\s*\)/);

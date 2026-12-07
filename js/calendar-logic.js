@@ -5,17 +5,37 @@
  * reservation-logic.js: poder probarla en Node (ver tests/).
  */
 
+import { reservationTotal } from "./format.js";
 import { EDITABLE_STATUSES, hm } from "./reservation-logic.js";
 
-// Filas del calendario: de 10 AM a 10 PM, una por hora.
+// Filas mínimas del calendario: de 10 AM a 10 PM, una por hora.
 export const CALENDAR_FIRST_HOUR = 10;
 export const CALENDAR_LAST_HOUR = 21;
 
-export const calendarRowTimes = () =>
-    Array.from(
-        { length: CALENDAR_LAST_HOUR - CALENDAR_FIRST_HOUR + 1 },
-        (_, i) => `${String(CALENDAR_FIRST_HOUR + i).padStart(2, "0")}:00`
-    );
+/*
+ * Rango de filas: lo mínimo de siempre, más lo que abra CONFIGURACIÓN
+ * (si un día abre a las 9 o cierra a las 11) y cualquier reserva que caiga
+ * afuera, para que nunca quede una reserva sin dibujar.
+ */
+export function calendarHourRange(hours = {}, reservations = []) {
+    let first = CALENDAR_FIRST_HOUR;
+    let last = CALENDAR_LAST_HOUR;
+    for (const entry of Object.values(hours || {})) {
+        if (!Array.isArray(entry) || entry.length !== 2) continue;
+        first = Math.min(first, Math.floor(hm(entry[0]) / 60));
+        last = Math.max(last, Math.ceil(hm(entry[1]) / 60) - 1);
+    }
+    for (const reservation of reservations) {
+        if (!reservation?.time) continue;
+        const [start, end] = reservationWindow(reservation);
+        first = Math.min(first, Math.floor(start / 60));
+        last = Math.max(last, Math.ceil(end / 60) - 1);
+    }
+    return { first: Math.max(0, first), last: Math.min(23, Math.max(first, last)) };
+}
+
+export const calendarRowTimes = ({ first = CALENDAR_FIRST_HOUR, last = CALENDAR_LAST_HOUR } = {}) =>
+    Array.from({ length: last - first + 1 }, (_, i) => `${String(first + i).padStart(2, "0")}:00`);
 
 // [inicio, fin) en minutos del día.
 export function reservationWindow(reservation) {
@@ -90,7 +110,6 @@ export function lockdownInRow(lockdowns, date, rowTime) {
     ) || null;
 }
 
-const reservationTotal = (r) => Number(r.pricing?.total ?? r.total ?? 0) || 0;
 
 /*
  * Las métricas arriba del calendario. `rigCount` son los simuladores que
@@ -160,7 +179,7 @@ const fold = (v) =>
     String(v ?? "")
         .toLowerCase()
         .normalize("NFD")
-        .replace(/[̀-ͯ]/g, "");
+        .replace(/[\u0300-\u036f]/g, "");
 
 /*
  * Búsqueda de RESERVAS por código, nombre, correo o teléfono. En el
@@ -200,4 +219,46 @@ export function whatsappUrl(phone, message = "") {
 export function telUrl(phone) {
     const digits = phoneDigits(phone);
     return digits ? `tel:+${digits}` : "";
+}
+
+/*
+ * Reservas activas de hoy en adelante que quedarían (en parte) fuera de un
+ * horario nuevo: para avisar antes de guardarlo. El horario no las cancela.
+ */
+export function bookingsOutsideHours(reservations, hours, today) {
+    return (reservations || [])
+        .filter((r) => EDITABLE_STATUSES.includes(r.status) && String(r.date || "") >= today && r.time)
+        .filter((r) => {
+            const start = hm(r.time);
+            const rows = Math.max(1, Number(r.duration) || 1);
+            return Array.from({ length: rows }, (_, i) => start + i * 60).some((minutes) =>
+                isRowClosed(hours, r.date, `${String(Math.floor(minutes / 60)).padStart(2, "0")}:${String(minutes % 60).padStart(2, "0")}`)
+            );
+        })
+        .sort((a, b) => `${a.date} ${a.time}`.localeCompare(`${b.date} ${b.time}`));
+}
+
+/* Bloqueo de un rango de días: un documento por día, hasta `max` días. */
+export const LOCKDOWN_MAX_DAYS = 31;
+
+export function lockdownDates(from, to = "", max = LOCKDOWN_MAX_DAYS) {
+    if (!from) return { error: "Elegí la fecha." };
+    const last = to || from;
+    if (last < from) return { error: "La fecha final es anterior a la inicial." };
+    const dates = [];
+    for (let d = from; d <= last; d = addDays(d, 1)) {
+        dates.push(d);
+        if (dates.length > max) return { error: `Un bloqueo puede abarcar hasta ${max} días.` };
+    }
+    return { dates };
+}
+
+/* Reservas activas que pisa un bloqueo (no se cancelan solas). */
+export function reservationsInLockdown(reservations, dates, start, end) {
+    const set = new Set(dates);
+    return (reservations || []).filter((r) => {
+        if (!set.has(r.date) || !isCalendarReservation(r)) return false;
+        const [a, b] = reservationWindow(r);
+        return a < hm(end) && hm(start) < b;
+    });
 }

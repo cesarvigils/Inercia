@@ -92,11 +92,12 @@ test('an empty email or phone is stored as null, not as an empty string', async 
 test('a reservation created as approved records who approved it; a pending one does not', async () => {
   const fake = createFakeFirestore();
 
-  const approved = await createManualReservation(fake.deps, input({ status: 'approved' }));
+  const approved = await createManualReservation(fake.deps, input({ status: 'approved', adminEmail: 'admin@inercia.test' }));
   assert.deepEqual(fake.get('reservations', approved.id).confirmation, {
     status: 'approved',
     approvedAt: SERVER_TIMESTAMP,
-    approvedBy: 'admin-uid'
+    approvedBy: 'admin-uid',
+    approvedByEmail: 'admin@inercia.test'
   });
 
   const pending = await createManualReservation(fake.deps, input({
@@ -105,8 +106,23 @@ test('a reservation created as approved records who approved it; a pending one d
   assert.deepEqual(fake.get('reservations', pending.id).confirmation, {
     status: 'pending',
     approvedAt: null,
-    approvedBy: null
+    approvedBy: null,
+    approvedByEmail: null
   });
+});
+
+test('picking a registered account links the reservation to it (uid + membership tier)', async () => {
+  const fake = createFakeFirestore();
+
+  const { id } = await createManualReservation(fake.deps, input({ customerUid: 'user-7', membershipTier: 'Platino' }));
+  const saved = fake.get('reservations', id);
+
+  assert.equal(saved.uid, 'user-7');
+  assert.equal(saved.membershipTierAtBooking, 'Platino');
+  // Sin cuenta elegida: como antes.
+  const plain = fake.get('reservations', (await createManualReservation(fake.deps, input({ time: '19:00' }))).id);
+  assert.equal(plain.uid, null);
+  assert.equal(plain.membershipTierAtBooking, null);
 });
 
 test('locks every 30-minute slot of every selected rig, pointing at the new reservation', async () => {

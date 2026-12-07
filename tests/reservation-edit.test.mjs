@@ -493,3 +493,48 @@ test('deleteReservation: modo cancelar (si las reglas no dejan borrar) libera el
   assert.equal(saved['confirmation.cancelledBy'], 'admin-uid');
   assert.deepEqual(fake.ids('reservationLocks').filter((id) => id.endsWith('_std-1') && id.startsWith(WEDNESDAY)), []);
 });
+
+import { approvalUpdate } from '../js/reservation-writes.js';
+
+// Lo justo de query/where/getDocs para la búsqueda de locks por reservationId.
+const withQueries = (fake) => ({
+  ...fake.deps,
+  query: (col, ...filters) => ({ col: col.__collection, filters }),
+  where: (field, op, value) => ({ field, value }),
+  getDocs: async (q) => ({
+    docs: fake.ids(q.col)
+      .filter((id) => q.filters.every((f) => fake.get(q.col, id)?.[f.field] === f.value))
+      .map((id) => ({ id }))
+  })
+});
+
+test('deleteReservation: modo rechazar deja el motivo, quién y libera el horario', async () => {
+  const { fake, reservation } = seeded();
+  await deleteReservation(fake.deps, { reservation, rigIds: ['std-1'], uid: 'admin-uid', mode: 'reject', reason: 'Comprobante ilegible' });
+
+  const saved = fake.get('reservations', reservation.id);
+  assert.equal(saved.status, 'rejected');
+  assert.equal(saved['confirmation.status'], 'rejected');
+  assert.equal(saved['confirmation.rejectedBy'], 'admin-uid');
+  assert.equal(saved['confirmation.rejectionReason'], 'Comprobante ilegible');
+  assert.equal(saved['confirmation.rejectedAt'], SERVER_TIMESTAMP);
+  assert.deepEqual(fake.ids('reservationLocks').filter((id) => id.startsWith(WEDNESDAY) && id.endsWith('_std-1')), []);
+});
+
+test('deleteReservation: también suelta locks de la reserva que no salen del cálculo (rig renombrado)', async () => {
+  const { fake, reservation } = seeded({ extraLocks: { [`${WEDNESDAY}_1500_old-rig`]: lockDoc({ reservationId: 'res-1' }) } });
+  await deleteReservation(withQueries(fake), { reservation, rigIds: ['std-1'], uid: 'admin-uid', mode: 'cancel' });
+
+  assert.equal(fake.get('reservationLocks', `${WEDNESDAY}_1500_old-rig`), undefined);
+});
+
+test('approvalUpdate: lo mismo para APROBAR y APROBAR PENDIENTES, con el correo de quien aprueba', () => {
+  assert.deepEqual(approvalUpdate({ uid: 'a1', email: 'a@x.hn', serverTimestamp: () => 'TS' }), {
+    status: 'approved',
+    'confirmation.status': 'approved',
+    'confirmation.approvedAt': 'TS',
+    'confirmation.approvedBy': 'a1',
+    'confirmation.approvedByEmail': 'a@x.hn',
+    updatedAt: 'TS'
+  });
+});

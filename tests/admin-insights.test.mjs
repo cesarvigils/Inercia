@@ -53,3 +53,12 @@ test('logEntry / describeLog / filterLog', () => {
   assert.equal(filterLog([entry], 'jefe@').length, 1);
   assert.equal(filterLog([entry], 'pedro').length, 0);
 });
+
+test('las acciones nuevas de ACTIVIDAD se describen (y no caen en "settings")', async () => {
+  const { LOG_ACTIONS } = await import('../js/admin-insights.js');
+  for (const action of ['saleCreate', 'saleVoid', 'rigCreate', 'rigUpdate', 'rigDelete', 'productCreate', 'productUpdate', 'productToggle', 'productDelete', 'lockdownCreate', 'lockdownDelete', 'botSettings']) {
+    const entry = logEntry({ action, admin: { uid: 'a', email: 'a@x' }, target: { type: 'sale', label: 'X' } });
+    assert.equal(entry.action, action);
+    assert.ok(describeLog(entry).startsWith(LOG_ACTIONS[action]));
+  }
+});

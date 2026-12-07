@@ -94,17 +94,58 @@ export const csvCell = (value) => {
     return /[",\n\r;]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
 };
 
-// Las filas de la tabla VENTAS como CSV (con BOM para que Excel lea las tildes).
+const localTime = (d) => `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
+
+const asDate = (value) => (value?.toDate ? value.toDate() : value ? new Date(value) : null);
+
+/*
+ * Las filas de VENTAS: reservas aprobadas + ventas manuales. `adminEmails`
+ * traduce un uid a correo para la columna POR en las ventas viejas, que no
+ * guardaban el correo de quien las registró.
+ */
+export function buildSalesRows({ reservations = [], sales = [], adminEmails = {} } = {}) {
+    const reservationRows = reservations
+        .filter((r) => r.status === "approved")
+        .map((r) => ({
+            id: r.id,
+            type: "reservation",
+            description: `Reserva ${r.code || r.id}${r.customer?.name ? ` · ${r.customer.name}` : ""}`,
+            total: +(r.pricing?.total || 0),
+            paymentMethod: typeof r.payment === "string" ? r.payment : r.payment?.method,
+            by: r.confirmation?.approvedByEmail || adminEmails[r.confirmation?.approvedBy] || (r.uid ? "SITIO" : ""),
+            date: asDate(r.confirmation?.approvedAt) || asDate(r.updatedAt) || asDate(r.createdAt)
+        }));
+    const saleRows = sales.map((s) => ({
+        ...s,
+        type: s.type || "manual",
+        date: asDate(s.createdAt),
+        total: +s.total || 0,
+        by: s.createdByEmail || adminEmails[s.createdBy] || ""
+    }));
+    return [...reservationRows, ...saleRows];
+}
+
+/* Una venta ANULADA se sigue viendo (tachada) pero no suma en nada. */
+export const countsAsSale = (row) => row?.voided !== true;
+
+/* Filtro de método en VENTAS ("" = todos). */
+export const matchesPaymentFilter = (row, method) =>
+    !method || paymentLabel(row.paymentMethod) === paymentLabel(method);
+
+// Las filas de la tabla VENTAS como CSV (con BOM para que Excel lea las
+// tildes). Las anuladas no van.
 export function salesCsv(rows) {
-    const lines = [["FECHA", "CONCEPTO", "METODO", "ORIGEN", "TOTAL"]];
-    for (const row of rows) {
+    const lines = [["FECHA", "HORA", "CONCEPTO", "METODO", "ORIGEN", "POR", "TOTAL"]];
+    for (const row of rows.filter(countsAsSale)) {
         lines.push([
             row.date ? localDate(row.date) : "",
+            row.date ? localTime(row.date) : "",
             saleDescription(row),
             paymentLabel(row.paymentMethod),
             row.type === "reservation" ? "RESERVA" : "MANUAL",
+            row.by || "",
             Number(row.total || 0).toFixed(2)
         ]);
     }
-    return "﻿" + lines.map((line) => line.map(csvCell).join(",")).join("\r\n");
+    return "\ufeff" + lines.map((line) => line.map(csvCell).join(",")).join("\r\n");
 }

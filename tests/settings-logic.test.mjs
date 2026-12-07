@@ -51,3 +51,13 @@ test('openHoursCount', () => {
   assert.equal(openHoursCount(['12:30', '21:00']), 8.5);
   assert.equal(openHoursCount(null), 0);
 });
+
+import { hoursChanges, priceChanges } from '../js/settings-logic.js';
+
+test('hoursChanges / priceChanges: lo que cambia, antes → después', () => {
+  const before = { 1: null, 2: ['14:00', '21:00'], 3: ['14:00', '21:00'], 4: null, 5: null, 6: null, 0: null };
+  const after = { ...before, 1: ['14:00', '21:00'], 3: ['15:00', '21:00'] };
+  assert.deepEqual(hoursChanges(before, after), ['LUNES: CERRADO → 2:00 PM – 9:00 PM', 'MIÉRCOLES: 2:00 PM – 9:00 PM → 3:00 PM – 9:00 PM']);
+  assert.deepEqual(hoursChanges(before, before), []);
+  assert.deepEqual(priceChanges({ standard: 200, premium: 400 }, { standard: 250, premium: 400 }), ['STANDARD: L 200 → L 250']);
+});

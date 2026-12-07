@@ -180,3 +180,42 @@ test('contact links add the 504 code to 8-digit Honduran numbers', () => {
   assert.equal(whatsappUrl(''), '');
   assert.equal(telUrl('99990000'), 'tel:+50499990000');
 });
+
+import { bookingsOutsideHours, calendarHourRange, lockdownDates, reservationsInLockdown } from '../js/calendar-logic.js';
+
+test('calendarHourRange: mínimo 10-21, más el horario configurado y las reservas de afuera', () => {
+  assert.deepEqual(calendarHourRange({}, []), { first: 10, last: 21 });
+  assert.deepEqual(calendarHourRange({ 6: ['08:00', '23:00'] }, []), { first: 8, last: 22 });
+  assert.deepEqual(calendarHourRange({}, [{ time: '21:00', duration: 3 }]), { first: 10, last: 23 });
+  assert.deepEqual(calendarHourRange({}, [{ time: '07:30', duration: 1 }]), { first: 7, last: 21 });
+});
+
+test('bookingsOutsideHours: avisa las reservas que quedarían fuera del horario nuevo', () => {
+  const list = [
+    { id: 'a', status: 'approved', date: '2026-12-08', time: '20:00', duration: 2 }, // martes, cierra 21
+    { id: 'b', status: 'pending', date: '2026-12-08', time: '15:00', duration: 1 },
+    { id: 'c', status: 'cancelled', date: '2026-12-08', time: '22:00', duration: 1 },
+    { id: 'd', status: 'approved', date: '2026-12-01', time: '22:00', duration: 1 } // ya pasó
+  ];
+  const hours = { 2: ['14:00', '21:00'] };
+  assert.deepEqual(bookingsOutsideHours(list, hours, '2026-12-07').map((r) => r.id), ['a']);
+  assert.deepEqual(bookingsOutsideHours(list, { 2: null }, '2026-12-07').map((r) => r.id), ['b', 'a']);
+});
+
+test('lockdownDates: un día, un rango, y el límite', () => {
+  assert.deepEqual(lockdownDates('2026-12-30').dates, ['2026-12-30']);
+  assert.deepEqual(lockdownDates('2026-12-30', '2027-01-02').dates, ['2026-12-30', '2026-12-31', '2027-01-01', '2027-01-02']);
+  assert.match(lockdownDates('2026-12-30', '2026-12-01').error, /anterior/);
+  assert.match(lockdownDates('2026-01-01', '2026-03-01').error, /31/);
+  assert.match(lockdownDates('').error, /fecha/);
+});
+
+test('reservationsInLockdown: solo las activas que se pisan con el bloqueo', () => {
+  const list = [
+    { id: 'a', status: 'approved', date: '2026-12-08', time: '15:00', duration: 2 },
+    { id: 'b', status: 'pending', date: '2026-12-09', time: '19:00', duration: 1 },
+    { id: 'c', status: 'rejected', date: '2026-12-08', time: '15:00', duration: 1 }
+  ];
+  assert.deepEqual(reservationsInLockdown(list, ['2026-12-08'], '16:00', '18:00').map((r) => r.id), ['a']);
+  assert.deepEqual(reservationsInLockdown(list, ['2026-12-08', '2026-12-09'], '00:00', '23:59').map((r) => r.id), ['a', 'b']);
+});

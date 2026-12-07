@@ -44,7 +44,11 @@ export async function createManualReservation(deps, input) {
         status,
         code,
         uid,
-        pricing
+        adminEmail = null,
+        pricing,
+        // Cuenta del cliente elegida en NUEVA RESERVA (null = sin cuenta).
+        customerUid = null,
+        membershipTier = null
     } = input;
 
     const { lockIds, reservationRigs } = planManualReservation({
@@ -80,9 +84,11 @@ export async function createManualReservation(deps, input) {
             code,
             source: 'admin',
 
-            // No existe usuario Firebase necesariamente porque es
-            // reserva manual.
-            uid: null,
+            // Si el admin eligió una cuenta registrada, la reserva queda a
+            // su nombre: la ve en MIS RESERVAS, cuenta para su reputación,
+            // sus horas gratis y sus Inercia Coins. Si no, sin cuenta.
+            uid: customerUid || null,
+            membershipTierAtBooking: membershipTier || null,
 
             customer: {
                 name: customer.name,
@@ -105,7 +111,8 @@ export async function createManualReservation(deps, input) {
             confirmation: {
                 status,
                 approvedAt: status === 'approved' ? serverTimestamp() : null,
-                approvedBy: status === 'approved' ? uid : null
+                approvedBy: status === 'approved' ? uid : null,
+                approvedByEmail: status === 'approved' ? adminEmail : null
             },
 
             createdBy: uid,
@@ -201,12 +208,22 @@ export async function saveReservationEdit(deps, input) {
  * reserva (un lock del mismo horario de otra reserva no se toca).
  *
  * mode "delete" la borra del todo; mode "cancel" la deja como CANCELADA
- * (para cuando las reglas de Firestore no permiten borrar reservas). En los
- * dos casos el horario queda libre para volver a reservar.
+ * (para cuando las reglas de Firestore no permiten borrar reservas, o una
+ * cancelación pedida por el cliente); mode "reject" la deja RECHAZADA con
+ * su motivo. En todos el horario queda libre para volver a reservar.
  */
-export async function deleteReservation(deps, { reservation, rigIds = [], uid, mode = 'delete' }) {
+export async function deleteReservation(deps, { reservation, rigIds = [], uid, mode = 'delete', reason = null }) {
     const { db, doc, runTransaction, serverTimestamp } = deps;
-    const lockRefs = reservationLockIds(reservation, rigIds).map((id) => doc(db, 'reservationLocks', id));
+    const lockIds = new Set(reservationLockIds(reservation, rigIds));
+    // Locks que no salen del cálculo (reservas viejas, rigs renombrados):
+    // también se buscan por reservationId, si el SDK está disponible.
+    if (deps.getDocs && deps.query && deps.where && deps.collection) {
+        const snap = await deps.getDocs(
+            deps.query(deps.collection(db, 'reservationLocks'), deps.where('reservationId', '==', reservation.id))
+        );
+        snap.docs.forEach((d) => lockIds.add(d.id));
+    }
+    const lockRefs = [...lockIds].map((id) => doc(db, 'reservationLocks', id));
 
     let released = 0;
 
@@ -224,6 +241,15 @@ export async function deleteReservation(deps, { reservation, rigIds = [], uid, m
 
         if (mode === 'delete') {
             transaction.delete(reservationRef);
+        } else if (mode === 'reject') {
+            transaction.update(reservationRef, {
+                status: 'rejected',
+                'confirmation.status': 'rejected',
+                'confirmation.rejectedAt': serverTimestamp(),
+                'confirmation.rejectedBy': uid,
+                'confirmation.rejectionReason': reason || null,
+                updatedAt: serverTimestamp()
+            });
         } else {
             transaction.update(reservationRef, {
                 status: 'cancelled',
@@ -236,4 +262,19 @@ export async function deleteReservation(deps, { reservation, rigIds = [], uid, m
     });
 
     return { released };
+}
+
+/*
+ * Lo que se escribe al APROBAR una reserva (una sola o APROBAR PENDIENTES):
+ * un solo lugar para que las dos no se desfasen.
+ */
+export function approvalUpdate({ uid, email = null, serverTimestamp }) {
+    return {
+        status: 'approved',
+        'confirmation.status': 'approved',
+        'confirmation.approvedAt': serverTimestamp(),
+        'confirmation.approvedBy': uid,
+        'confirmation.approvedByEmail': email,
+        updatedAt: serverTimestamp()
+    };
 }
