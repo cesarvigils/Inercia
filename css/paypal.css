@@ -60,6 +60,33 @@
     z-index: 2;
 }
 
+/* Aviso justo debajo del botón de PayPal (js/paypal-checkout.js). */
+.paypal-message {
+    margin: 12px 0 0;
+    padding: 12px 14px;
+    border: 1px solid rgba(255, 255, 255, 0.18);
+    color: #eee;
+    font-family: var(--body, 'Poppins', sans-serif);
+    font-size: 13px;
+    line-height: 1.45;
+}
+
+.paypal-message[hidden] {
+    display: none;
+}
+
+.paypal-message[data-type="error"] {
+    border-color: rgba(255, 82, 82, 0.6);
+    background: rgba(255, 82, 82, 0.1);
+    color: #ffd6d6;
+}
+
+.paypal-message[data-type="success"] {
+    border-color: rgba(76, 217, 100, 0.6);
+    background: rgba(76, 217, 100, 0.1);
+    color: #d9ffe0;
+}
+
 .paypal-checkout-note,
 .paypal-unavailable {
     margin: 13px 0 0;

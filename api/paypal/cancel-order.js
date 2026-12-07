@@ -15,7 +15,7 @@
 import { method, json, fail, requireUser, rateLimit } from '../_lib/http.js';
 import { adminDb } from '../_lib/firebase-admin.js';
 import { bad } from '../_lib/reservations.js';
-import { releasePaypalReservation } from '../_lib/paypal-reservation.js';
+import { releasePaypalReservation, recordPaypalFailure } from '../_lib/paypal-reservation.js';
 
 export default async function handler(req, res) {
     try {
@@ -46,7 +46,21 @@ export default async function handler(req, res) {
             return json(res, 200, { ok: true, status: reservation.status });
         }
 
-        await releasePaypalReservation(reservationId, 'cancelled');
+        // Lo que pasó del lado del cliente: el cliente cerró PayPal
+        // ('cancelled') o PayPal dio un error ('payment_failed', con el texto).
+        const clientReason = req.body?.reason === 'payment_failed' ? 'payment_failed' : 'cancelled';
+        const clientError = String(req.body?.detail || '').slice(0, 300) || null;
+
+        await releasePaypalReservation(reservationId, 'cancelled', { clientReason, clientError });
+
+        if (clientReason === 'payment_failed') {
+            await recordPaypalFailure({
+                uid: user.uid,
+                stage: 'paypal-error',
+                message: clientError,
+                reservationId
+            });
+        }
 
         return json(res, 200, { ok: true, status: 'cancelled' });
     } catch (error) {

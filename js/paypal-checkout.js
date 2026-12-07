@@ -35,13 +35,21 @@ let paypalButtonsInstance = null;
 let checkoutReservationId = null;
 let checkoutOrderId = null;
 let renderingButtons = false;
+// Último motivo concreto por el que no se pudo iniciar el pago (validación
+// o respuesta del servidor), para que onError no lo tape con uno genérico.
+let lastCheckoutError = '';
 
 function reservationMessage(text, type = 'info') {
-    const element = $('reservationMessage');
-    if (!element) return;
-    element.textContent = text || '';
-    element.dataset.type = type;
-    element.hidden = !text;
+    // Dos lugares: el aviso general (abajo, junto al botón de enviar) y el
+    // de PayPal, justo debajo del botón amarillo. Antes solo existía el de
+    // abajo y quedaba fuera de la pantalla: el botón "no hacía nada".
+    for (const id of ['reservationMessage', 'paypalMessage']) {
+        const element = $(id);
+        if (!element) continue;
+        element.textContent = text || '';
+        element.dataset.type = type;
+        element.hidden = !text;
+    }
 }
 
 async function api(path, options = {}) {
@@ -157,7 +165,7 @@ function loadPaypalSdk(clientId) {
     });
 }
 
-async function cancelPendingCheckout(reason = 'cancelled') {
+async function cancelPendingCheckout(reason = 'cancelled', detail = '') {
     if (!checkoutReservationId) return;
 
     const reservationId = checkoutReservationId;
@@ -169,7 +177,8 @@ async function cancelPendingCheckout(reason = 'cancelled') {
             method: 'POST',
             body: JSON.stringify({
                 reservationId,
-                reason
+                reason,
+                detail: String(detail || '').slice(0, 300)
             })
         });
     } catch (error) {
@@ -197,6 +206,24 @@ async function renderPaypalButtons() {
                 label: 'paypal'
             },
 
+            /*
+             * Se revisa ANTES de abrir PayPal: si falta iniciar sesión, la
+             * fecha, la hora o el simulador, se dice acá mismo y PayPal no
+             * abre (actions.reject), en vez de abrir y cerrarse solo.
+             */
+            onClick: (data, actions) => {
+                lastCheckoutError = '';
+                try {
+                    validateReservation();
+                    reservationMessage('');
+                    return actions.resolve();
+                } catch (error) {
+                    lastCheckoutError = error.message;
+                    reservationMessage(error.message, 'error');
+                    return actions.reject();
+                }
+            },
+
             createOrder: async () => {
                 try {
                     const payload = validateReservation();
@@ -217,7 +244,8 @@ async function renderPaypalButtons() {
 
                     return data.orderID;
                 } catch (error) {
-                    reservationMessage(error.message || 'No se pudo iniciar PayPal.', 'error');
+                    lastCheckoutError = error.message || 'No se pudo iniciar PayPal.';
+                    reservationMessage(lastCheckoutError, 'error');
                     throw error;
                 }
             },
@@ -299,8 +327,22 @@ async function renderPaypalButtons() {
 
             onError: async (error) => {
                 console.error('[PAYPAL]', error);
-                await cancelPendingCheckout('payment_failed');
-                reservationMessage('PayPal no pudo completar el pago. Los simuladores fueron liberados.', 'error');
+                // Si fue nuestro (falta un dato, horario tomado, etc.), ese
+                // motivo ya está en pantalla: no lo tapamos con uno genérico.
+                const ownReason = lastCheckoutError;
+                lastCheckoutError = '';
+                const hadReservation = Boolean(checkoutReservationId);
+                await cancelPendingCheckout('payment_failed', error?.message || String(error || ''));
+                if (ownReason) {
+                    reservationMessage(ownReason, 'error');
+                    return;
+                }
+                reservationMessage(
+                    hadReservation
+                        ? 'PayPal no pudo completar el pago. Los simuladores fueron liberados. Intentá de nuevo.'
+                        : 'PayPal no pudo completar el pago. Intentá de nuevo.',
+                    'error'
+                );
             }
         });
 

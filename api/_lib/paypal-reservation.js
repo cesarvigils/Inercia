@@ -240,7 +240,7 @@ export async function createPaypalPendingReservation(user, body) {
     return draft;
 }
 
-export async function releasePaypalReservation(reservationId, reason = 'cancelled') {
+export async function releasePaypalReservation(reservationId, reason = 'cancelled', client = null) {
     const reservationRef = adminDb.doc(`reservations/${reservationId}`);
     const locks = await adminDb
         .collection('reservationLocks')
@@ -252,6 +252,10 @@ export async function releasePaypalReservation(reservationId, reason = 'cancelle
         status: reason,
         'confirmation.status': reason,
         'payment.status': reason,
+        ...(client ? {
+            'payment.clientReason': client.clientReason || null,
+            'payment.clientError': client.clientError || null
+        } : {}),
         updatedAt: FieldValue.serverTimestamp()
     });
 
@@ -260,4 +264,25 @@ export async function releasePaypalReservation(reservationId, reason = 'cancelle
     }
 
     await batch.commit();
+}
+
+/*
+ * Registro de fallas del pago con PayPal (colección paypalFailures, solo
+ * el servidor escribe). Sirve para ver POR QUÉ no se pudo pagar: antes el
+ * motivo solo quedaba en el navegador del cliente. Nunca rompe el flujo.
+ */
+export async function recordPaypalFailure({ uid = null, stage, message, status = null, reservationId = null, details = null }) {
+    try {
+        await adminDb.collection('paypalFailures').add({
+            uid,
+            stage: String(stage || 'unknown').slice(0, 40),
+            message: String(message || '').slice(0, 500),
+            status: Number.isFinite(Number(status)) ? Number(status) : null,
+            reservationId,
+            details: details || null,
+            at: FieldValue.serverTimestamp()
+        });
+    } catch (error) {
+        console.error('[PAYPAL FAILURE LOG]', error);
+    }
 }

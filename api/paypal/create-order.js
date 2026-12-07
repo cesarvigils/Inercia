@@ -24,17 +24,20 @@ import { bad } from '../_lib/reservations.js';
 import { paypalRequest } from '../_lib/paypal.js';
 import {
     createPaypalPendingReservation,
-    releasePaypalReservation
+    releasePaypalReservation,
+    recordPaypalFailure
 } from '../_lib/paypal-reservation.js';
 
 export default async function handler(req, res) {
     let draft = null;
+    let uid = null;
 
     try {
         if (!method(req, res, ['POST'])) return;
 
         const user = await requireUser(req);
         if (!user?.uid) throw bad('Tenés que iniciar sesión.', 401);
+        uid = user.uid;
 
         if (!rateLimit(req, res, { key: `paypal-create:${user.uid}`, limit: 5, windowMs: 60_000 })) return;
 
@@ -94,6 +97,20 @@ export default async function handler(req, res) {
             exchangeRate: draft.exchangeRate
         });
     } catch (error) {
+        const body = req.body || {};
+        await recordPaypalFailure({
+            uid,
+            stage: 'create-order',
+            message: error?.message,
+            status: error?.status || 500,
+            reservationId: draft?.reservationRef?.id || null,
+            details: {
+                date: String(body.date || '').slice(0, 10),
+                time: String(body.time || '').slice(0, 5),
+                duration: Number(body.duration) || null,
+                rigs: Array.isArray(body.rigIds) ? body.rigIds.length : 0
+            }
+        });
         if (draft?.reservationRef?.id) {
             await releasePaypalReservation(draft.reservationRef.id, 'payment_failed')
                 .catch((cleanupError) => console.error('[PAYPAL CREATE CLEANUP]', cleanupError));
