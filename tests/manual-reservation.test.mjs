@@ -176,6 +176,7 @@ test('the Tuesday discount reaches the saved pricing block', async () => {
 
 test('refuses to double-book a rig/time another reservation already holds', async () => {
   const fake = createFakeFirestore({
+    reservations: { 'reserva-del-cliente': { status: 'approved' } },
     reservationLocks: {
       '2026-06-17_1530_std-1': lockDoc({ reservationId: 'reserva-del-cliente' })
     }
@@ -187,14 +188,15 @@ test('refuses to double-book a rig/time another reservation already holds', asyn
     (error) => error.code === 'slot-taken'
   );
 
-  // Y nada quedó a medias: ni la reserva ni locks nuevos.
-  assert.equal(fake.count('reservations'), 0);
+  // Y nada quedó a medias: ni la reserva (solo la del cliente) ni locks nuevos.
+  assert.deepEqual(fake.ids('reservations'), ['reserva-del-cliente']);
   assert.deepEqual(fake.ids('reservationLocks'), ['2026-06-17_1530_std-1']);
   assert.equal(fake.get('reservationLocks', '2026-06-17_1530_std-1').reservationId, 'reserva-del-cliente');
 });
 
 test('a taken slot on any one of the selected rigs blocks the whole reservation', async () => {
   const fake = createFakeFirestore({
+    reservations: { 'other-reservation': { status: 'pending' } },
     reservationLocks: { '2026-06-17_1500_prem-1': lockDoc() }
   });
 
@@ -205,7 +207,7 @@ test('a taken slot on any one of the selected rigs blocks the whole reservation'
     (error) => error.code === 'slot-taken'
   );
 
-  assert.equal(fake.count('reservations'), 0);
+  assert.deepEqual(fake.ids('reservations'), ['other-reservation']);
   // El rig libre tampoco quedó bloqueado por el intento fallido.
   assert.equal(fake.get('reservationLocks', '2026-06-17_1500_std-1'), undefined);
 });
@@ -257,4 +259,26 @@ test('the lock ids match slotIds(), the format the public site also writes', asy
   }));
 
   assert.deepEqual(lockIds, slotIds(WEDNESDAY, 15 * 60, 16 * 60, 'std-1'));
+});
+
+// Doble reserva (dic 2026): el lock de una reserva pagada vencía (15 min en
+// PayPal, la hora de inicio en las demás) y se podía reservar encima.
+test('an approved booking blocks even after its lock expiresAt passed', async () => {
+  const fake = createFakeFirestore({
+    reservations: { pagada: { status: 'approved' } },
+    reservationLocks: { '2026-06-17_1500_std-1': lockDoc({ reservationId: 'pagada', expiresInHours: -1 }) }
+  });
+  await assert.rejects(createManualReservation(fake.deps, input()), (error) => error.code === 'slot-taken');
+});
+
+test('an expired unpaid PayPal checkout or a cancelled booking does not block', async () => {
+  const fake = createFakeFirestore({
+    reservations: { checkout: { status: 'payment_pending' }, cancelada: { status: 'cancelled' } },
+    reservationLocks: {
+      '2026-06-17_1500_std-1': lockDoc({ reservationId: 'checkout', expiresInHours: -1 }),
+      '2026-06-17_1530_std-1': lockDoc({ reservationId: 'cancelada' })
+    }
+  });
+  const { id } = await createManualReservation(fake.deps, input());
+  assert.equal(fake.get('reservationLocks', '2026-06-17_1500_std-1').reservationId, id);
 });

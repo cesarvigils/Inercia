@@ -24,6 +24,39 @@ import {
     slotTakenError
 } from './reservation-logic.js';
 
+/*
+ * ¿Algún lock de estos tiene el horario tomado? Igual que findBlockingLocks()
+ * de api/_lib/reservations.js en el sitio: el lock de una reserva pending o
+ * approved bloquea hasta que la reserva se cancele o rechace, aunque su
+ * expiresAt ya haya pasado (antes, el de una reserva pagada por PayPal
+ * vencía a los 15 minutos y el de las demás a la hora de inicio, y se podía
+ * reservar encima). El vencimiento solo cuenta para un checkout de PayPal
+ * sin pagar o un lock sin reserva. Un lock que apunta a una reserva que ya
+ * no existe o ya no está viva no bloquea. ownReservationId: la reserva que
+ * se está editando (sus propios locks nunca la bloquean).
+ */
+async function slotTaken(transaction, deps, snapshots, ownReservationId = null) {
+    const { db, doc } = deps;
+    const statusById = new Map();
+    for (const snapshot of snapshots) {
+        if (!snapshot.exists()) continue;
+        const reservationId = snapshot.data()?.reservationId;
+        if (!reservationId) {
+            if (isLockSnapshotActive(snapshot)) return true;
+            continue;
+        }
+        if (reservationId === ownReservationId) continue;
+        if (!statusById.has(reservationId)) {
+            const reservation = await transaction.get(doc(db, 'reservations', reservationId));
+            statusById.set(reservationId, reservation.exists() ? reservation.data()?.status : null);
+        }
+        const status = statusById.get(reservationId);
+        if (status === 'pending' || status === 'approved') return true;
+        if (status === 'payment_pending' && isLockSnapshotActive(snapshot)) return true;
+    }
+    return false;
+}
+
 export async function createManualReservation(deps, input) {
     const {
         db,
@@ -67,7 +100,7 @@ export async function createManualReservation(deps, input) {
             lockRefs.map((ref) => transaction.get(ref))
         );
 
-        if (snapshots.some(isLockSnapshotActive)) {
+        if (await slotTaken(transaction, deps, snapshots)) {
             throw slotTakenError();
         }
 
@@ -165,7 +198,7 @@ export async function saveReservationEdit(deps, input) {
             checkRefs.map((ref) => transaction.get(ref))
         );
 
-        if (snapshots.some(isLockSnapshotActive)) {
+        if (await slotTaken(transaction, deps, snapshots, reservation.id)) {
             throw slotTakenError();
         }
 

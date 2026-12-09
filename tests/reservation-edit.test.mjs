@@ -60,7 +60,8 @@ function seeded({ reservation = {}, extraLocks = {} } = {}) {
 
   const { id, ...data } = saved;
   const fake = createFakeFirestore({
-    reservations: { [id]: data },
+    // 'otra-reserva': la dueña de extraLocks en los tests de horario tomado.
+    reservations: { [id]: data, 'otra-reserva': { status: 'approved' } },
     reservationLocks: { ...ownLocks, ...extraLocks }
   });
 
