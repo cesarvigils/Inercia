@@ -250,8 +250,17 @@ const LIVE_RESERVATION_STATUSES = new Set(['pending', 'approved', 'payment_pendi
  * nothing tells us whose it is.
  */
 export async function findBlockingLocks(lockSnapshots, { getAll, uid = null }){
-  const active = lockSnapshots.filter(isLockActive);
-  const reservationIds = [...new Set(active.map(s => s.data()?.reservationId).filter(Boolean))];
+  /*
+   * expiresAt solo vale para el checkout de PayPal sin pagar (15 min). El
+   * lock de una reserva pending o approved bloquea hasta que la reserva se
+   * cancele o rechace, venza o no su expiresAt: antes, al pagar con PayPal
+   * el lock seguía con el vencimiento de 15 min del checkout (nadie lo
+   * extendía) y los demás vencían a la HORA DE INICIO de la reserva (el +6
+   * de expiresAt() es justo el desfase de Honduras). Pasados esos minutos
+   * cualquiera podía reservar encima de una reserva pagada.
+   */
+  const existing = lockSnapshots.filter(snapshot => snapshot.exists);
+  const reservationIds = [...new Set(existing.map(s => s.data()?.reservationId).filter(Boolean))];
   const reservations = new Map();
   if (reservationIds.length) {
     const snaps = await getAll(...reservationIds.map(id => adminDb.doc(`reservations/${id}`)));
@@ -259,12 +268,15 @@ export async function findBlockingLocks(lockSnapshots, { getAll, uid = null }){
   }
   const blocking = [];
   const ownPendingIds = new Set();
-  for (const lock of active) {
+  for (const lock of existing) {
     const reservationId = lock.data()?.reservationId;
-    if (!reservationId) { blocking.push(lock); continue; }
+    if (!reservationId) { if (isLockActive(lock)) blocking.push(lock); continue; }
     const reservation = reservations.get(reservationId);
     if (!reservation || !LIVE_RESERVATION_STATUSES.has(reservation.status)) continue;
-    if (uid && reservation.status === 'payment_pending' && reservation.uid === uid) { ownPendingIds.add(reservationId); continue; }
+    if (reservation.status === 'payment_pending') {
+      if (!isLockActive(lock)) continue;
+      if (uid && reservation.uid === uid) { ownPendingIds.add(reservationId); continue; }
+    }
     blocking.push(lock);
   }
   return { blocking, ownPendingIds: [...ownPendingIds] };
