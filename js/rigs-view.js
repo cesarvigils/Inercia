@@ -49,7 +49,7 @@ export function renderRigs() {
                   const upcoming = r.status === 'disabled' ? futureBookings(r).length : 0;
                   return `<div class="rig"><div class="num">${esc(String(r.order ?? '--').padStart(2, '0'))}</div><div><strong>${esc(r.name)} <span class="status ${esc(r.status)}">${statusText(r.status)}</span></strong><small>${esc(type.toUpperCase())} · ${money(prices[type])}/H${
                       upcoming ? ` · <b class="warn-text">${plural(upcoming, 'RESERVA FUTURA', 'RESERVAS FUTURAS')}</b>` : ''
-                  }</small></div><button class="mini" data-edit="${esc(r.id)}">EDITAR</button></div>`;
+                  }</small></div><button class="mini" data-edit="${esc(r.id)}" data-admin-only>EDITAR</button></div>`;
               })
               .join('')
         : '<div class="empty-admin">NO HAY RIGS CREADOS</div>';
@@ -61,6 +61,7 @@ export function setupRigs() {
 }
 
 function rigModal(r) {
+    if (state.role !== 'admin') return;
     const prices = readPrices(state.settings);
     modal(
         `<span class="eyebrow">${r ? 'MODIFICAR' : 'NUEVO'} RIG</span><h2>${r ? 'EDITAR' : 'CREAR'} SIMULADOR</h2>

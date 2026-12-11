@@ -732,7 +732,7 @@ export async function openReservation(id) {
         ${contactLinksHtml({ phone, email: c.email, message })}
         ${whatsappChipsHtml(r)}
         <div class="receipt" id="receiptBox">CARGANDO COMPROBANTE...</div>
-        <div class="actions delete-row"><button id="deleteReservation" class="danger ghost-danger">ELIMINAR RESERVA</button></div>
+        <div class="actions delete-row"><button id="deleteReservation" class="danger ghost-danger">${state.role === 'admin' ? 'ELIMINAR RESERVA' : 'CANCELAR RESERVA'}</button></div>
     `;
 
     drawer.open('reservation');
@@ -763,6 +763,7 @@ const paidWithPaypal = (r) => paymentMethodOf(r) === 'paypal' && (r.payment?.pai
  * y lo avisa. Si se pagó con PayPal, recuerda que el reembolso es aparte.
  */
 async function removeReservation(r, button) {
+    if (state.role !== 'admin') return cancelReservation(r, button);
     const answer = await confirmDialog({
         title: '¿ELIMINAR RESERVA?',
         message: `${r.code || ''} · ${r.customer?.name || 'Cliente'} · ${fdate(r.date)} ${ftime(r.time)}. Se libera el horario para volver a reservarlo. No se puede deshacer.${
@@ -791,6 +792,33 @@ async function removeReservation(r, button) {
             closeDrawerPanel();
         },
         { error: 'No se pudo eliminar la reserva.' }
+    );
+}
+
+/*
+ * Rol worker (js/roles.js): no borra reservas, las CANCELA (queda en el
+ * historial y el horario se libera). Las reglas tampoco le dejan borrar.
+ */
+async function cancelReservation(r, button) {
+    const answer = await confirmDialog({
+        title: '¿CANCELAR RESERVA?',
+        message: `${r.code || ''} · ${r.customer?.name || 'Cliente'} · ${fdate(r.date)} ${ftime(r.time)}. Queda cancelada y se libera el horario.${
+            paidWithPaypal(r) ? '\nPagó con PayPal: cancelarla NO le devuelve la plata. Avisale a un admin si corresponde un reembolso.' : ''
+        }`,
+        confirmLabel: 'CANCELAR RESERVA',
+        danger: true
+    });
+    if (!answer) return;
+    await withBusy(
+        button,
+        'CANCELANDO...',
+        async () => {
+            await deleteReservation(fs, { reservation: r, rigIds: releaseRigIds(r), uid: auth.currentUser.uid, mode: 'cancel' });
+            logAction('delete', reservationTarget(r), 'Cancelada');
+            toast(`Reserva ${r.code || ''} cancelada. El horario quedó libre.`, 'ok');
+            closeDrawerPanel();
+        },
+        { error: 'No se pudo cancelar la reserva.' }
     );
 }
 

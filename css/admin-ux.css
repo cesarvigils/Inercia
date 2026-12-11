@@ -2135,3 +2135,8 @@ tr.clickable:focus-visible {
         margin-left: 0;
     }
 }
+
+/* Rol worker (js/roles.js): sin botones que solo usa un admin. */
+body.role-worker [data-admin-only] {
+    display: none !important;
+}

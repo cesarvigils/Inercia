@@ -80,6 +80,8 @@ export const today = () => todayIn();
  */
 export const state = {
     currentUser: null,
+    // 'admin' | 'worker' (js/roles.js)
+    role: null,
     reservations: [],
     rigs: [],
     sales: [],

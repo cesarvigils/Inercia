@@ -70,6 +70,7 @@ import { renderRigs, setupRigs } from './rigs-view.js';
 import { renderChangeRequests, setupChangeRequests } from './solicitudes-view.js';
 import { confirmDialog, isConfirmOpen, toast, toastError, withBusy } from './ui.js';
 import { forgetUserDirectory } from './user-directory.js';
+import { canSeeView, isAdminRole, roleOf } from './roles.js';
 import { forgetUserRows, forgetUsers, loadUsers, openUserHistory, setupUsers, usersLoaded } from './usuarios-view.js';
 import { forgetSalesData, loadHeatmap, onProductsChanged, renderSales, salesRange, setupSales } from './ventas-view.js';
 
@@ -156,10 +157,18 @@ $('#drawerBackdrop').onclick = () => drawer.close();
    LOGIN
    ========================================================= */
 
+/* Rol del panel (js/roles.js): 'admin', 'worker' o null (sin acceso). */
 async function authorized(u) {
-    if (!u) return false;
+    if (!u) return null;
     const s = await fs.getDoc(fs.doc(fs.db, 'adminUsers', u.uid));
-    return s.exists() && s.data().enabled === true;
+    return s.exists() ? roleOf(s.data()) : null;
+}
+
+function applyRole(role) {
+    state.role = role;
+    document.body.classList.toggle('role-worker', role === 'worker');
+    $$('.nav').forEach((button) => (button.hidden = !canSeeView(role, button.dataset.view)));
+    $('#botStatus').hidden = !isAdminRole(role);
 }
 
 loginForm.onsubmit = async (e) => {
@@ -201,18 +210,21 @@ onAuthStateChanged(auth, async (u) => {
         closeModal();
         adminShell.hidden = true;
         loginScreen.hidden = false;
+        state.role = null;
         return;
     }
-    if (!(await authorized(u))) {
+    const role = await authorized(u);
+    if (!role) {
         await signOut(auth);
         return;
     }
+    applyRole(role);
     state.currentUser = u;
     $('#adminEmail').textContent = u.email || u.uid;
     loginScreen.hidden = true;
     adminShell.hidden = false;
     listen();
-    loadViewData(activeView());
+    showView(activeView(), { updateHash: false });
 });
 
 /* =========================================================
@@ -235,6 +247,7 @@ function loadViewData(view) {
 
 function showView(view, { updateHash = true } = {}) {
     if (!VIEWS.includes(view)) view = 'reservas';
+    if (state.role && !canSeeView(state.role, view)) view = 'reservas';
     const button = $(`.nav[data-view="${view}"]`);
     $$('.nav').forEach((x) => x.classList.toggle('active', x === button));
     $$('.view').forEach((x) => x.classList.toggle('active', x.id === `view-${view}`));
@@ -401,13 +414,15 @@ function ensureYearArchive() {
     const until = state.liveStart;
     yearArchiveLoading = Promise.all([
         fs.getDocs(fs.query(fs.collection(fs.db, 'reservations'), fs.where('date', '>=', from), fs.where('date', '<', until))),
-        fs.getDocs(
-            fs.query(
-                fs.collection(fs.db, 'sales'),
-                fs.where('createdAt', '>=', localMidnight(from)),
-                fs.where('createdAt', '<', localMidnight(until))
-            )
-        )
+        isAdminRole(state.role)
+            ? fs.getDocs(
+                  fs.query(
+                      fs.collection(fs.db, 'sales'),
+                      fs.where('createdAt', '>=', localMidnight(from)),
+                      fs.where('createdAt', '<', localMidnight(until))
+                  )
+              )
+            : Promise.resolve({ docs: [] })
     ])
         .then(([rs, ss]) => {
             if (generation !== dataGeneration) return;
@@ -485,7 +500,9 @@ function listen() {
         },
         'RIGS'
     );
-    on(
+    // VENTAS, PRODUCTOS y el bot: solo admin (las reglas tampoco dejan).
+    const admin = isAdminRole(state.role);
+    if (admin) on(
         fs.query(fs.collection(fs.db, 'sales'), fs.where('createdAt', '>=', localMidnight(state.liveStart))),
         (s) => {
             liveSales = docsOf(s);
@@ -504,7 +521,7 @@ function listen() {
             setPromotions([], error);
         }
     );
-    on(
+    if (admin) on(
         fs.collection(fs.db, 'products'),
         (s) => {
             state.products = docsOf(s).sort((a, b) => String(a.name || '').localeCompare(String(b.name || '')));
@@ -521,7 +538,7 @@ function listen() {
         },
         'BLOQUEOS'
     );
-    unsubscribers.push(
+    if (admin) unsubscribers.push(
         watchBotStatus(
             $('#botStatus'),
             (onData, onError) =>

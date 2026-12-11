@@ -12,9 +12,20 @@ service cloud.firestore {
       return request.auth != null;
     }
 
+    // Panel roles (adminUsers/{uid}: { enabled, role }), see js/roles.js.
+    // admin: everything. worker: RESERVAS (no deleting), RIGS (read only),
+    // SOLICITUDES. A doc without role counts as admin.
+    function staffRole() {
+      let staff = get(/databases/$(database)/documents/adminUsers/$(request.auth.uid)).data;
+      return staff.enabled == true ? staff.get('role', 'admin') : '';
+    }
+
     function isAdmin() {
-      return signedIn()
-             && get(/databases/$(database)/documents/adminUsers/$(request.auth.uid)).data.enabled == true;
+      return signedIn() && staffRole() == 'admin';
+    }
+
+    function isStaff() {
+      return signedIn() && staffRole() in ['admin', 'worker'];
     }
 
     /* ---------------- CUSTOMER SITE (main) ---------------- */
@@ -43,19 +54,22 @@ service cloud.firestore {
 
     // delete — ELIMINAR RESERVA (deleteReservation in reservation-writes.js).
     match /reservations/{id} {
-      allow read, create, update, delete: if isAdmin();
+      allow read, create, update: if isStaff();
+      allow delete: if isAdmin();
     }
 
     match /reservationLocks/{id} {
-      allow read, create, update, delete: if isAdmin();
+      allow read, create, update, delete: if isStaff();
     }
 
     match /availabilityLockdowns/{id} {
-      allow read, create, delete: if isAdmin();
+      allow read: if isStaff();
+      allow create, delete: if isAdmin();
     }
 
     match /rigs/{id} {
-      allow read, write: if isAdmin();
+      allow read: if isStaff();
+      allow write: if isAdmin();
     }
 
     // Una venta no se edita ni se borra: solo se ANULA (queda en la lista,
@@ -78,12 +92,14 @@ service cloud.firestore {
 
     // Precios, horario y el interruptor del martes (tuesdayPromotion).
     match /settings/reservations {
-      allow read, write: if isAdmin();
+      allow read: if isStaff();
+      allow write: if isAdmin();
     }
 
     // PROMOS. El sitio las lee con el Admin SDK (no pasa por acá).
     match /promotions/{id} {
-      allow read, delete: if isAdmin();
+      allow read: if isStaff();
+      allow delete: if isAdmin();
       allow create: if isAdmin()
         && request.resource.data.name is string
         && request.resource.data.name.size() > 0
@@ -117,7 +133,7 @@ service cloud.firestore {
     // ACTIVIDAD: registro del panel. Se crea, no se edita ni se borra.
     match /adminLog/{id} {
       allow read: if isAdmin();
-      allow create: if isAdmin()
+      allow create: if isStaff()
         && request.resource.data.adminUid == request.auth.uid
         && request.resource.data.at == request.time;
     }
@@ -125,8 +141,8 @@ service cloud.firestore {
     // SOLICITUDES de cambio / cancelación. Las crea el sitio (Admin SDK);
     // el panel solo las lee y las cierra (aprobada / rechazada).
     match /changeRequests/{id} {
-      allow read: if isAdmin();
-      allow update: if isAdmin()
+      allow read: if isStaff();
+      allow update: if isStaff()
         && resource.data.status == 'pending'
         && request.resource.data.status in ['approved', 'rejected']
         && request.resource.data.resolvedBy == request.auth.uid

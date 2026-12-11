@@ -65,7 +65,8 @@ export async function loadSettings() {
     }
     renderSettingsForms();
     hooks.onSettingsChanged();
-    loadBotConfig();
+    // Ajustes del bot: solo admin (CONFIGURACIÓN).
+    if (state.role === 'admin') loadBotConfig();
 }
 
 async function savePrices(e) {
