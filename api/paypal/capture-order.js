@@ -65,14 +65,44 @@ export default async function handler(req, res) {
             throw bad(`La reserva ya está ${reservation.status}.`, 409);
         }
 
-        if (reservation.payment?.paypalOrderId !== orderID) {
-            throw bad('La orden de PayPal no corresponde a esta reserva.', 409);
+        /*
+         * The PayPal button can create a second order while the first
+         * window is still open (a second click, returning to the tab).
+         * The second order's reservation replaces the first one for the
+         * same slots (claimSlots cancels the customer's own unpaid
+         * checkout), so the browser holds the NEW reservation while the
+         * customer may approve the OLD order. If that old order was for
+         * this same customer, slot, simulators and amount, it pays for this
+         * reservation: adopt it instead of refusing the payment.
+         */
+        const adoptedOrder = reservation.payment?.paypalOrderId !== orderID;
+        if (adoptedOrder) {
+            const prior = await adminDb
+                .collection('reservations')
+                .where('payment.paypalOrderId', '==', orderID)
+                .get();
+            const old = prior.empty ? null : prior.docs[0].data();
+            const rigsOf = (r) => JSON.stringify([...(r?.rigIds || (r?.rigs || []).map((rig) => rig.id))].sort());
+            const usd = (r) => Number(r?.payment?.amountUSD || 0).toFixed(2);
+            const sameBooking =
+                old &&
+                old.uid === user.uid &&
+                old.date === reservation.date &&
+                old.time === reservation.time &&
+                Number(old.duration) === Number(reservation.duration) &&
+                rigsOf(old) === rigsOf(reservation) &&
+                usd(old) === usd(reservation);
+            if (!sameBooking) {
+                console.error('[PAYPAL ORDER MISMATCH]', { reservationId, orderID, found: prior.empty ? null : prior.docs[0].id });
+                throw bad('La orden de PayPal no corresponde a esta reserva.', 409);
+            }
+            console.warn('[PAYPAL ORDER ADOPTED]', { reservationId, orderID, from: prior.docs[0].id });
         }
 
         const order = await paypalRequest(`/v2/checkout/orders/${encodeURIComponent(orderID)}/capture`, {
             method: 'POST',
             headers: {
-                'PayPal-Request-Id': `capture-${reservationId}`
+                'PayPal-Request-Id': `capture-${reservationId}-${orderID}`
             },
             body: '{}'
         });
@@ -111,6 +141,9 @@ export default async function handler(req, res) {
                 'payment.status': 'paid',
                 'payment.paypalOrderStatus': order.status,
                 'payment.paypalCaptureId': capture.id,
+                // The order actually paid (differs from the stored one when adopted above).
+                'payment.paypalOrderId': orderID,
+                ...(adoptedOrder ? { 'payment.adoptedFromEarlierOrder': true } : {}),
                 'payment.paidAt': FieldValue.serverTimestamp(),
                 updatedAt: FieldValue.serverTimestamp()
             });
