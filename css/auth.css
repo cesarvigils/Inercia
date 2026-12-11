@@ -1132,3 +1132,96 @@ body.auth-modal-open {
   outline: 2px solid var(--orange);
   outline-offset: 2px;
 }
+
+
+/* =========================================================
+   PHONE FIELD (js/phone-input.js): country picker + number
+   ========================================================= */
+
+.phone-field {
+    display: flex;
+    gap: 8px;
+}
+
+.phone-field input {
+    flex: 1;
+    min-width: 0;
+}
+
+.phone-country {
+    position: relative;
+    flex: 0 0 auto;
+
+    display: flex;
+    align-items: center;
+
+    padding: 0 26px 0 12px;
+
+    border: 1px solid rgba(255,255,255,.13);
+    border-radius: 8px;
+
+    background: rgba(255,255,255,.055);
+
+    color: #fff;
+
+    font-family: var(--font-body);
+    font-size: 13px;
+    white-space: nowrap;
+}
+
+.phone-country::after {
+    content: "";
+
+    position: absolute;
+    right: 11px;
+    top: 50%;
+
+    width: 6px;
+    height: 6px;
+
+    border-right: 1.5px solid #aaa;
+    border-bottom: 1.5px solid #aaa;
+
+    transform: translateY(-70%) rotate(45deg);
+
+    pointer-events: none;
+}
+
+.phone-country select {
+    position: absolute;
+    inset: 0;
+
+    width: 100%;
+    height: 100%;
+
+    opacity: 0;
+    cursor: pointer;
+
+    font-size: 16px;
+}
+
+.phone-country:focus-within {
+    border-color: var(--orange);
+    background: rgba(255,255,255,.075);
+}
+
+.phone-hint {
+    display: block;
+
+    min-height: 0;
+    margin-top: 6px;
+
+    color: #ff5252;
+
+    font-family: var(--font-body);
+    font-size: 12px;
+    line-height: 1.4;
+}
+
+.phone-hint:empty {
+    display: none;
+}
+
+.auth-field input[aria-invalid="true"] {
+    border-color: #ff5252;
+}

@@ -28,7 +28,8 @@
 
 import { auth } from '../firebase-config.js';
 
-import { normalizePhone } from '../lib/phone.js';
+import { validatePhone } from '../lib/phone.js';
+import { enhancePhoneInput } from './phone-input.js';
 
 // For members, SUSCRIBITE in the navbar becomes their tier (GOLD / PLATINO / ZAFIRO).
 import './nav-membership.js';
@@ -99,10 +100,10 @@ function injectAuthMarkup() {
         <span>NOMBRE</span>
         <input type="text" id="registerName" placeholder="Tu nombre" autocomplete="name" required>
       </label>
-      <label class="auth-field">
-        <span>NÚMERO DE TELÉFONO</span>
-        <input type="tel" id="registerPhone" placeholder="+504 9999-9999" autocomplete="tel" required>
-      </label>
+      <div class="auth-field">
+        <span><label for="registerPhone">NÚMERO DE TELÉFONO</label></span>
+        <input type="tel" id="registerPhone" placeholder="9999-9999" autocomplete="tel" required>
+      </div>
       <label class="auth-field">
         <span>CORREO ELECTRÓNICO</span>
         <input type="email" id="registerEmail" placeholder="correo@ejemplo.com" autocomplete="email" required>
@@ -243,6 +244,14 @@ if (!document.getElementById('forgotPasswordModal')) {
 }
 
 injectAuthMarkup();
+
+
+/* Sign-up phone: country picker + formatting (js/phone-input.js). */
+
+const registerPhoneField =
+    enhancePhoneInput(
+        document.getElementById('registerPhone')
+    );
 
 
 /* =========================================================
@@ -1535,8 +1544,26 @@ registerForm?.addEventListener('submit', async (event) => {
      * escrito el usuario (con o sin +504, guiones, espacios, etc.).
      */
 
+    const phoneCheck =
+        registerPhoneField
+            ? registerPhoneField.validate()
+            : validatePhone(phone);
+
+    if (!phoneCheck.ok) {
+
+        registerPhoneField?.showError(
+            phoneCheck.error
+        );
+
+        showMessage(
+            phoneCheck.error
+        );
+
+        return;
+    }
+
     const normalizedPhone =
-        normalizePhone(phone);
+        phoneCheck.value;
 
 
     if (password.length < 6) {
