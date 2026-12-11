@@ -24,7 +24,8 @@ import { paypalRequest } from '../_lib/paypal.js';
 
 async function requireAdmin(user) {
     const snapshot = await adminDb.doc(`adminUsers/${user.uid}`).get();
-    if (!snapshot.exists || snapshot.data()?.enabled !== true) {
+    // Solo el rol admin (un worker del panel no entra; ver js/roles.js del panel).
+    if (!snapshot.exists || snapshot.data()?.enabled !== true || (snapshot.data()?.role ?? 'admin') !== 'admin') {
         throw bad('No tenés permiso para hacer reembolsos.', 403);
     }
 }
