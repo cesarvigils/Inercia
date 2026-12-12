@@ -10,8 +10,8 @@
             href="https://fonts.googleapis.com/css2?family=Alumni+Sans:wght@500;600;700&family=Poppins:wght@400;500;600&display=swap"
             rel="stylesheet"
         />
-      <script type="module" crossorigin src="/assets/index-B0iHFRrx.js"></script>
-      <link rel="stylesheet" crossorigin href="/assets/index-0MO399rt.css">
+      <script type="module" crossorigin src="/assets/index-B2lRBrlI.js"></script>
+      <link rel="stylesheet" crossorigin href="/assets/index-BsTLy97o.css">
     </head>
     <body>
         <section id="loginScreen" class="login-screen">
@@ -300,7 +300,9 @@
                             <div class="bot-config-row"><label class="check"><input type="checkbox" data-bot="autoReply.enabled">RESPUESTAS AUTOMÁTICAS</label><label class="bot-config-num"><input type="number" min="1" max="120" step="1" data-bot="autoReply.minutes" aria-label="Minutos sin respuesta"><span>MIN SIN RESPUESTA</span></label></div>
                             <div class="bot-config-row"><label class="check"><input type="checkbox" data-bot="pendingNudge.enabled">AVISO DE PENDIENTES AL GRUPO</label><label class="bot-config-num"><input type="number" min="5" max="720" step="1" data-bot="pendingNudge.minutes" aria-label="Minutos sin aprobar"><span>MIN SIN APROBAR</span></label></div>
                             <div class="bot-config-row"><label class="check"><input type="checkbox" data-bot="tomorrowSummary.enabled">RESUMEN DE MAÑANA AL GRUPO</label><label class="bot-config-num"><input type="time" data-bot="tomorrowSummary.time" aria-label="Hora del resumen"><span>HORA</span></label></div>
-                            <p class="settings-description">Recordatorio: solo a reservas hechas desde el día anterior. Agradecimiento: nunca a un no-show. Respuestas automáticas: horarios, precios y ubicación, si nadie de Inercia contesta antes.</p>
+                            <div class="bot-config-row"><label class="check"><input type="checkbox" data-bot="quietHours.enabled">HORAS DE SILENCIO</label><div class="bot-config-times"><label class="bot-config-num"><span>DESDE</span><input type="time" data-bot="quietHours.start" aria-label="Inicio de las horas de silencio"></label><label class="bot-config-num"><span>HASTA</span><input type="time" data-bot="quietHours.end" aria-label="Fin de las horas de silencio"></label></div></div>
+                            <div class="bot-config-row"><label class="check"><input type="checkbox" data-bot="selfService.enabled">"MI RESERVA" Y "CANCELAR" POR WHATSAPP</label></div>
+                            <p class="settings-description">Recordatorio: solo a reservas hechas desde el día anterior. Agradecimiento: nunca a un no-show. Respuestas automáticas: horarios, precios y ubicación, si nadie de Inercia contesta antes. Horas de silencio: sin recordatorios ni agradecimientos (las confirmaciones sí salen). "Mi reserva": el cliente recibe el PDF de su próxima reserva; "cancelar" o "cambiar": cómo pedirlo desde MIS RESERVAS.</p>
                             <button class="primary" type="submit">GUARDAR AJUSTES DEL BOT</button>
                         </form>
                     </div>

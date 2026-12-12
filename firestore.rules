@@ -180,7 +180,7 @@ service cloud.firestore {
       allow read: if isAdmin();
       allow create: if isAdmin()
         && request.resource.data.status == 'pending'
-        && request.resource.data.type in ['restart', 'test'];
+        && request.resource.data.type in ['restart', 'test', 'testPdf', 'update', 'logs'];
       allow update: if isAdmin()
         && resource.data.status == 'pending'
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status'])

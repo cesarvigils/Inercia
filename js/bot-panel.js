@@ -1,8 +1,9 @@
 /*
  * Tarjeta BOT (se abre tocando el punto de estado del menú):
  * estado, QR para vincular, salud de la computadora con gráficos de
- * la última hora, mensajes fallidos con REINTENTAR, y los botones
- * MANDAR PRUEBA / REINICIAR BOT.
+ * la última hora, actualizaciones, caídas recientes, mensajes fallidos
+ * con REINTENTAR, y los botones MENSAJE DE PRUEBA / PDF DE PRUEBA /
+ * ACTUALIZAR / VER LOGS / REINICIAR BOT.
  *
  * Todo sale de settings/botStatus (ya escuchado para el punto) y de
  * las reservas que el panel ya tiene en memoria: abrir la tarjeta no
@@ -11,7 +12,7 @@
  */
 
 import { botStatusView } from './bot-status.js';
-import { failedMessages, formatUptime, healthRows, retryUpdate, sparkline } from './bot-panel-logic.js';
+import { failedMessages, formatUptime, healthRows, outageRows, retryUpdate, sparkline, updateSummary } from './bot-panel-logic.js';
 import { esc } from './html-safety.js';
 
 const COMMAND_TIMEOUT_MS = 45_000;
@@ -32,7 +33,9 @@ const millis = (value) => {
 export function createBotPanel(deps) {
     const { db, fs } = deps;
     let latest = null;
-    const busy = { test: false, restart: false };
+    const busy = { test: false, testPdf: false, update: false, logs: false, restart: false };
+    // Últimas líneas del log que trajo VER LOGS (se muestran en la tarjeta).
+    let logs = null;
 
     const isOpen = () =>
         Boolean(document.querySelector('#modalContent .bot-card')) && !document.querySelector('#modalBackdrop')?.hidden;
@@ -95,6 +98,43 @@ export function createBotPanel(deps) {
         <p class="settings-description">Si el número estaba mal, corregilo con EDITAR en la reserva y después tocá REINTENTAR.</p>`;
     }
 
+    function updateSection(data, now) {
+        const summary = updateSummary(data?.update, now);
+        if (!summary) {
+            return '<p class="bot-empty">EL BOT TODAVÍA NO REPORTÓ (VERSIÓN ANTERIOR A LA 3.4.0, O RECIÉN ARRANCÓ).</p>';
+        }
+        return `<div class="bot-update" data-tone="${esc(summary.tone)}">
+            <strong>${esc(summary.label)}</strong>
+            <span>${esc(summary.detail)}</span>
+            ${summary.reason ? `<small>${esc(summary.reason)}</small>` : ''}
+        </div>`;
+    }
+
+    function outageSection(data, now) {
+        const rows = outageRows(data?.outages, now);
+        if (!rows.length) return '<p class="bot-empty">NINGUNA REGISTRADA.</p>';
+        return `<div class="bot-failed bot-outages">${rows
+            .map(
+                (row) => `<div class="bot-failed-item${row.ongoing ? ' is-ongoing' : ''}">
+                    <div>
+                        <strong>${esc(row.label)}</strong>
+                        <span>${esc(row.when)}</span>
+                        <small>${esc(row.detail)}</small>
+                    </div>
+                </div>`
+            )
+            .join('')}</div>`;
+    }
+
+    function logsSection() {
+        if (!logs) return '';
+        return `<h3 class="bot-sub">LOG DEL BOT <small>${esc(logs.at)}</small></h3>
+            <pre class="bot-logs" tabindex="0">${esc(logs.text)}</pre>
+            <div class="actions"><button type="button" class="ghost mini" id="botLogsClose">CERRAR LOG</button></div>`;
+    }
+
+    const label = (type, idle) => (busy[type] ? 'ESPERANDO AL BOT...' : idle);
+
     function render() {
         const now = Date.now();
         const data = latest;
@@ -134,17 +174,39 @@ export function createBotPanel(deps) {
                        </div>`
                     : ''
             }
+            <h3 class="bot-sub">ACTUALIZACIONES</h3>
+            ${updateSection(data, now)}
+            <h3 class="bot-sub">CAÍDAS RECIENTES</h3>
+            ${outageSection(data, now)}
             <h3 class="bot-sub">MENSAJES FALLIDOS</h3>
             ${failedSection()}
+            ${logsSection()}
             <div class="actions">
-                <button type="button" class="ghost" id="botTestBtn" ${busy.test ? 'disabled' : ''}>${busy.test ? 'ESPERANDO AL BOT...' : 'MANDAR MENSAJE DE PRUEBA'}</button>
-                <button type="button" class="danger" id="botRestartBtn" ${busy.restart ? 'disabled' : ''}>${busy.restart ? 'ESPERANDO AL BOT...' : 'REINICIAR BOT'}</button>
+                <button type="button" class="ghost" id="botTestBtn" ${busy.test ? 'disabled' : ''}>${label('test', 'MENSAJE DE PRUEBA')}</button>
+                <button type="button" class="ghost" id="botPdfBtn" ${busy.testPdf ? 'disabled' : ''} title="Manda un PDF de ejemplo al LID del admin">${label('testPdf', 'PDF DE PRUEBA')}</button>
+                <button type="button" class="ghost" id="botUpdateBtn" ${busy.update ? 'disabled' : ''} title="Revisa GitHub ya y, si hay versión nueva, la instala">${label('update', 'ACTUALIZAR')}</button>
+                <button type="button" class="ghost" id="botLogsBtn" ${busy.logs ? 'disabled' : ''}>${label('logs', 'VER LOGS')}</button>
+                <button type="button" class="danger" id="botRestartBtn" ${busy.restart ? 'disabled' : ''}>${label('restart', 'REINICIAR BOT')}</button>
             </div>
         </div>`;
     }
 
     function bind() {
         document.getElementById('botTestBtn')?.addEventListener('click', () => runCommand('test'));
+        document.getElementById('botPdfBtn')?.addEventListener('click', () => runCommand('testPdf'));
+        document.getElementById('botUpdateBtn')?.addEventListener('click', () => runCommand('update'));
+        document.getElementById('botLogsBtn')?.addEventListener('click', async () => {
+            const answer = await runCommand('logs', { lines: 200 }, { quiet: true });
+            if (answer?.status === 'done' && answer.output) {
+                logs = { text: answer.output, at: new Date().toLocaleTimeString('es-HN', { hour: 'numeric', minute: '2-digit' }) };
+                refresh();
+                document.querySelector('#modalContent .bot-logs')?.scrollTo?.(0, 1e9);
+            }
+        });
+        document.getElementById('botLogsClose')?.addEventListener('click', () => {
+            logs = null;
+            refresh();
+        });
         document.getElementById('botRestartBtn')?.addEventListener('click', async () => {
             const ok = await deps.confirmDialog({
                 title: '¿REINICIAR EL BOT?',
@@ -186,21 +248,24 @@ export function createBotPanel(deps) {
     }
 
     // Crea la orden y espera la respuesta del bot en el mismo documento.
-    async function runCommand(type) {
-        if (busy[type]) return;
+    // quiet: sin aviso de "listo" (VER LOGS muestra el resultado en la tarjeta).
+    async function runCommand(type, extra = {}, { quiet = false } = {}) {
+        if (busy[type]) return null;
         busy[type] = true;
         refresh();
 
         let ref = null;
+        let answer = null;
         try {
             ref = await fs.addDoc(fs.collection(db, 'botCommands'), {
+                ...extra,
                 type,
                 status: 'pending',
                 createdAt: fs.serverTimestamp(),
                 createdBy: deps.userEmail() || ''
             });
 
-            const answer = await new Promise((resolve) => {
+            answer = await new Promise((resolve) => {
                 let unsubscribe = () => {};
                 const timer = setTimeout(() => {
                     unsubscribe();
@@ -226,7 +291,7 @@ export function createBotPanel(deps) {
             });
 
             if (answer.status === 'done') {
-                deps.toast(answer.result || 'Listo.', 'ok', 5000);
+                if (!quiet) deps.toast(answer.result || 'Listo.', 'ok', 5000);
             } else if (answer.status === 'timeout') {
                 // Que no se ejecute más tarde cuando el bot vuelva (ej. un reinicio sorpresa).
                 fs.updateDoc(ref, { status: 'cancelled' }).catch(() => {});
@@ -246,6 +311,7 @@ export function createBotPanel(deps) {
             busy[type] = false;
             refresh();
         }
+        return answer;
     }
 
     return {

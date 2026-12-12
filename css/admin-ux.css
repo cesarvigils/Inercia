@@ -1037,6 +1037,70 @@ tr.clickable:focus-visible {
     flex: none;
 }
 
+.bot-failed-item.is-ongoing strong {
+    color: var(--orange);
+}
+
+.bot-outages .bot-failed-item small {
+    color: var(--muted);
+}
+
+.bot-update {
+    display: grid;
+    gap: 2px;
+    padding: 12px 14px;
+    border: 1px solid var(--border);
+    border-left: 3px solid var(--muted-dark);
+    background: #141414;
+}
+
+.bot-update[data-tone="ok"] { border-left-color: #3ecf6e; }
+.bot-update[data-tone="warn"] { border-left-color: var(--orange); }
+.bot-update[data-tone="error"] { border-left-color: var(--red); }
+
+.bot-update strong {
+    color: var(--white);
+    font-family: var(--display);
+    font-size: 16px;
+    font-weight: 400;
+}
+
+.bot-update span {
+    color: var(--text);
+    font-size: 12px;
+}
+
+.bot-update small {
+    color: var(--muted);
+    font-size: 12px;
+    overflow-wrap: anywhere;
+}
+
+.bot-update[data-tone="error"] small {
+    color: var(--red);
+}
+
+.bot-sub small {
+    color: var(--muted);
+    font-family: var(--body, inherit);
+    font-size: 12px;
+}
+
+.bot-logs {
+    max-height: 320px;
+    margin: 0;
+    padding: 12px 14px;
+    overflow: auto;
+    border: 1px solid var(--border);
+    background: #0d0d0d;
+    color: var(--text);
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 11px;
+    line-height: 1.5;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+
 .wa-status {
     display: grid;
     gap: 8px;
@@ -1125,6 +1189,15 @@ tr.clickable:focus-visible {
 
 .bot-config-num input {
     width: 110px;
+}
+
+.bot-config-times {
+    display: flex;
+    gap: 16px;
+}
+
+.bot-config-times .bot-config-num span {
+    min-width: 0;
 }
 
 .bot-config-num span {

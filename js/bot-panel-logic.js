@@ -187,8 +187,12 @@ export const BOT_CONFIG_DEFAULTS = {
     thanks: { enabled: true, minutesAfter: 30 },
     autoReply: { enabled: true, minutes: 5 },
     pendingNudge: { enabled: true, minutes: 30 },
-    tomorrowSummary: { enabled: true, time: '20:00' }
+    tomorrowSummary: { enabled: true, time: '20:00' },
+    quietHours: { enabled: true, start: '22:00', end: '07:00' },
+    selfService: { enabled: true }
 };
+
+const TIME_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
 
 const MINUTE_FIELD = { reminders: 'minutesBefore', thanks: 'minutesAfter', autoReply: 'minutes', pendingNudge: 'minutes' };
 
@@ -206,8 +210,11 @@ export function readBotConfig(raw) {
             const [min, max] = BOT_CONFIG_LIMITS[key];
             out[key][minuteField] = Math.min(max, Math.max(min, Math.round(Number(section[minuteField]))));
         }
-        if (key === 'tomorrowSummary' && /^([01]\d|2[0-3]):[0-5]\d$/.test(String(section.time || ''))) {
-            out[key].time = section.time;
+        // Campos de hora (resumen de mañana, horas de silencio).
+        for (const [field, fallback] of Object.entries(defaults)) {
+            if (typeof fallback === 'string' && TIME_RE.test(String(section[field] || ''))) {
+                out[key][field] = section[field];
+            }
         }
     }
 
@@ -245,10 +252,91 @@ export function buildBotConfigPayload(form) {
     }
 
     const time = String(form?.tomorrowSummary?.time || '');
-    if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(time)) {
+    if (!TIME_RE.test(time)) {
         return { error: 'El resumen de mañana: elegí una hora válida.' };
     }
     payload.tomorrowSummary.time = time;
 
+    const start = String(form?.quietHours?.start || '');
+    const end = String(form?.quietHours?.end || '');
+    if (!TIME_RE.test(start) || !TIME_RE.test(end)) {
+        return { error: 'Horas de silencio: elegí la hora de inicio y de fin.' };
+    }
+    if (payload.quietHours.enabled && start === end) {
+        return { error: 'Horas de silencio: el inicio y el fin no pueden ser la misma hora.' };
+    }
+    payload.quietHours.start = start;
+    payload.quietHours.end = end;
+
     return { payload };
+}
+
+
+/* ---------------- actualizaciones y caídas (settings/botStatus) ---------------- */
+
+const clock = (ms) => new Date(ms).toLocaleTimeString('es-HN', { hour: 'numeric', minute: '2-digit' });
+const dayClock = (ms, now) => {
+    const sameDay = new Date(ms).toDateString() === new Date(now).toDateString();
+    return sameDay
+        ? clock(ms)
+        : `${new Date(ms).toLocaleDateString('es-HN', { day: 'numeric', month: 'short' })} ${clock(ms)}`;
+};
+
+function ago(ms, now) {
+    const minutes = Math.max(0, Math.round((now - ms) / 60000));
+    if (minutes < 1) return 'recién';
+    if (minutes < 60) return `hace ${minutes} min`;
+    const hours = Math.floor(minutes / 60);
+    return hours < 24 ? `hace ${hours} h` : `hace ${Math.floor(hours / 24)} d`;
+}
+
+const UPDATE_STATES = {
+    up_to_date: { tone: 'ok', label: 'Al día' },
+    installing: { tone: 'warn', label: 'Instalando' },
+    installed: { tone: 'ok', label: 'Actualizado' },
+    retry: { tone: 'warn', label: 'Reintentando (sin conexión)' },
+    blocked: { tone: 'error', label: 'Trabada' },
+    error: { tone: 'error', label: 'Error al revisar' }
+};
+
+/*
+ * settings/botStatus.update -> { tone, label, detail } para la tarjeta BOT.
+ * null si el bot todavía no reportó (versión vieja o recién arrancó).
+ */
+export function updateSummary(update, now = Date.now()) {
+    if (!update || typeof update !== 'object' || !update.state) return null;
+    const state = UPDATE_STATES[update.state] || { tone: 'warn', label: String(update.state) };
+    const parts = [];
+    if (update.current) parts.push(`instalada v${update.current}`);
+    if (update.latest && update.latest !== update.current) parts.push(`en GitHub v${update.latest}`);
+    if (Number(update.checkedAt)) parts.push(`revisado ${ago(Number(update.checkedAt), now)}`);
+    return { tone: state.tone, label: state.label, detail: parts.join(' · '), reason: update.reason || '' };
+}
+
+const OUTAGE_KINDS = { whatsapp: 'WhatsApp desconectado', firebase: 'Firebase sin conexión', bot: 'Bot apagado o sin internet' };
+
+function duration(minutes) {
+    const value = Math.max(1, Math.round(Number(minutes) || 0));
+    if (value < 60) return `${value} min`;
+    const hours = Math.floor(value / 60);
+    return `${hours} h${value % 60 ? ` ${value % 60} min` : ''}`;
+}
+
+// settings/botStatus.outages -> filas para la tarjeta, la más reciente primero.
+export function outageRows(outages, now = Date.now()) {
+    if (!Array.isArray(outages)) return [];
+    return outages
+        .filter((item) => Number(item?.start))
+        .sort((a, b) => Number(b.start) - Number(a.start))
+        .map((item) => {
+            const start = Number(item.start);
+            const end = Number(item.end) || null;
+            const caughtUp = Number(item.caughtUp) > 0 ? ` · ${item.caughtUp} mensaje${item.caughtUp === 1 ? '' : 's'} al volver` : '';
+            return {
+                ongoing: !end,
+                label: OUTAGE_KINDS[item.kind] || String(item.kind || 'Caída'),
+                when: end ? `${dayClock(start, now)} – ${clock(end)}` : `desde ${dayClock(start, now)}`,
+                detail: `${end ? duration(item.minutes) : `${duration((now - start) / 60000)}, sigue`}${caughtUp}`
+            };
+        });
 }

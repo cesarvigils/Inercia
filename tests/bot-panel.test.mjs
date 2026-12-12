@@ -11,7 +11,9 @@ import {
   healthRows,
   readBotConfig,
   retryUpdate,
+  outageRows,
   sparkline,
+  updateSummary,
   whatsappChips
 } from '../js/bot-panel-logic.js';
 
@@ -151,14 +153,18 @@ test('ajustes del bot: guardar valida cada número y la hora', () => {
     thanks: { enabled: false, minutesAfter: '30' },
     autoReply: { enabled: true, minutes: '5' },
     pendingNudge: { enabled: true, minutes: '30' },
-    tomorrowSummary: { enabled: true, time: '20:30' }
+    tomorrowSummary: { enabled: true, time: '20:30' },
+    quietHours: { enabled: true, start: '22:00', end: '07:00' },
+    selfService: { enabled: false }
   };
   assert.deepEqual(buildBotConfigPayload(form).payload, {
     reminders: { enabled: true, minutesBefore: 120 },
     thanks: { enabled: false, minutesAfter: 30 },
     autoReply: { enabled: true, minutes: 5 },
     pendingNudge: { enabled: true, minutes: 30 },
-    tomorrowSummary: { enabled: true, time: '20:30' }
+    tomorrowSummary: { enabled: true, time: '20:30' },
+    quietHours: { enabled: true, start: '22:00', end: '07:00' },
+    selfService: { enabled: false }
   });
 
   const bad = (patch) => buildBotConfigPayload({ ...form, ...patch }).error;
@@ -167,4 +173,41 @@ test('ajustes del bot: guardar valida cada número y la hora', () => {
   assert.match(bad({ autoReply: { enabled: true, minutes: '2.5' } }), /respuesta automática/i);
   assert.match(bad({ pendingNudge: { enabled: true, minutes: '9999' } }), /pendientes/i);
   assert.match(bad({ tomorrowSummary: { enabled: true, time: '' } }), /hora válida/);
+  assert.match(bad({ quietHours: { enabled: true, start: '', end: '07:00' } }), /silencio/i);
+  assert.match(bad({ quietHours: { enabled: true, start: '07:00', end: '07:00' } }), /misma hora/);
+});
+
+test('ajustes del bot: horas de silencio y "mi reserva" se leen con defaults', () => {
+  assert.deepEqual(readBotConfig({}).quietHours, { enabled: true, start: '22:00', end: '07:00' });
+  assert.deepEqual(readBotConfig({ quietHours: { enabled: false, start: '23:30', end: '6:00' } }).quietHours, { enabled: false, start: '23:30', end: '07:00' });
+  assert.deepEqual(readBotConfig({ selfService: { enabled: false } }).selfService, { enabled: false });
+});
+
+test('tarjeta BOT: estado de actualizaciones', () => {
+  const now = Date.parse('2026-12-12T20:00:00Z');
+  assert.equal(updateSummary(undefined, now), null, 'bot viejo: sin datos');
+  assert.deepEqual(updateSummary({ state: 'up_to_date', current: '3.4.0', latest: '3.4.0', checkedAt: now - 5 * 60000 }, now), {
+    tone: 'ok', label: 'Al día', detail: 'instalada v3.4.0 · revisado hace 5 min', reason: ''
+  });
+  const retry = updateSummary({ state: 'retry', current: '3.3.2', latest: '3.4.0', checkedAt: now, reason: 'Sin conexión con GitHub (EHOSTUNREACH).' }, now);
+  assert.equal(retry.tone, 'warn');
+  assert.match(retry.detail, /en GitHub v3\.4\.0/);
+  assert.match(retry.reason, /EHOSTUNREACH/);
+  assert.equal(updateSummary({ state: 'blocked', reason: 'hay archivos cambiados a mano' }, now).tone, 'error');
+});
+
+test('tarjeta BOT: caídas, la más reciente primero, con la que sigue abierta', () => {
+  const now = Date.parse('2026-12-12T20:00:00Z');
+  const rows = outageRows([
+    { kind: 'whatsapp', start: now - 3 * 3600000, end: now - 3 * 3600000 + 7 * 60000, minutes: 7, caughtUp: 2 },
+    { kind: 'firebase', start: now - 10 * 60000, end: null },
+    { kind: 'bot', start: now - 26 * 3600000, end: now - 24 * 3600000, minutes: 125 },
+    { kind: 'raro' }
+  ], now);
+  assert.deepEqual(rows.map((row) => row.label), ['Firebase sin conexión', 'WhatsApp desconectado', 'Bot apagado o sin internet']);
+  assert.equal(rows[0].ongoing, true);
+  assert.match(rows[0].detail, /10 min, sigue/);
+  assert.equal(rows[1].detail, '7 min · 2 mensajes al volver');
+  assert.equal(rows[2].detail, '2 h 5 min');
+  assert.deepEqual(outageRows(null), []);
 });

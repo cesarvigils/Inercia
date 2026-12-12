@@ -169,7 +169,9 @@ const BOT_SECTIONS = {
     thanks: 'Agradecimiento',
     autoReply: 'Respuestas automáticas',
     pendingNudge: 'Aviso de pendientes',
-    tomorrowSummary: 'Resumen de mañana'
+    tomorrowSummary: 'Resumen de mañana',
+    quietHours: 'Horas de silencio',
+    selfService: 'Mi reserva / cancelar'
 };
 
 async function saveBotConfig(e) {
