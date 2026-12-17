@@ -22,6 +22,7 @@ import { FieldValue } from 'firebase-admin/firestore';
 import { method, json, fail, requireUser, rateLimit } from '../_lib/http.js';
 import { bad } from '../_lib/reservations.js';
 import { paypalRequest } from '../_lib/paypal.js';
+import { parsePhone } from '../../lib/phone.js';
 import {
     createPaypalPendingReservation,
     releasePaypalReservation,
@@ -43,39 +44,54 @@ export default async function handler(req, res) {
 
         draft = await createPaypalPendingReservation(user, req.body || {});
 
-        const order = await paypalRequest('/v2/checkout/orders', {
-            method: 'POST',
-            headers: {
-                'PayPal-Request-Id': `reservation-${draft.reservationRef.id}`
+        const payer = buildPayer(draft.customer);
+        const orderBody = {
+            intent: 'CAPTURE',
+            // Sin esto, PayPal asume que puede haber un envío físico y
+            // el formulario de tarjeta de invitado pide una dirección
+            // de envío/facturación completa (calle, apto, ciudad,
+            // estado, ZIP) con el país por defecto en EE. UU. — nada
+            // de eso aplica a una reserva de simulador, y es screen
+            // extra donde un cliente hondureño no tiene qué poner en
+            // "estado" o "ZIP code" al estilo estadounidense.
+            application_context: {
+                shipping_preference: 'NO_SHIPPING',
+                user_action: 'PAY_NOW',
+                brand_name: 'Simuladores Inercia'
             },
-            body: JSON.stringify({
-                intent: 'CAPTURE',
-                // Sin esto, PayPal asume que puede haber un envío físico y
-                // el formulario de tarjeta de invitado pide una dirección
-                // de envío/facturación completa (calle, apto, ciudad,
-                // estado, ZIP) con el país por defecto en EE. UU. — nada
-                // de eso aplica a una reserva de simulador, y es screen
-                // extra donde un cliente hondureño no tiene qué poner en
-                // "estado" o "ZIP code" al estilo estadounidense.
-                application_context: {
-                    shipping_preference: 'NO_SHIPPING',
-                    user_action: 'PAY_NOW',
-                    brand_name: 'Simuladores Inercia'
-                },
-                purchase_units: [
-                    {
-                        reference_id: draft.reservationRef.id,
-                        custom_id: draft.reservationRef.id,
-                        invoice_id: draft.reservationCode,
-                        description: `Reserva ${draft.reservationCode} - Simuladores Inercia`,
-                        amount: {
-                            currency_code: 'USD',
-                            value: draft.amountUSD
-                        }
+            purchase_units: [
+                {
+                    reference_id: draft.reservationRef.id,
+                    custom_id: draft.reservationRef.id,
+                    invoice_id: draft.reservationCode,
+                    description: `Reserva ${draft.reservationCode} - Simuladores Inercia`,
+                    amount: {
+                        currency_code: 'USD',
+                        value: draft.amountUSD
                     }
-                ]
-            })
-        });
+                }
+            ]
+        };
+
+        let order;
+        try {
+            order = await paypalRequest('/v2/checkout/orders', {
+                method: 'POST',
+                headers: { 'PayPal-Request-Id': `reservation-${draft.reservationRef.id}` },
+                body: JSON.stringify(payer ? { ...orderBody, payer } : orderBody)
+            });
+        } catch (error) {
+            // Si PayPal rechaza los datos precargados del cliente, no
+            // bloqueamos el pago: reintentamos sin ellos (nuevo Request-Id
+            // para que no devuelva la respuesta fallida en caché).
+            if (!payer) throw error;
+            console.warn('[PAYPAL CREATE] payer prefill rejected, retrying without it', error?.message);
+            order = await paypalRequest('/v2/checkout/orders', {
+                method: 'POST',
+                headers: { 'PayPal-Request-Id': `reservation-${draft.reservationRef.id}-nopayer` },
+                body: JSON.stringify(orderBody)
+            });
+        }
 
         if (!order?.id || order.status !== 'CREATED') {
             throw new Error('PayPal no creó la orden correctamente.');
@@ -117,4 +133,34 @@ export default async function handler(req, res) {
         }
         return fail(res, error);
     }
+}
+
+/*
+ * Precarga el formulario de tarjeta de invitado de PayPal con los datos
+ * del cliente. Sin esto PayPal asume EE. UU. (por el locale del navegador),
+ * fija el celular en "+1" y rechaza números hondureños (+504). Con el país
+ * y el número nacional, el formulario abre con el código correcto.
+ */
+export function buildPayer(customer = {}) {
+    const parsed = parsePhone(customer.phoneNumber || '');
+    const country = parsed?.country;
+    if (!country || !country.lengths.includes(parsed.national.length)) return null;
+
+    const payer = { address: { country_code: country.iso } };
+
+    payer.phone = {
+        phone_type: 'MOBILE',
+        phone_number: { national_number: parsed.national }
+    };
+
+    const email = String(customer.email || '').trim();
+    if (email && email.length <= 254) payer.email_address = email;
+
+    const parts = String(customer.name || '').trim().split(/\s+/).filter(Boolean);
+    if (parts.length) {
+        payer.name = { given_name: parts[0].slice(0, 140) };
+        if (parts.length > 1) payer.name.surname = parts.slice(1).join(' ').slice(0, 140);
+    }
+
+    return payer;
 }
