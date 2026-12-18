@@ -356,7 +356,9 @@ function reservationItem(item, { upcoming = false } = {}) {
     ].filter(Boolean).join(' · ');
     const what = [
         rigSummary(item),
-        item.total !== null ? `${money(item.total)} + ISV` : null
+        item.total !== null
+            ? `${money(item.total)}${item.paymentMethod === 'transferencia' ? '' : ' + ISV'}`
+            : null
     ].filter(Boolean).join(' · ');
     info.append(
         el('span', 'pf-event-name', when),
