@@ -64,14 +64,32 @@ browser ──HTTPS──> Apache ──> Passenger ──> app.js (runs as the 
    certificate: `tools/renew-cert.js` answers the http-01 check through
    the app (`/.well-known/acme-challenge/`) and installs the certificate
    with cPanel's API. A weekly cron job runs it; it renews when fewer than
-   30 days are left.
+   30 days are left:
+   `nodevenv/apps/correo/24/bin/node apps/correo/tools/renew-cert.js email.inerciahn.com`
+   (installed as "correo-cert-renew", Mondays 04:17 UTC). Run it once by
+   hand with `--staging --force` to test, then with `--force` for the first
+   real certificate. The library's own pre-check of the challenge is off:
+   the hosting server's resolver cache kept the old wildcard answer for a
+   while, so the server could not reach itself; Let's Encrypt checks from
+   public DNS, which is what counts.
 3. **Node.js app:** cPanel → Setup Node.js App → Create:
    Node.js 22+, mode Production, application root e.g. `apps/correo`,
    URL `email.inerciahn.com`, startup file `app.js`.
 4. **Code:** copy this `email/` folder into the application root (or
    `git clone` the repo and copy `email/`), then *Run NPM Install* and
    *Restart*.
-5. **Firebase:** if the web API key has HTTP-referrer restrictions
+5. **HTTPS redirect:** add this to the subdomain's `.htaccess`, above
+   cPanel's Passenger block (the challenge path stays on plain HTTP):
+
+   ```apache
+   <IfModule mod_rewrite.c>
+   RewriteEngine On
+   RewriteCond %{HTTPS} !=on
+   RewriteCond %{REQUEST_URI} !^/\.well-known/acme-challenge/
+   RewriteRule ^(.*)$ https://email.inerciahn.com/$1 [R=301,L]
+   </IfModule>
+   ```
+6. **Firebase:** if the web API key has HTTP-referrer restrictions
    (Google Cloud → APIs & Services → Credentials), add
    `https://email.inerciahn.com/*`.
 
