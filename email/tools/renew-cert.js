@@ -83,6 +83,11 @@ async function main() {
         csr,
         termsOfServiceAgreed: true,
         challengePriority: ['http-01'],
+        // The hosting server's own resolver cache can lag behind public DNS
+        // (it kept answering with the old wildcard record), so the library's
+        // local self-check fails with a 404. Let's Encrypt validates from
+        // public DNS anyway; it is the check that counts.
+        skipChallengeVerification: true,
         challengeCreateFn: async (authz, challenge, keyAuthorization) => {
             if (!/^[A-Za-z0-9_-]+$/.test(challenge.token)) throw new Error('unexpected token');
             fs.writeFileSync(path.join(acmeDir, challenge.token), keyAuthorization, { mode: 0o644 });
