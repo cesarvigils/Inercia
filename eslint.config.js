@@ -10,6 +10,8 @@ export default [
       'node_modules/**',
       'dist/**',
       'public/**',
+      // email/: separate CommonJS app (email.inerciahn.com) with its own tests.
+      'email/**',
       'tests/**/*.output',
     ],
   },

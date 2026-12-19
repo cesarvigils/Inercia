@@ -1,0 +1,23 @@
+{
+  "name": "inercia-correo",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Correo de Simuladores Inercia: bandeja unificada para todas las cuentas @inerciahn.com (email.inerciahn.com).",
+  "type": "commonjs",
+  "main": "app.js",
+  "scripts": {
+    "start": "node app.js",
+    "build:vendor": "node scripts/build-vendor.mjs",
+    "test": "node --test test/*.test.js"
+  },
+  "dependencies": {
+    "libmime": "^5.6.5",
+    "mailparser": "^3.15.6",
+    "nodemailer": "^10.6.8",
+    "sanitize-html": "^2.19.0"
+  },
+  "devDependencies": {
+    "esbuild": "^0.28.2",
+    "firebase": "^13.5.1"
+  }
+}

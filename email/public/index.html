@@ -1,0 +1,241 @@
+<!doctype html>
+<html lang="es">
+    <head>
+        <meta charset="UTF-8" />
+        <meta name="viewport" content="width=device-width,initial-scale=1" />
+        <meta name="robots" content="noindex, nofollow" />
+        <meta name="referrer" content="no-referrer" />
+        <meta name="theme-color" content="#0b0b0b" />
+        <title>Correo · Simuladores Inercia</title>
+        <link rel="icon" type="image/png" href="/favicon.png" />
+        <link rel="preconnect" href="https://fonts.googleapis.com" />
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+        <link href="https://fonts.googleapis.com/css2?family=Alumni+Sans:wght@500;600;700&family=Poppins:wght@400;500;600&display=swap" rel="stylesheet" />
+        <link rel="stylesheet" href="/app.css" />
+        <script type="module" src="/app.js"></script>
+    </head>
+    <body>
+        <!-- ============ LOGIN ============ -->
+        <section id="loginScreen" class="login-screen" hidden>
+            <div class="login-panel">
+                <span class="eyebrow">SIMULADORES INERCIA</span>
+                <h1>CORREO <b>ADMIN</b></h1>
+                <p class="login-note">Todas las cuentas @inerciahn.com en una sola bandeja. Solo para administradores del panel.</p>
+                <form id="loginForm" autocomplete="on">
+                    <label>Correo electrónico<input id="loginEmail" type="email" autocomplete="username" required maxlength="254" /></label>
+                    <label>Contraseña<input id="loginPassword" type="password" autocomplete="current-password" required maxlength="128" /></label>
+                    <p id="loginMessage" class="form-error" role="alert" hidden></p>
+                    <button class="primary" type="submit" id="loginBtn">INICIAR SESIÓN</button>
+                    <button class="link-btn" type="button" id="resetBtn">¿Olvidaste tu contraseña?</button>
+                </form>
+            </div>
+        </section>
+
+        <!-- ============ CHECKING / DENIED ============ -->
+        <section id="gateScreen" class="login-screen">
+            <div class="login-panel gate">
+                <span class="eyebrow">SIMULADORES INERCIA</span>
+                <h1 id="gateTitle">CORREO</h1>
+                <p id="gateText" class="login-note">Verificando acceso…</p>
+                <button id="gateLogout" class="ghost" type="button" hidden>CERRAR SESIÓN</button>
+            </div>
+        </section>
+
+        <!-- ============ APP ============ -->
+        <div id="appShell" class="shell" hidden>
+            <aside class="sidebar" id="sidebar">
+                <div class="brand">
+                    <span>SIMULADORES INERCIA</span>
+                    <strong>CORREO</strong>
+                    <small>email.inerciahn.com</small>
+                </div>
+                <button id="composeBtn" class="primary compose-btn" type="button" title="Redactar (C)">REDACTAR</button>
+                <nav class="nav-group" id="unifiedNav" aria-label="Todas las cuentas">
+                    <span class="nav-label">TODAS LAS CUENTAS</span>
+                </nav>
+                <nav class="nav-group" id="accountNav" aria-label="Por cuenta">
+                    <span class="nav-label">POR CUENTA</span>
+                </nav>
+                <nav class="nav-group" id="adminNav" aria-label="Administración">
+                    <span class="nav-label">ADMINISTRACIÓN</span>
+                    <button class="nav" type="button" data-view="accounts" hidden id="accountsNavBtn">CUENTAS</button>
+                    <button class="nav" type="button" data-view="activity">ACTIVIDAD</button>
+                </nav>
+                <div class="user">
+                    <span id="userEmail"></span>
+                    <button id="logoutBtn" type="button">CERRAR SESIÓN</button>
+                </div>
+            </aside>
+            <div class="scrim" id="scrim" hidden></div>
+
+            <main>
+                <header class="top">
+                    <button class="menu-btn" id="menuBtn" type="button" aria-label="Abrir menú">
+                        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16" stroke="currentColor" stroke-width="2" stroke-linecap="square" /></svg>
+                    </button>
+                    <div class="top-title">
+                        <span id="viewEyebrow" class="eyebrow">TODAS LAS CUENTAS</span>
+                        <h1 id="viewTitle">BANDEJA DE ENTRADA</h1>
+                    </div>
+                    <div class="top-actions" id="mailTopActions">
+                        <div class="search">
+                            <input id="searchInput" type="search" placeholder="Buscar remitente, asunto o cuenta  ( / )" autocomplete="off" maxlength="200" aria-label="Buscar" />
+                        </div>
+                        <button id="refreshBtn" class="ghost" type="button" title="Actualizar">ACTUALIZAR</button>
+                    </div>
+                </header>
+
+                <!-- MAIL VIEW -->
+                <section id="view-mail" class="view active">
+                    <div class="mail-layout" id="mailLayout">
+                        <div class="list-pane">
+                            <div class="list-toolbar">
+                                <label class="check select-all" title="Seleccionar todo"><input type="checkbox" id="selectAll" /></label>
+                                <div class="segmented" role="group" aria-label="Filtro">
+                                    <button class="filter active" type="button" data-filter="all">TODOS</button
+                                    ><button class="filter" type="button" data-filter="unread">NO LEÍDOS</button
+                                    ><button class="filter" type="button" data-filter="flagged">DESTACADOS</button
+                                    ><button class="filter" type="button" data-filter="attachments">ADJUNTOS</button>
+                                </div>
+                            </div>
+                            <div class="bulk-bar" id="bulkBar" hidden>
+                                <span id="bulkCount"></span>
+                                <button class="mini" type="button" data-bulk="seen">LEÍDO</button>
+                                <button class="mini" type="button" data-bulk="unseen">NO LEÍDO</button>
+                                <button class="mini" type="button" data-bulk="flag">DESTACAR</button>
+                                <button class="mini" type="button" data-bulk="spam">SPAM</button>
+                                <button class="mini" type="button" data-bulk="inbox" hidden>A BANDEJA</button>
+                                <button class="mini danger" type="button" data-bulk="delete">ELIMINAR</button>
+                            </div>
+                            <div class="list-meta" id="listMeta"></div>
+                            <ul class="message-list" id="messageList" role="listbox" aria-label="Mensajes"></ul>
+                            <div class="list-footer">
+                                <button class="ghost" type="button" id="loadMore" hidden>CARGAR MÁS</button>
+                                <button class="ghost" type="button" id="emptyFolder" hidden>VACIAR</button>
+                            </div>
+                        </div>
+
+                        <article class="reader-pane" id="reader" aria-live="polite">
+                            <div class="reader-empty" id="readerEmpty">
+                                <span class="eyebrow">CORREO</span>
+                                <h2>ELEGÍ UN MENSAJE</h2>
+                                <p>Atajos: <kbd>C</kbd> redactar · <kbd>/</kbd> buscar · <kbd>J</kbd>/<kbd>K</kbd> siguiente/anterior · <kbd>R</kbd> responder · <kbd>A</kbd> responder a todos · <kbd>F</kbd> reenviar · <kbd>#</kbd> eliminar</p>
+                            </div>
+                            <div class="reader-body" id="readerBody" hidden>
+                                <div class="reader-actions">
+                                    <button class="ghost back-btn" type="button" id="backBtn">← VOLVER</button>
+                                    <button class="primary" type="button" id="replyBtn">RESPONDER</button>
+                                    <button class="ghost" type="button" id="replyAllBtn">RESPONDER A TODOS</button>
+                                    <button class="ghost" type="button" id="forwardBtn">REENVIAR</button>
+                                    <span class="spacer"></span>
+                                    <button class="icon-btn" type="button" id="flagBtn" title="Destacar" aria-pressed="false">★</button>
+                                    <button class="ghost" type="button" id="unreadBtn" title="Marcar como no leído">NO LEÍDO</button>
+                                    <button class="ghost" type="button" id="spamBtn">SPAM</button>
+                                    <button class="ghost danger" type="button" id="deleteBtn">ELIMINAR</button>
+                                </div>
+                                <header class="reader-head">
+                                    <span class="eyebrow" id="readerAccount"></span>
+                                    <h2 id="readerSubject"></h2>
+                                    <dl class="reader-meta" id="readerMeta"></dl>
+                                    <button class="link-btn raw-link" type="button" id="rawBtn">Descargar original (.eml)</button>
+                                </header>
+                                <div class="images-bar" id="imagesBar" hidden>
+                                    <span>Las imágenes remotas están bloqueadas para que el remitente no sepa que abriste el correo.</span>
+                                    <button class="mini" type="button" id="showImagesBtn">MOSTRAR IMÁGENES</button>
+                                </div>
+                                <div class="spam-bar" id="spamBar" hidden>El servidor marcó este mensaje como posible spam. No abras enlaces ni adjuntos si no esperabas este correo.</div>
+                                <ul class="attachments" id="attachments"></ul>
+                                <div class="frame-wrap">
+                                    <iframe id="messageFrame" title="Contenido del mensaje" sandbox="allow-popups allow-popups-to-escape-sandbox" referrerpolicy="no-referrer"></iframe>
+                                </div>
+                            </div>
+                        </article>
+                    </div>
+                </section>
+
+                <!-- ACCOUNTS VIEW -->
+                <section id="view-accounts" class="view">
+                    <div class="card">
+                        <div class="card-head">
+                            <div>
+                                <span class="eyebrow">NUEVA CUENTA</span>
+                                <h3>CREAR CORREO</h3>
+                            </div>
+                        </div>
+                        <form id="newAccountForm" class="form-row" autocomplete="off">
+                            <label>NOMBRE<div class="addr-input"><input id="newLocal" required maxlength="64" pattern="[A-Za-z0-9][A-Za-z0-9._+\-]*" placeholder="reservas" /><select id="newDomain" aria-label="Dominio"></select></div></label>
+                            <label>CONTRASEÑA<input id="newPassword" type="password" required minlength="12" maxlength="128" autocomplete="new-password" placeholder="12+ caracteres, mayúsc., minúsc. y números" /></label>
+                            <label>CUOTA (MB)<input id="newQuota" type="number" min="0" max="102400" value="1024" /></label>
+                            <button class="ghost" type="button" id="genPassword">GENERAR</button>
+                            <button class="primary" type="submit">CREAR</button>
+                        </form>
+                    </div>
+                    <div class="table">
+                        <table>
+                            <thead><tr><th>CUENTA</th><th>USO</th><th>CUOTA</th><th>ESTADO</th><th></th></tr></thead>
+                            <tbody id="accountsTable"></tbody>
+                        </table>
+                    </div>
+                </section>
+
+                <!-- ACTIVITY VIEW -->
+                <section id="view-activity" class="view">
+                    <div class="table">
+                        <table>
+                            <thead><tr><th>FECHA</th><th>EVENTO</th><th>POR</th><th>DETALLE</th><th>IP</th></tr></thead>
+                            <tbody id="activityTable"></tbody>
+                        </table>
+                    </div>
+                </section>
+            </main>
+        </div>
+
+        <!-- ============ COMPOSE ============ -->
+        <div class="modal-backdrop" id="composeModal" hidden>
+            <form class="compose" id="composeForm" autocomplete="off" novalidate>
+                <header class="compose-head">
+                    <div>
+                        <span class="eyebrow" id="composeEyebrow">NUEVO MENSAJE</span>
+                        <h3 id="composeTitle">REDACTAR</h3>
+                    </div>
+                    <button class="icon-btn" type="button" id="composeClose" aria-label="Cerrar">✕</button>
+                </header>
+                <div class="compose-fields">
+                    <label class="row">DE<select id="cFrom" required></select></label>
+                    <label class="row">PARA<input id="cTo" type="text" maxlength="5000" placeholder="nombre@dominio.com, otro@dominio.com" /></label>
+                    <div class="cc-toggle"><button type="button" class="link-btn" id="ccToggle">CC / CCO</button></div>
+                    <label class="row" id="ccRow" hidden>CC<input id="cCc" type="text" maxlength="5000" /></label>
+                    <label class="row" id="bccRow" hidden>CCO<input id="cBcc" type="text" maxlength="5000" /></label>
+                    <label class="row">ASUNTO<input id="cSubject" type="text" maxlength="500" /></label>
+                    <textarea id="cBody" aria-label="Mensaje" maxlength="500000" placeholder="Escribí tu mensaje…"></textarea>
+                    <ul class="attachments compose-attachments" id="cAttachments"></ul>
+                    <label class="check fwd-attach" id="fwdAttachRow" hidden><input type="checkbox" id="cFwdAttach" checked />INCLUIR ADJUNTOS DEL ORIGINAL</label>
+                </div>
+                <p class="form-error" id="composeError" role="alert" hidden></p>
+                <footer class="compose-foot">
+                    <button class="primary" type="submit" id="sendBtn" title="Enviar (Ctrl+Enter)">ENVIAR</button>
+                    <label class="ghost file-btn">ADJUNTAR<input type="file" id="cFiles" multiple /></label>
+                    <span class="hint" id="composeHint"></span>
+                    <span class="spacer"></span>
+                    <button class="ghost" type="button" id="discardBtn">DESCARTAR</button>
+                </footer>
+            </form>
+        </div>
+
+        <!-- ============ DIALOG ============ -->
+        <div class="modal-backdrop" id="dialog" hidden>
+            <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="dialogTitle">
+                <span class="eyebrow" id="dialogEyebrow">CONFIRMAR</span>
+                <h3 id="dialogTitle"></h3>
+                <p id="dialogText"></p>
+                <input id="dialogInput" hidden />
+                <div class="dialog-actions">
+                    <button class="ghost" type="button" id="dialogCancel">CANCELAR</button>
+                    <button class="primary" type="button" id="dialogOk">ACEPTAR</button>
+                </div>
+            </div>
+        </div>
+
+        <div class="toasts" id="toasts" aria-live="polite"></div>
+    </body>
+</html>
