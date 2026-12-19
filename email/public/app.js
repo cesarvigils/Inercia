@@ -191,8 +191,9 @@ function startApp() {
    ========================================================= */
 
 function unreadOf(account, special) {
-    const f = (state.counts.get(account) || []).find(x => x.special === special || x.id === special);
-    return f ? f.unread : 0;
+    return (state.counts.get(account) || [])
+        .filter(x => (special === 'INBOX' ? x.id === 'INBOX' : x.special === special))
+        .reduce((n, x) => n + x.unread, 0);
 }
 
 function totalUnread(special = 'INBOX') {

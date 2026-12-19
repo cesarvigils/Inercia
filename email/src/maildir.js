@@ -117,9 +117,14 @@ async function listFolders(account) {
         if (!fs.existsSync(path.join(account.dir, d.name, 'cur'))) continue;
         out.push({ id, special: specialOf(id) });
     }
+    // cPanel accounts often have both .Junk (mail programs) and .spam
+    // (cPanel's spam box): both are spam, but they need different names.
+    const hasSpamBox = out.some(f => f.id === 'spam');
     return out.map(f => ({
         ...f,
-        name: f.special ? SPECIAL[f.special].label : f.id.split('.').pop().toUpperCase(),
+        name: f.special === 'Junk' && hasSpamBox && f.id !== 'spam'
+            ? 'NO DESEADO'
+            : f.special ? SPECIAL[f.special].label : f.id.split('.').pop().toUpperCase(),
         order: f.special ? SPECIAL[f.special].order : 10
     })).sort((a, b) => a.order - b.order || a.id.localeCompare(b.id));
 }
@@ -343,11 +348,16 @@ async function mapLimit(items, limit, fn) {
 async function list({ accounts, folder, q = '', filter = 'all', offset = 0, limit = 50 }) {
     const rows = [];
     for (const account of accounts) {
-        const fid = await resolveFolder(account, folder);
-        if (!fid) continue;
-        const files = await listFiles(folderDir(account, fid));
-        const sums = await mapLimit(files, 16, f => summary(f));
-        files.forEach((f, i) => { if (sums[i]) rows.push(shape(account, fid, f, sums[i])); });
+        // A special name (Junk, Trash...) covers every folder of that kind.
+        const folders = await listFolders(account);
+        const fids = SPECIAL[folder] && folder !== 'INBOX'
+            ? folders.filter(f => f.special === folder).map(f => f.id)
+            : [await resolveFolder(account, folder)].filter(Boolean);
+        for (const fid of fids) {
+            const files = await listFiles(folderDir(account, fid));
+            const sums = await mapLimit(files, 16, f => summary(f));
+            files.forEach((f, i) => { if (sums[i]) rows.push(shape(account, fid, f, sums[i])); });
+        }
     }
 
     let items = rows;

@@ -39,7 +39,7 @@ function deliver(dir, name, raw, sub = 'new') {
     fs.writeFileSync(path.join(dir, sub, name), raw.replace(/\n/g, '\r\n'));
 }
 
-const rig7 = mailbox('rig7');
+const rig7 = mailbox('rig7', ['Sent', 'Trash', 'Junk', 'spam', 'Drafts']);
 const info = mailbox('info');
 fs.mkdirSync(path.join(home, 'etc', 'inerciahn.com'), { recursive: true });
 fs.writeFileSync(path.join(home, 'etc', 'inerciahn.com', 'passwd'), 'rig7:x:1:1::/home/x:/bin/false\ninfo:x:1:1::/home/x:/bin/false\n');
@@ -166,6 +166,18 @@ test('unified inbox merges accounts, newest first, decodes subjects', async () =
     assert.equal(ana.seen, false);
     assert.equal(pedro.hasAttachments, true);
     assert.match(pedro.snippet, /domingo/);
+});
+
+test('unified SPAM covers both .Junk and cPanel .spam; folders are told apart', async () => {
+    deliver(rig7, '1700000002.M9P1.host,S=100', 'From: x@spam.example\nSubject: Ganaste\nDate: Tue, 14 Nov 2023 09:00:00 +0000\n\nhola', 'new');
+    fs.renameSync(path.join(rig7, 'new', '1700000002.M9P1.host,S=100'), path.join(rig7, '.spam', 'new', '1700000002.M9P1.host,S=100'));
+    deliver(rig7, '1700000003.M9P1.host,S=100', 'From: y@spam.example\nSubject: Oferta\nDate: Tue, 14 Nov 2023 09:30:00 +0000\n\nhola', 'new');
+    fs.renameSync(path.join(rig7, 'new', '1700000003.M9P1.host,S=100'), path.join(rig7, '.Junk', 'new', '1700000003.M9P1.host,S=100'));
+    const { data } = await call('/api/messages?account=all&folder=Junk');
+    assert.equal(data.total, 2);
+    const { data: f } = await call('/api/folders');
+    const names = f.accounts.find(a => a.account === 'rig7@inerciahn.com').folders.map(x => x.name);
+    assert.ok(names.includes('SPAM') && names.includes('NO DESEADO'), names.join(','));
 });
 
 test('search and filters', async () => {
