@@ -11,6 +11,7 @@
     "test": "node --test test/*.test.js"
   },
   "dependencies": {
+    "acme-client": "^5.4.0",
     "libmime": "^5.6.5",
     "mailparser": "^3.15.6",
     "nodemailer": "^10.6.8",

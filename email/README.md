@@ -60,7 +60,11 @@ browser ──HTTPS──> Apache ──> Passenger ──> app.js (runs as the 
 2. **DNS (Vercel):** inerciahn.com's DNS is on Vercel, where a wildcard
    sends every subdomain to Vercel. Add an `A` record `email` → the
    hosting account's web IP (cPanel → General Information → Shared IP).
-   Then run AutoSSL in cPanel → SSL/TLS Status.
+   This plan has no AutoSSL, so the app gets its own free Let's Encrypt
+   certificate: `tools/renew-cert.js` answers the http-01 check through
+   the app (`/.well-known/acme-challenge/`) and installs the certificate
+   with cPanel's API. A weekly cron job runs it; it renews when fewer than
+   30 days are left.
 3. **Node.js app:** cPanel → Setup Node.js App → Create:
    Node.js 22+, mode Production, application root e.g. `apps/correo`,
    URL `email.inerciahn.com`, startup file `app.js`.

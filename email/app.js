@@ -307,6 +307,21 @@ async function handleRender(req, res, url) {
     res.end(message.renderDocument(parsed));
 }
 
+/*
+ * Let's Encrypt http-01 check for tools/renew-cert.js: only files that
+ * script wrote to DATA_DIR/acme, and only token-shaped names.
+ */
+function serveAcme(res, pathname) {
+    const token = pathname.slice('/.well-known/acme-challenge/'.length);
+    if (!/^[A-Za-z0-9_-]{10,200}$/.test(token)) throw new HttpError(404, 'No encontrado.');
+    let body;
+    try { body = fs.readFileSync(path.join(config.dataDir, 'acme', token)); } catch { throw new HttpError(404, 'No encontrado.'); }
+    res.statusCode = 200;
+    res.setHeader('Content-Type', 'text/plain; charset=utf-8');
+    res.setHeader('Cache-Control', 'no-store');
+    res.end(body);
+}
+
 const server = http.createServer(async (req, res) => {
     req.ip = clientIp(req);
     baseHeaders(res);
@@ -320,6 +335,7 @@ const server = http.createServer(async (req, res) => {
         if (!limiter.take(`ip:${req.ip}`, 3000, 300_000)) throw new HttpError(429, 'Demasiadas solicitudes.');
         if (url.pathname.startsWith('/api/')) return await handleApi(req, res, url);
         if (url.pathname.startsWith('/render/') && req.method === 'GET') return await handleRender(req, res, url);
+        if (url.pathname.startsWith('/.well-known/acme-challenge/') && req.method === 'GET') return serveAcme(res, url.pathname);
         if ((req.method === 'GET' || req.method === 'HEAD') && serveStatic(req, res, url.pathname)) return;
         throw new HttpError(404, 'No encontrado.');
     } catch (error) {

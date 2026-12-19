@@ -318,3 +318,14 @@ test('render links expire and are bound to a signature', async () => {
     assert.throws(() => message.verifyRenderToken(`${forged}.${t.split('.')[1]}`));
     assert.throws(() => message.verifyRenderToken(`${body}.`));
 });
+
+test('ACME challenge files are served, nothing else under .well-known', async () => {
+    const dir = path.join(process.env.DATA_DIR, 'acme');
+    fs.mkdirSync(dir, { recursive: true });
+    fs.writeFileSync(path.join(dir, 'tok_ABCDEFGHIJ123'), 'tok_ABCDEFGHIJ123.thumb');
+    const ok = await fetch(`${base}/.well-known/acme-challenge/tok_ABCDEFGHIJ123`);
+    assert.equal(ok.status, 200);
+    assert.equal(await ok.text(), 'tok_ABCDEFGHIJ123.thumb');
+    assert.equal((await fetch(`${base}/.well-known/acme-challenge/..%2F..%2Frender.key`)).status, 404);
+    assert.equal((await fetch(`${base}/.well-known/acme-challenge/missingtoken123`)).status, 404);
+});
