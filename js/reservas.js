@@ -10,7 +10,7 @@
  *
  * Rough map (search for the ALL-CAPS section banners below to jump
  * around; they already exist in the file, this is just an index):
- *   HELPERS              money()/setValue()/setText() formatting utils.
+ *   HELPERS              money()/setText() formatting utils.
  *   ELEMENTS             Cached references to the form's DOM nodes.
  *   STATE                In-memory state: selected rigs, current profile,
  *                        current payment-access flags, etc.
@@ -131,26 +131,6 @@ function money(value) {
 }
 
 
-function setValue(
-    id,
-    value = ''
-) {
-    const element =
-        $(id);
-
-    if (!element) {
-        console.warn(
-            `[RESERVAS] No existe el elemento #${id}`
-        );
-
-        return;
-    }
-
-    element.value =
-        value ?? '';
-}
-
-
 function setText(
     id,
     value = ''
@@ -255,6 +235,14 @@ let calendarData =
 
 let loadingAvailability =
     false;
+
+// Número de la última consulta de disponibilidad (ver availability()).
+let availabilityRequest =
+    0;
+
+// Número de la última carga del calendario (ver loadCalendar()).
+let calendarRequest =
+    0;
 let paymentAccess = {
     transferencia: true,
     paypal: true,
@@ -776,9 +764,19 @@ async function loadCalendar() {
         durationSelect?.value ||
         1;
 
+    /*
+     * Si el cliente cambia la duración dos veces seguidas, la respuesta
+     * de la primera puede llegar después que la de la segunda: solo se
+     * usa la última pedida, o el reloj mostraba horas de otra duración.
+     */
+    const request =
+        ++calendarRequest;
+
+    let data;
+
     try {
 
-        calendarData =
+        data =
             await api(
                 `/api/reservations/calendar?duration=${encodeURIComponent(
                     duration
@@ -790,24 +788,53 @@ async function loadCalendar() {
         error
     ) {
 
+        if (
+            request !==
+            calendarRequest
+        ) {
+            return;
+        }
+
         console.error(
             '[RESERVAS] Error cargando calendario:',
             error
         );
 
+        /*
+         * Las horas viejas eran de otra duración: no se pueden seguir
+         * ofreciendo.
+         */
+        calendarData =
+            null;
+
         calendarWidget.innerHTML =
-            '<p class="picker-loading">No se pudo cargar el calendario.</p>';
+            '<p class="picker-loading">No se pudo cargar el calendario. Recargá la página.</p>';
+
+        setHiddenValue(
+            dateSelect,
+            ''
+        );
 
         return;
     }
 
-    renderCalendar();
+    if (
+        request !==
+        calendarRequest
+    ) {
+        return;
+    }
+
+    calendarData =
+        data;
 
 
     /*
      * La duración pudo cambiar la disponibilidad
      * de la fecha/hora ya elegidas — si esa hora
-     * ya no está disponible, se limpia.
+     * ya no está disponible, se limpia. Se hace
+     * ANTES de dibujar el calendario, para que el
+     * día que se borró no quede marcado.
      */
 
     const currentDay =
@@ -825,13 +852,32 @@ async function loadCalendar() {
             'available'
     ) {
 
+        if (dateSelect?.value) {
+
+            message(
+                `${formatDateLong(dateSelect.value)} ya no tiene horarios para ${durationText(duration)}. Elegí otra fecha.`,
+                'info'
+            );
+        }
+
         setHiddenValue(
             dateSelect,
             ''
         );
     }
 
+    renderCalendar();
+
     makeTimes();
+}
+
+
+function durationText(hours) {
+
+    const value =
+        Number(hours) || 1;
+
+    return `${value} ${value === 1 ? 'hora' : 'horas'}`;
 }
 
 
@@ -874,6 +920,33 @@ function calendarDayLabel(
         .format(asDate)
         .replace('.', '')
         .toUpperCase();
+}
+
+
+/*
+ * Por qué un día no se puede elegir. Antes todo día abierto sin horas era
+ * "Completo", aunque no hubiera nada reservado: con 8 horas, por ejemplo,
+ * todos los días de semana (abiertos 7 horas) salían completos.
+ */
+function unavailableTag(day) {
+
+    if (day.status === 'closed') return 'Cerrado';
+    if (day.reason === 'too_long') return 'No cabe';
+    if (day.reason === 'past') return 'Sin horas';
+    return 'Completo';
+}
+
+
+function unavailableTitle(day) {
+
+    const duration =
+        calendarData?.duration ||
+        durationSelect?.value;
+
+    if (day.status === 'closed') return 'Cerrado este día';
+    if (day.reason === 'too_long') return `Ese día no alcanza para ${durationText(duration)}`;
+    if (day.reason === 'past') return 'Ya no quedan horarios hoy';
+    return 'Todos los horarios están reservados';
 }
 
 
@@ -936,10 +1009,7 @@ function renderCalendar() {
                     true;
 
                 button.title =
-                    day.status ===
-                    'closed'
-                        ? 'Cerrado este día'
-                        : 'Sin horarios disponibles';
+                    unavailableTitle(day);
             }
 
             const isSelected =
@@ -979,7 +1049,7 @@ function renderCalendar() {
 
             const statusText =
                 !isAvailable
-                    ? (day.status === 'closed' ? 'cerrado' : 'completo')
+                    ? unavailableTitle(day).toLowerCase()
                     : showPromo
                         ? `promoción ${promoTag}`
                         : 'disponible';
@@ -1000,7 +1070,7 @@ function renderCalendar() {
                 <span class="calendar-day-number">${Number(dayNumber)}</span>
                 <span class="calendar-day-month">${monthLabel}</span>
                 ${!isAvailable
-                    ? `<span class="calendar-day-tag">${day.status === 'closed' ? 'Cerrado' : 'Completo'}</span>`
+                    ? `<span class="calendar-day-tag">${unavailableTag(day)}</span>`
                     : showPromo
                         ? `<span class="calendar-day-tag calendar-day-tag--promo">${promoTag}</span>`
                         : ''}
@@ -1075,7 +1145,8 @@ function formatTime(
    ========================================================= */
 
 function clockPosition(
-    time
+    time,
+    inner = false
 ) {
 
     const hour =
@@ -1095,8 +1166,15 @@ function clockPosition(
         ) *
         (Math.PI / 180);
 
+    /*
+     * Si el horario pasa de 12 horas, la misma posición del reloj
+     * serviría para dos horas (10 a. m. y 10 p. m.) y una tapaba a la
+     * otra: la segunda va en un anillo interior.
+     */
     const radius =
-        37;
+        inner
+            ? 24
+            : 37;
 
     return {
         left:
@@ -1173,15 +1251,28 @@ function renderClock(
                 el.remove()
         );
 
+    const usedPositions =
+        new Set();
+
     hours.forEach(
         (
             hour
         ) => {
 
+            const slot =
+                Number(
+                    hour.time.split(':')[0]
+                ) % 12;
+
             const position =
                 clockPosition(
-                    hour.time
+                    hour.time,
+                    usedPositions.has(slot)
                 );
+
+            usedPositions.add(
+                slot
+            );
 
             const button =
                 document.createElement(
@@ -1509,6 +1600,16 @@ function makeDurations() {
     }
 
 
+    /*
+     * Se conserva la duración que ya eligió el cliente: antes esto
+     * vaciaba el select y volvía siempre a "1 hora" (y cada clic en una
+     * fecha pasaba por acá), mientras el reloj seguía mostrando las
+     * horas calculadas para la duración anterior.
+     */
+    const previous =
+        durationSelect.value;
+
+
     durationSelect.innerHTML =
         '';
 
@@ -1544,6 +1645,19 @@ function makeDurations() {
                 String(i)
             )
         );
+    }
+
+
+    if (
+        previous &&
+        [...durationSelect.options].some(
+            (option) =>
+                option.value === previous
+        )
+    ) {
+
+        durationSelect.value =
+            previous;
     }
 }
 
@@ -1615,9 +1729,6 @@ async function loadConfig() {
     await makeTimes();
 
 
-    updatePrices();
-
-
     /*
      * Hasta que el usuario escoja una hora,
      * mostramos los rigs activos.
@@ -1641,21 +1752,6 @@ async function loadConfig() {
                 promos.length
         }
     );
-}
-
-
-function updatePrices() {
-
-    const standard =
-        document.querySelector(
-            '[data-price="standard"]'
-        );
-
-
-    const premium =
-        document.querySelector(
-            '[data-price="premium"]'
-        );
 }
 
 
@@ -2174,14 +2270,49 @@ function resetReceipt() {
    AVAILABILITY
    ========================================================= */
 
-async function availability() {
+/*
+ * Muestra los simuladores para la fecha/hora/duración actuales: libres
+ * según la API si ya hay hora, o todos libres si todavía no.
+ */
+
+async function refreshRigs() {
 
     if (
-        loadingAvailability
+        dateSelect?.value &&
+        timeSelect?.value &&
+        durationSelect?.value
     ) {
+
+        await availability();
 
         return;
     }
+
+
+    // Cualquier respuesta de disponibilidad que siga en camino ya no vale.
+    availabilityRequest++;
+
+    loadingAvailability =
+        false;
+
+    holdSelection();
+
+    renderAllOpen();
+
+    summary();
+}
+
+
+async function availability() {
+
+    /*
+     * Antes, si ya había una consulta en camino, esta se ignoraba (y
+     * holdSelection() ya había vaciado la selección): cambiar la hora
+     * rápido dejaba los simuladores de la hora anterior. Ahora cada
+     * consulta lleva un número y solo la última pinta el resultado.
+     */
+    const request =
+        ++availabilityRequest;
 
 
     holdSelection();
@@ -2196,6 +2327,9 @@ async function availability() {
         !timeSelect?.value ||
         !durationSelect?.value
     ) {
+
+        loadingAvailability =
+            false;
 
         renderAllOpen();
 
@@ -2240,6 +2374,15 @@ async function availability() {
             );
 
 
+        if (
+            request !==
+            availabilityRequest
+        ) {
+
+            return;
+        }
+
+
         const list =
             Array.isArray(
                 data.rigs
@@ -2276,6 +2419,15 @@ async function availability() {
         error
     ) {
 
+        if (
+            request !==
+            availabilityRequest
+        ) {
+
+            return;
+        }
+
+
         console.error(
             '[RESERVAS] Error de disponibilidad:',
             error
@@ -2308,11 +2460,17 @@ async function availability() {
 
     } finally {
 
-        loadingAvailability =
-            false;
+        if (
+            request ===
+            availabilityRequest
+        ) {
+
+            loadingAvailability =
+                false;
 
 
-        summary();
+            summary();
+        }
     }
 }
 /* =========================================================
@@ -2600,6 +2758,24 @@ function summary() {
         pricing.base > 0
             ? totalLabel(pricing.total)
             : `${money(0)}${isvSuffix()}`
+    );
+
+    /*
+     * js/paypal-checkout.js muestra el mismo total junto al botón de
+     * PayPal. Antes solo se actualizaba al cambiar fecha/hora o al tocar
+     * un simulador, antes de que llegara la disponibilidad nueva, y se
+     * quedaba con el total viejo.
+     */
+    document.dispatchEvent(
+        new CustomEvent(
+            'reservation:summary',
+            {
+                detail: {
+                    total: pricing.total,
+                    base: pricing.base
+                }
+            }
+        )
     );
 
     if (
@@ -2941,37 +3117,25 @@ dateSelect
 
         async () => {
 
-            holdSelection();
+            /*
+             * Antes esto volvía a llamar loadConfig() en cada clic: otra
+             * petición a la API que además reconstruía el select de
+             * duración y lo regresaba a "1 hora". La config y las
+             * promociones ya están cargadas y el calendario ya trae las
+             * horas de cada día, así que basta con redibujar el reloj.
+             */
+
+            makeTimes();
 
 
             /*
-             * loadConfig carga promociones,
-             * config y vuelve a crear horas.
+             * Si la hora elegida también existe el día nuevo, se queda
+             * puesta (makeTimes no la borra) y su 'change' no se
+             * dispara: hay que volver a consultar qué simuladores
+             * están libres ESE día, o se mostraban todos libres.
              */
 
-            try {
-
-                await loadConfig();
-
-
-                summary();
-
-
-            } catch (
-                error
-            ) {
-
-                console.error(
-                    '[RESERVAS] Error cambiando fecha:',
-                    error
-                );
-
-
-                message(
-                    error.message,
-                    'error'
-                );
-            }
+            await refreshRigs();
         }
     );
 
@@ -2986,33 +3150,7 @@ timeSelect
 
         async () => {
 
-            holdSelection();
-
-
-            /*
-             * Volvió a "Seleccioná una hora".
-             */
-
-            if (
-                !timeSelect.value
-            ) {
-
-                renderAllOpen();
-
-
-                summary();
-
-
-                return;
-            }
-
-
-            /*
-             * Ahora mostramos exactamente
-             * qué rigs quedan disponibles.
-             */
-
-            await availability();
+            await refreshRigs();
         }
     );
 
@@ -3042,20 +3180,20 @@ durationSelect
              * entero, no solo el reloj.
              */
 
+            // La duración del resumen cambia ya, sin esperar al calendario.
+            summary();
+
             await loadCalendar();
 
 
             /*
-             * Como loadCalendar/makeTimes dejan
-             * la hora sin seleccionar, mostramos
-             * todos los rigs hasta escoger otra hora
-             * (con los que ya tenía elegidos marcados).
+             * Si la hora sigue sirviendo con la nueva duración se queda
+             * puesta, pero los simuladores libres cambian (una reserva
+             * de 5 horas choca con más reservas que una de 1): se
+             * vuelven a consultar. Sin hora, se muestran todos libres.
              */
 
-            renderAllOpen();
-
-
-            summary();
+            await refreshRigs();
         }
     );
 

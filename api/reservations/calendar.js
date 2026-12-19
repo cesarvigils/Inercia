@@ -29,7 +29,9 @@
  * `status` is a convenience summary for the calendar view: "closed" means
  * this weekday has no configured opening hours at all, "full" means it's
  * open but every candidate hour is taken (or, for today, already passed),
- * "available" means at least one hour is bookable.
+ * "available" means at least one hour is bookable. A "full" day also has
+ * `reason`: "too_long" (the duration is longer than that day is open),
+ * "past" (today, no start time left) or "booked".
  */
 
 import { method, json, fail, rateLimit } from '../_lib/http.js';
@@ -98,6 +100,19 @@ export default async function handler(req, res) {
                 }
 
                 const status = hours.some((hour) => hour.available) ? 'available' : 'full';
+
+                // Why a "full" day has nothing to offer, so the calendar
+                // doesn't call a day "Completo" when nothing is booked:
+                //   too_long — the session is longer than that day is open
+                //   past     — today, and every start time has gone by
+                //   booked   — there are start times, all taken or locked
+                if (status === 'full') {
+                    const reason = duration * 60 > close - open ? 'too_long'
+                        : hours.length === 0 ? 'past'
+                            : 'booked';
+                    return { date, weekday, status, reason, hours };
+                }
+
                 return { date, weekday, status, hours };
             })
         );

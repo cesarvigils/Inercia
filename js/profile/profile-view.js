@@ -24,7 +24,7 @@ function currentMonth() {
 }
 import { loadRecords, sortByLap } from './records.js';
 import { loadEvents } from './events.js';
-import { loadReservations, loadBookingConfig, requestChange, todayInHonduras } from './reservations.js';
+import { loadReservations, loadBookingConfig, requestChange, todayInHonduras, minutesNowInHonduras } from './reservations.js';
 import { bookingLinks } from '../booking-links.js';
 import { postJson } from './api.js';
 import { formatHour, formatDateLong } from '../../lib/time.js';
@@ -372,9 +372,12 @@ function reservationItem(item, { upcoming = false } = {}) {
     if (upcoming && ['pending', 'approved'].includes(item.rawStatus)) {
         const extra = el('div', 'pf-booking-extra');
         extra.append(
-            bookingLinks({ date: item.date, time: item.time, duration: item.duration, code: item.code, rigs: rigSummary(item) }, { className: 'booking-links pf-booking-links' }),
-            changeRequestBlock(item)
+            bookingLinks({ date: item.date, time: item.time, duration: item.duration, code: item.code, rigs: rigSummary(item) }, { className: 'booking-links pf-booking-links' })
         );
+        // Una sesión que ya empezó no se puede cambiar (el servidor lo rechaza).
+        if (!item.started) {
+            extra.append(changeRequestBlock(item));
+        }
         row.append(extra);
     }
 
@@ -408,15 +411,30 @@ function fromMinutes(minutes) {
     return `${String(Math.floor(minutes / 60)).padStart(2, '0')}:${String(minutes % 60).padStart(2, '0')}`;
 }
 
-// Horas de inicio de ese día en las que entra la sesión entera.
+// Horas de inicio de ese día en las que entra la sesión entera. Hoy, solo
+// las que todavía no pasaron (el servidor rechaza "Esa hora ya pasó").
 function startTimes(config, date, duration) {
     const hours = config?.hours?.[weekdayOf(date)];
     if (!hours) return [];
+    const isToday = date === todayInHonduras();
+    const now = isToday ? minutesNowInHonduras() : -1;
     const out = [];
     for (let start = toMinutes(hours[0]); start + duration * 60 <= toMinutes(hours[1]); start += 60) {
+        if (isToday && start <= now) continue;
         out.push(fromMinutes(start));
     }
     return out;
+}
+
+// Por qué un día no tiene horas para elegir.
+function noTimesLabel(config, date, duration) {
+    if (!config) return 'No pudimos cargar los horarios';
+    const hours = config.hours?.[weekdayOf(date)];
+    if (!hours) return 'Ese día estamos cerrados';
+    if (toMinutes(hours[1]) - toMinutes(hours[0]) < duration * 60) {
+        return `Ese día no alcanza para ${duration} ${duration === 1 ? 'hora' : 'horas'}`;
+    }
+    return 'Ya no quedan horarios ese día';
 }
 
 function requestSummary(request) {
@@ -533,7 +551,7 @@ function changeRequestForm(item, box, openButton) {
             timeSelect.append(el('option', null, 'Elegí la fecha'));
             timeSelect.firstChild.value = '';
         } else if (!times.length) {
-            timeSelect.append(el('option', null, 'Ese día estamos cerrados'));
+            timeSelect.append(el('option', null, noTimesLabel(config, dateInput.value, item.duration)));
             timeSelect.firstChild.value = '';
         } else {
             times.forEach((time) => {
@@ -552,7 +570,8 @@ function changeRequestForm(item, box, openButton) {
     loadBookingConfig()
         .then((loaded) => {
             config = loaded;
-            dateInput.max = addDaysIso(today, Number(config?.bookingWindowDays) || 10);
+            // Igual que la página de reservas: hoy + (bookingWindowDays - 1).
+            dateInput.max = addDaysIso(today, (Number(config?.bookingWindowDays) || 10) - 1);
             timeSelect.disabled = false;
             fillTimes();
         })

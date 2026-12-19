@@ -131,7 +131,27 @@ test('calendar: every hour booked on every rig marks the whole day "full"', asyn
   const { payload } = await callCalendar({ duration: '1' });
   const found = payload.days.find((d) => d.date === testDate);
   assert.equal(found.status, 'full');
+  assert.equal(found.reason, 'booked');
   assert.ok(found.hours.every((h) => !h.available));
+});
+
+test('calendar: a duration longer than the day is open says "too_long", not booked', async () => {
+  fake.setDocs('reservationLocks', []);
+  // Tuesday is open 7 hours (14:00-21:00): an 8-hour session can't fit.
+  const { payload } = await callCalendar({ duration: '8' });
+  const day = payload.days.find((d) => d.date === testDate);
+  assert.equal(day.status, 'full');
+  assert.equal(day.reason, 'too_long');
+  assert.deepEqual(day.hours, []);
+});
+
+test('calendar: a 5-hour session only offers start times that end by closing', async () => {
+  fake.setDocs('reservationLocks', []);
+  const { payload } = await callCalendar({ duration: '5' });
+  const day = payload.days.find((d) => d.date === testDate);
+  assert.equal(day.status, 'available');
+  assert.equal(day.reason, undefined);
+  assert.deepEqual(day.hours.map((h) => h.time), ['14:00', '15:00', '16:00']);
 });
 
 test('calendar: an active lockdown blocks its exact window without affecting the rest of the day', async () => {

@@ -81,6 +81,9 @@ test('reschedule must fit the opening hours and be a real change', async () => {
   assert.throws(() => check({ type: 'reschedule', date: OTHER, time: '09:00' }), /abrimos/);
   assert.throws(() => check({ type: 'reschedule', date: DAY, time: '16:00' }), /misma/);
   assert.throws(() => check({ type: 'reschedule', date: hondurasToday(30), time: '16:00' }), /fuera/);
+  // Same window as the booking page: today + 9 days is the last one.
+  assert.throws(() => check({ type: 'reschedule', date: hondurasToday(10), time: '16:00' }), /fuera/);
+  assert.throws(() => check({ type: 'reschedule', date: OTHER, time: '20:00' }), /2:00 p\. m\. a 9:00 p\. m\./);
   assert.throws(() => check({ type: 'reschedule', date: OTHER }), /fecha y la hora/);
   assert.throws(() => check({ type: 'swap' }), /Elegí/);
 

@@ -52,6 +52,26 @@ function todayInHonduras() {
     }).format(new Date());
 }
 
+/* Minutos desde la medianoche, hora de Honduras. */
+function minutesNowInHonduras() {
+    const parts = Object.fromEntries(
+        new Intl.DateTimeFormat('en-US', {
+            timeZone: TIME_ZONE,
+            hour: '2-digit',
+            minute: '2-digit',
+            hourCycle: 'h23'
+        })
+            .formatToParts(new Date())
+            .map((part) => [part.type, part.value])
+    );
+    return Number(parts.hour) * 60 + Number(parts.minute);
+}
+
+function toMinutes(time) {
+    const [h, m] = String(time || '00:00').split(':').map(Number);
+    return (h || 0) * 60 + (m || 0);
+}
+
 function statusOf(raw) {
     const method = raw.payment?.method || null;
 
@@ -123,10 +143,23 @@ export async function loadReservations(user) {
             .filter((item) => item.date);
 
         const today = todayInHonduras();
+        const nowMinutes = minutesNowInHonduras();
         const sortKey = (item) => `${item.date} ${item.time}`;
 
+        /*
+         * Una reserva de hoy que ya terminó seguía en PRÓXIMAS (solo se
+         * comparaba la fecha), con su botón de SOLICITAR CAMBIO, que el
+         * servidor rechaza. Ahora es próxima mientras no haya terminado,
+         * y `started` dice si ya empezó (entonces ya no se puede cambiar).
+         */
+        list.forEach((item) => {
+            const start = toMinutes(item.time);
+            item.started = item.date < today || (item.date === today && start <= nowMinutes);
+            item.ended = item.date < today || (item.date === today && start + item.duration * 60 <= nowMinutes);
+        });
+
         const upcoming = list
-            .filter((item) => item.date >= today && item.status.key !== 'cancelled')
+            .filter((item) => !item.ended && item.status.key !== 'cancelled')
             .sort((a, b) => sortKey(a).localeCompare(sortKey(b)));
 
         const past = list
@@ -166,4 +199,4 @@ export async function loadBookingConfig() {
     return bookingConfig;
 }
 
-export { todayInHonduras };
+export { todayInHonduras, minutesNowInHonduras };
