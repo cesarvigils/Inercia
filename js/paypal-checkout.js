@@ -113,25 +113,22 @@ function validateReservation() {
     return payload;
 }
 
-function parseHnlFromSummary() {
-    const text = $('reservationTotal')?.textContent || '';
-    const normalized = text
-        .replace(/[^0-9.,-]/g, '')
-        .replace(/,/g, '');
-    const value = Number(normalized || 0);
-    return Number.isFinite(value) ? value : 0;
-}
+// Último total que calculó el resumen de js/reservas.js (evento
+// 'reservation:summary'); antes se leía del texto "L 1,200 + ISV".
+let summaryTotal = { total: 0, base: 0 };
 
 function updatePaypalPreview(serverData = null) {
     const preview = $('paypalAmountPreview');
     if (!preview) return;
 
-    const hnl = Number(serverData?.pricing?.total ?? parseHnlFromSummary());
-    const rate = Number(serverData?.exchangeRate ?? paypalConfig?.hnlPerUsd ?? 0);
-    const usd = serverData?.amountUSD || (rate > 0 ? (hnl / rate).toFixed(2) : null);
+    const hnl = Number(serverData?.pricing?.total ?? summaryTotal.total);
 
     if (!hnl) {
-        preview.innerHTML = '<span>TOTAL PAYPAL</span><strong>Seleccioná tus simuladores</strong>';
+        // Con simuladores elegidos y total 0 (horas gratis de la
+        // membresía) no hay nada que pagar con PayPal.
+        preview.innerHTML = summaryTotal.base > 0
+            ? '<span>TOTAL PAYPAL</span><strong>GRATIS: usá otro método de pago</strong>'
+            : '<span>TOTAL PAYPAL</span><strong>Seleccioná tus simuladores</strong>';
         return;
     }
 
@@ -287,7 +284,7 @@ async function renderPaypalButtons() {
 
                     successText =
                         `Pago confirmado. Tu reserva ${code} está APROBADA. ` +
-                        `Total: L ${total.toLocaleString('es-HN', { maximumFractionDigits: 2 })}. + ISV ` +
+                        `Total: L ${total.toLocaleString('es-HN', { maximumFractionDigits: 2 })} + ISV. ` +
                         'Revisá tu WhatsApp para recibir la confirmación y el recibo.';
 
                     captureSucceeded = true;
@@ -428,16 +425,14 @@ document.querySelectorAll('input[name="payment"]').forEach((input) => {
     input.addEventListener('change', syncPaymentPanels);
 });
 
-['reservationDate', 'reservationTime', 'reservationDuration'].forEach((id) => {
-    $(id)?.addEventListener('change', () => {
-        updatePaypalPreview();
-    });
-});
-
-document.addEventListener('click', (event) => {
-    if (event.target.closest('.simulator-card')) {
-        queueMicrotask(updatePaypalPreview);
-    }
+// js/reservas.js avisa cada vez que recalcula el resumen (fecha, hora,
+// duración, simuladores, código, membresía o disponibilidad nueva).
+document.addEventListener('reservation:summary', (event) => {
+    summaryTotal = {
+        total: Number(event.detail?.total) || 0,
+        base: Number(event.detail?.base) || 0
+    };
+    updatePaypalPreview();
 });
 
 wireReceiptUi();

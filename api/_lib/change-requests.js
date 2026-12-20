@@ -24,6 +24,7 @@
 
 import { adminDb } from './firebase-admin.js';
 import { addDays, bad, dateDay, getConfig, hm, localParts } from './reservations.js';
+import { formatHourRange } from '../../lib/time.js';
 
 export const CHANGE_TYPES = Object.freeze(['reschedule', 'cancel']);
 export const CHANGEABLE_STATUSES = Object.freeze(['pending', 'approved']);
@@ -76,7 +77,9 @@ export function validateChangeRequest(body, reservation, { uid, now, config }) {
         throw bad('Elegí la fecha y la hora nuevas.');
     }
 
-    const lastDay = addDays(now.date, Number(config.bookingWindowDays) || 10);
+    // Mismas fechas que ofrece la página de reservas (validateWhen): hoy y
+    // los siguientes bookingWindowDays - 1 días. Antes se aceptaba un día más.
+    const lastDay = addDays(now.date, (Number(config.bookingWindowDays) || 10) - 1);
     if (date < now.date || date > lastDay) {
         throw bad('Esa fecha está fuera de las fechas que se pueden reservar.');
     }
@@ -89,7 +92,7 @@ export function validateChangeRequest(body, reservation, { uid, now, config }) {
     const duration = Number(reservation.duration) || 1;
     const start = hm(time);
     if (start < hm(hours[0]) || start + duration * 60 > hm(hours[1])) {
-        throw bad(`Ese día abrimos de ${hours[0]} a ${hours[1]}: la sesión tiene que entrar en ese horario.`);
+        throw bad(`Ese día abrimos de ${formatHourRange(hours[0], hours[1]).replace(' – ', ' a ')}: la sesión tiene que entrar en ese horario.`);
     }
 
     if (date === now.date && start <= now.minutes) {

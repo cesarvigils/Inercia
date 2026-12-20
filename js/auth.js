@@ -367,6 +367,11 @@ const authSwitchButtons = document.querySelectorAll('[data-switch-auth]');
 
 const loginForm = document.getElementById('loginForm');
 const registerForm = document.getElementById('registerForm');
+const forgotPasswordBtn =
+    document.getElementById(
+        'forgotPasswordBtn'
+    );
+
 const forgotPasswordModal =
     document.getElementById(
         'forgotPasswordModal'
@@ -1212,83 +1217,6 @@ if (!validEmail) {
             }
         }
     );
-
-
-forgotPasswordBtn?.addEventListener('click', async () => {
-
-    hideMessage();
-
-
-    const emailInput =
-        document.getElementById(
-            'loginEmail'
-        );
-
-
-    const email =
-        emailInput
-            ?.value
-            .trim();
-
-
-    if (!email) {
-
-        showMessage(
-            'Escribí tu correo electrónico arriba y luego tocá "¿Olvidaste tu contraseña?" de nuevo.'
-        );
-
-
-        emailInput?.focus();
-
-
-        return;
-    }
-
-
-    const originalText =
-        forgotPasswordBtn.textContent;
-
-
-    forgotPasswordBtn.disabled =
-        true;
-
-
-    forgotPasswordBtn.textContent =
-        'ENVIANDO...';
-
-
-    try {
-
-        await sendPasswordResetEmail(
-            auth,
-            email
-        );
-
-
-        showMessage(
-            `Te enviamos un enlace a ${email} para restablecer tu contraseña. Revisá tu bandeja de entrada (y spam).`,
-            'success'
-        );
-
-
-    } catch (error) {
-
-        showMessage(
-            friendlyResetError(error)
-        );
-
-
-    } finally {
-
-        forgotPasswordBtn.disabled =
-            false;
-
-
-        forgotPasswordBtn.textContent =
-            originalText;
-    }
-
-});
 
 
 /* =========================================================
