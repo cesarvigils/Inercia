@@ -14,7 +14,8 @@
 <meta name="description" content="Membresías Gold, Platino y Zafiro de Simuladores Inercia: descuento en tus reservas, horas gratis cada mes y kit con termo y camiseta. Pago mensual, trimestral o anual.">
 <!-- SEO: canonical, social preview and structured data (schema.org). Keep in sync with public/llms.txt. -->
 <link rel="canonical" href="https://inerciahn.com/suscripcion">
-<meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1">
+<!-- @if memberships --><meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1"><!-- @endif -->
+<!-- @if !memberships --><meta name="robots" content="noindex, follow"><!-- @endif -->
 <meta name="theme-color" content="#121212">
 <link rel="manifest" href="/site.webmanifest">
 <link rel="apple-touch-icon" sizes="180x180" href="/media/apple-touch-icon.png">
@@ -50,7 +51,7 @@
       "telephone": "+504 9326-6075",
       "priceRange": "L 200 – L 400 por hora",
       "currenciesAccepted": "HNL",
-      "paymentAccepted": "Transferencia bancaria, PayPal, efectivo (con membresía)",
+      "paymentAccepted": "Transferencia bancaria, PayPal<!-- @if memberships -->, efectivo (con membresía)<!-- @endif -->",
       "address": {
         "@type": "PostalAddress",
         "addressLocality": "Tegucigalpa",
@@ -176,11 +177,13 @@
     <header class="sub-heading">
       <p class="sub-eyebrow">SIMULADORES INERCIA</p>
       <h1 class="sub-title">MEMBRESÍAS</h1>
-      <p class="sub-lead">Elegí tu plan y cada cuánto querés pagarlo. El cobro es automático con PayPal.</p>
+      <!-- @if memberships --><p class="sub-lead">Elegí tu plan y cada cuánto querés pagarlo. El cobro es automático con PayPal.</p><!-- @endif -->
+      <!-- @if !memberships --><p class="sub-lead">Por ahora no estamos ofreciendo membresías nuevas. Podés seguir reservando tu simulador por hora.</p><!-- @endif -->
     </header>
 
     <div class="sub-notice" id="subNotice" role="status" hidden></div>
 
+    <!-- @if memberships -->
     <section class="sub-plans" aria-labelledby="subPeriodLabel">
       <div class="sub-plans-head">
         <p class="sub-label" id="subPeriodLabel">FRECUENCIA DE PAGO</p>
@@ -193,6 +196,10 @@
     </section>
 
     <p class="sub-footnote">Con una membresía activa podés pagar tus reservas en efectivo.</p>
+    <!-- @endif -->
+    <!-- @if !memberships -->
+    <a class="sub-cta sub-cta--reserve" href="/reservas">RESERVAR AHORA</a>
+    <!-- @endif -->
 
   </main>
 

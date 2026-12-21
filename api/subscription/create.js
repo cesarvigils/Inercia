@@ -19,12 +19,15 @@
  *
  * Response 201: { subscriptionID, approveUrl, status, planId }
  * 409 if the caller already has an active membership.
+ *
+ * 403 while memberships are paused (MEMBERSHIPS_OPEN in lib/features.js).
  */
 
 import { method, json, fail, requireUser, rateLimit } from '../_lib/http.js';
 import { adminDb } from '../_lib/firebase-admin.js';
 import { paypalRequest, assertPaypalEnabled } from '../_lib/paypal.js';
 import { bad } from '../_lib/reservations.js';
+import { MEMBERSHIPS_OPEN } from '../../lib/features.js';
 import {
     membershipPlanIds,
     getMembership,
@@ -43,6 +46,8 @@ function returnUrls() {
 export default async function handler(req, res) {
     try {
         if (!method(req, res, ['POST'])) return;
+
+        if (!MEMBERSHIPS_OPEN) throw bad('Por ahora no estamos ofreciendo membresías nuevas.', 403);
 
         const user = await requireUser(req);
 

@@ -86,6 +86,7 @@ import { showNotice } from './notice.js';
 
 import { bookingLinks } from './booking-links.js';
 
+import { MEMBERSHIPS_OPEN } from '../lib/features.js';
 import { monthOf, perksFor } from '../lib/membership-perks.js';
 
 import { describePromo, priceBooking, promoRunsOn, weekdayOf } from '../lib/pricing-engine.js';
@@ -3284,6 +3285,10 @@ function updatePaymentAccess() {
 
     cashInput.disabled =
         !cashEnabled;
+
+    // Con las membresías en pausa, solo la ven quienes ya son miembros.
+    cashOption.hidden =
+        !cashEnabled && !MEMBERSHIPS_OPEN;
 
 
     cashOption.classList.toggle(

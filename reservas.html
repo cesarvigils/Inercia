@@ -57,7 +57,7 @@
           "telephone": "+504 9326-6075",
           "priceRange": "L 200 – L 400 por hora",
           "currenciesAccepted": "HNL",
-          "paymentAccepted": "Transferencia bancaria, PayPal, efectivo (con membresía)",
+          "paymentAccepted": "Transferencia bancaria, PayPal<!-- @if memberships -->, efectivo (con membresía)<!-- @endif -->",
           "address": {
             "@type": "PostalAddress",
             "addressLocality": "Tegucigalpa",
@@ -676,6 +676,7 @@
 <label
     class="payment-option payment-option-disabled"
     id="cashPaymentOption"
+    hidden
     data-payment-method="efectivo"
     data-requires-subscription="true"
     aria-disabled="true"

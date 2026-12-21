@@ -198,6 +198,10 @@ body.profile-view-open {
     border-left: 3px solid var(--pf-orange);
 }
 
+.pf-membership[hidden] {
+    display: none;
+}
+
 .pf-label {
     margin: 0 0 6px;
 

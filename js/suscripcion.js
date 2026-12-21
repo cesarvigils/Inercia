@@ -20,10 +20,14 @@
  *      subscription to the new plan; PayPal sends the buyer back with
  *      ?membresia=mejorada (or =mejora-cancelada) and the page re-syncs it
  *      through /api/subscription/activate.
+ *
+ * While memberships are paused (MEMBERSHIPS_OPEN in lib/features.js) the page
+ * has no plans: only the notice, the member's status and returns from PayPal.
  */
 
 import { auth } from '../firebase-config.js';
 import { onAuthStateChanged } from 'firebase/auth';
+import { MEMBERSHIPS_OPEN } from '../lib/features.js';
 import { perkLines } from '../lib/membership-perks.js';
 
 const TIERS = ['Gold', 'Platino', 'Zafiro'];
@@ -273,7 +277,7 @@ function renderMembership() {
     notice('member', `TU MEMBRESÍA: ${tier}`, until || null);
 
     // Below Zafiro: a MEJORAR SUSCRIPCIÓN shortcut to the higher tiers.
-    if (TIERS.some((name) => isUpgrade(name))) {
+    if (MEMBERSHIPS_OPEN && TIERS.some((name) => isUpgrade(name))) {
         const shortcut = el('button', 'sub-notice-action', 'MEJORAR SUSCRIPCIÓN');
         shortcut.type = 'button';
         shortcut.addEventListener('click', showUpgrades);
@@ -470,7 +474,8 @@ async function loadMembership(user, { keepNotice = false } = {}) {
     if (plans.length) renderTiers();
 }
 
-const plansReady = loadPlans();
+// Paused: no plans to show, but members still see their status here.
+const plansReady = MEMBERSHIPS_OPEN ? loadPlans() : Promise.resolve();
 let returnHandled = false;
 
 onAuthStateChanged(auth, async (user) => {

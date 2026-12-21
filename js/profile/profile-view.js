@@ -16,6 +16,7 @@
 import '../../css/profile.css';
 import { loadIdentity, identityFromUser } from './identity.js';
 import { loadMembership, PERIOD_LABELS } from './membership.js';
+import { MEMBERSHIPS_OPEN } from '../../lib/features.js';
 import { perksFor } from '../../lib/membership-perks.js';
 
 // Mes actual en Honduras (YYYY-MM): las horas gratis son por mes calendario.
@@ -178,6 +179,15 @@ function renderMembership(result, { cancelled = false } = {}) {
     const box = slot('membership');
     box.replaceChildren();
 
+    /*
+     * Memberships paused: the box is only for people who have one. SUSPENDED
+     * (failed payment) counts, since PayPal can still charge it. If the status
+     * can't be read, the box stays and says so.
+     */
+    const renewing = !result.manual && (result.status === 'ACTIVE' || result.status === 'SUSPENDED');
+    box.hidden = !MEMBERSHIPS_OPEN && !cancelled && result.state === 'ready' && !result.active && !renewing;
+    if (box.hidden) return;
+
     box.append(el('p', 'pf-label', 'MEMBRESÍA'));
 
     if (cancelled) {
@@ -226,21 +236,23 @@ function renderMembership(result, { cancelled = false } = {}) {
     if (details.childElementCount) box.append(details);
 
     const actions = el('div', 'pf-membership-actions');
-    const cta = el('a', result.active ? 'pf-link' : 'pf-cta', result.active ? 'VER PLANES' : 'SUSCRIBITE');
-    cta.href = '/suscripcion';
-    actions.append(cta);
+    if (MEMBERSHIPS_OPEN) {
+        const cta = el('a', result.active ? 'pf-link' : 'pf-cta', result.active ? 'VER PLANES' : 'SUSCRIBITE');
+        cta.href = '/suscripcion';
+        actions.append(cta);
+    }
 
     // Only a renewing membership can be cancelled (PayPal ACTIVE/SUSPENDED);
     // a cancelled one already shows "ACTIVA HASTA".
     // A membership granted by Inercia (manual) has nothing in PayPal to cancel.
-    if (result.active && !result.manual && (result.status === 'ACTIVE' || result.status === 'SUSPENDED')) {
+    if (renewing) {
         const cancel = el('button', 'pf-link pf-link--quiet', 'CANCELAR MEMBRESÍA');
         cancel.type = 'button';
         cancel.addEventListener('click', () => showCancelConfirm(box, result));
         actions.append(cancel);
     }
 
-    box.append(actions);
+    if (actions.childElementCount) box.append(actions);
 }
 
 /*
@@ -871,6 +883,7 @@ export function openProfile(user) {
 
     // Reset every section so one account's data never lingers for another.
     renderIdentity(identityFromUser(user));
+    slot('membership').hidden = !MEMBERSHIPS_OPEN; // shown once we know they have one
     slot('membership').replaceChildren(el('p', 'pf-label', 'MEMBRESÍA'), stateBlock('loading', 'CARGANDO…'));
     ['reservations', 'records', 'results', 'events'].forEach((name) => {
         sectionBody(name).replaceChildren(stateBlock('loading', 'CARGANDO…'));

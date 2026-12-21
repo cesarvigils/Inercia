@@ -24,11 +24,14 @@
  * Response 200: { approveUrl, planId }
  * 409 when there's no active PayPal membership to upgrade (none, cancelled,
  * or one granted by hand without a PayPal subscription).
+ *
+ * 403 while memberships are paused (MEMBERSHIPS_OPEN in lib/features.js).
  */
 
 import { method, json, fail, requireUser, rateLimit } from '../_lib/http.js';
 import { paypalRequest, assertPaypalEnabled } from '../_lib/paypal.js';
 import { bad } from '../_lib/reservations.js';
+import { MEMBERSHIPS_OPEN } from '../../lib/features.js';
 import { membershipPlanIds, getMembership } from '../_lib/membership.js';
 import { getPlan, MEMBERSHIP_TIERS } from '../_lib/membership-plans.js';
 
@@ -44,6 +47,8 @@ function returnUrls() {
 export default async function handler(req, res) {
     try {
         if (!method(req, res, ['POST'])) return;
+
+        if (!MEMBERSHIPS_OPEN) throw bad('Por ahora no estamos ofreciendo membresías nuevas.', 403);
 
         const user = await requireUser(req);
 

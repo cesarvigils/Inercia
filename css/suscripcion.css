@@ -309,6 +309,16 @@
     transition: background 0.2s ease, transform 0.2s ease, opacity 0.2s ease;
 }
 
+/* RESERVAR AHORA, on the page while memberships are paused. */
+.sub-cta--reserve {
+    display: inline-block;
+    width: auto;
+    margin-top: 24px;
+    padding-inline: 32px;
+
+    text-decoration: none;
+}
+
 .sub-cta:hover:not(:disabled) {
     background: #ff9d22;
     transform: translateY(-1px);

@@ -81,6 +81,9 @@ function render(tier, { animate = false } = {}) {
 let requestId = 0;
 
 onAuthStateChanged(auth, async (user) => {
+    // Memberships paused (lib/features.js): the menus have no such link.
+    if (!targets().length) return;
+
     const id = ++requestId;
 
     if (!user) {

@@ -131,6 +131,10 @@ mock.module('../api/_lib/firebase-admin.js', mockFirebaseAdmin(fake, {
   }
 }));
 
+// These cover the sign-up flow itself, so memberships are open here whatever
+// lib/features.js says today; tests/memberships-paused.test.mjs covers the rest.
+mock.module('../lib/features.js', { namedExports: { MEMBERSHIPS_OPEN: true } });
+
 const { default: statusHandler } = await import('../api/subscription/status.js');
 const { default: createHandler } = await import('../api/subscription/create.js');
 const { default: activateHandler } = await import('../api/subscription/activate.js');

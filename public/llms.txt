@@ -12,7 +12,7 @@ Inercia también se conoce como "Simuladores Inercia" o "Inercia HN". Sitio ofic
 - Horario (hora de Honduras): martes a viernes de 2:00 p. m. a 9:00 p. m.; sábado y domingo de 12:00 p. m. a 9:00 p. m.; lunes cerrado.
 - Precios por hora y por simulador: Standard L 200, Premium L 400 (lempiras).
 - Martes: 50% de descuento. Las ofertas no se suman; siempre se aplica la que más le ahorra al cliente.
-- Moneda: lempiras (HNL). Pago por transferencia bancaria (BAC) o PayPal; con una membresía activa también en efectivo.
+- Moneda: lempiras (HNL). Pago por transferencia bancaria (BAC) o PayPal.
 
 ## Cómo reservar
 
@@ -23,18 +23,9 @@ Inercia también se conoce como "Simuladores Inercia" o "Inercia HN". Sitio ofic
 
 Para cambiar la fecha u hora, o cancelar, se pide desde "Mi cuenta" en el sitio; el equipo revisa y aprueba cada solicitud.
 
-## Membresías
-
-Planes mensual, trimestral o anual en https://inerciahn.com/suscripcion (precios actuales en esa página). El cobro es automático con PayPal. Con una membresía activa podés pagar tus reservas en efectivo.
-
-- Gold: 10% de descuento y 4 horas gratis al mes en simuladores Standard. Kit: termo y camiseta.
-- Platino: 15% de descuento y 12 horas gratis al mes. Kit: termo y camiseta.
-- Zafiro: 20% de descuento y 20 horas gratis al mes. Kit: termo, camiseta y guantes.
-
 ## Páginas
 
 - [Inicio](https://inerciahn.com/): presentación de Inercia.
 - [Reservas](https://inerciahn.com/reservas): disponibilidad en vivo, precios y reserva en línea.
-- [Membresías](https://inerciahn.com/suscripcion): planes Gold, Platino y Zafiro.
 - [Standings](https://inerciahn.com/standings): tiempos de vuelta y clasificación por categoría.
 - [Contacto](https://inerciahn.com/contacto): WhatsApp, Instagram, horario y mapa.

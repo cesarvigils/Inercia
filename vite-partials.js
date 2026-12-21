@@ -6,12 +6,30 @@
  * and `vite build`. Used so the header/menu/nav, footer and background
  * video live in one file instead of being copy-pasted into every page.
  * Partials' own leading <!-- comments --> are kept; they're harmless.
+ *
+ * Also keeps or drops blocks by feature switch (lib/features.js):
+ *   <!-- @if memberships --> ... <!-- @endif -->
+ *   <!-- @if !memberships --> ... <!-- @endif -->
+ * They can't be nested.
  */
 
 import fs from 'node:fs';
 import path from 'node:path';
+import { MEMBERSHIPS_OPEN } from './lib/features.js';
 
 const MARKER = /<!--\s*@partial\s+([\w-]+)\s*-->/g;
+const CONDITION = /<!--\s*@if\s+(!?)([\w-]+)\s*-->([\s\S]*?)<!--\s*@endif\s*-->/g;
+
+const FEATURES = { memberships: MEMBERSHIPS_OPEN };
+
+export function renderConditions(html, features = FEATURES) {
+    return html.replace(CONDITION, (_match, not, name, content) => {
+        if (!Object.hasOwn(features, name)) {
+            throw new Error(`[partials] No existe la opción "${name}"`);
+        }
+        return features[name] === !not ? content : '';
+    });
+}
 
 export function renderPartials(html, dir, seen = []) {
     return html.replace(MARKER, (_match, name) => {
@@ -34,7 +52,7 @@ export default function partials({ dir }) {
         name: 'inercia-partials',
         transformIndexHtml: {
             order: 'pre',
-            handler: (html) => renderPartials(html, dir)
+            handler: (html) => renderConditions(renderPartials(html, dir))
         },
         handleHotUpdate({ file, server }) {
             if (path.resolve(file).startsWith(path.resolve(dir))) {

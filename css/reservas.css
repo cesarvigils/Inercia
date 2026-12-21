@@ -2227,6 +2227,10 @@ body {
    CASH PAYMENT - SUBSCRIPTION LOCKED
    ========================================================= */
 
+.payment-option[hidden] {
+    display: none;
+}
+
 .payment-option-disabled {
     cursor: not-allowed;
     user-select: none;
