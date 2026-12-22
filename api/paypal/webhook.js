@@ -37,6 +37,7 @@ import { method, json } from '../_lib/http.js';
 import { adminDb } from '../_lib/firebase-admin.js';
 import { verifyPaypalWebhook } from '../_lib/paypal.js';
 import { syncSubscription } from '../_lib/membership.js';
+import { settlePaypalPayment } from '../_lib/paypal-reservation.js';
 
 // Which subscription an event is about. BILLING.SUBSCRIPTION.* events carry
 // the subscription itself; a renewal payment (PAYMENT.SALE.COMPLETED)
@@ -50,16 +51,16 @@ function subscriptionIdFor(event) {
 
 // Reservations don't store PayPal's capture id until after our own
 // capture-order flow runs, so incoming webhooks match by the order id
-// that was stored back in api/paypal/create-order.js.
+// that was stored back in api/paypal/create-order.js. An adopted order
+// (capture-order.js) is on two reservations: the live one goes first.
 async function findReservationByOrderId(orderId) {
     if (!orderId) return null;
     const snapshot = await adminDb
         .collection('reservations')
         .where('payment.paypalOrderId', '==', orderId)
-        .limit(1)
         .get();
-    if (snapshot.empty) return null;
-    return snapshot.docs[0];
+    const rank = (doc) => ['approved', 'payment_pending'].indexOf(doc.data().status);
+    return snapshot.docs.sort((a, b) => (rank(a) >= 0 ? rank(a) : 9) - (rank(b) >= 0 ? rank(b) : 9))[0] || null;
 }
 
 export default async function handler(req, res) {
@@ -98,30 +99,17 @@ export default async function handler(req, res) {
             const orderId = capture?.supplementary_data?.related_ids?.order_id;
             const doc = await findReservationByOrderId(orderId);
 
-            if (doc) {
-                const reservation = doc.data();
-                const expected = Number(reservation.payment?.amountUSD || 0).toFixed(2);
-                const actual = Number(capture.amount?.value || 0).toFixed(2);
-
-                if (
-                    reservation.status === 'payment_pending' &&
-                    capture.status === 'COMPLETED' &&
-                    capture.amount?.currency_code === 'USD' &&
-                    expected === actual
-                ) {
-                    await doc.ref.update({
-                        status: 'approved',
-                        'confirmation.status': 'approved',
-                        'confirmation.approvedAt': FieldValue.serverTimestamp(),
-                        'confirmation.approvedBy': 'paypal_webhook',
-                        'confirmation.whatsapp.approvedStatus': 'pending',
-                        'confirmation.whatsapp.pdfStatus': 'pending',
-                        'payment.status': 'paid',
-                        'payment.paypalCaptureId': capture.id,
-                        'payment.paidAt': FieldValue.serverTimestamp(),
-                        updatedAt: FieldValue.serverTimestamp()
-                    });
-                }
+            // Whatever state the reservation is in: it's approved, or the
+            // money goes back (settlePaypalPayment).
+            if (doc && capture.status === 'COMPLETED') {
+                const { state } = await settlePaypalPayment({
+                    reservationRef: adminDb.doc(`reservations/${doc.id}`),
+                    orderID: orderId,
+                    capture,
+                    approvedBy: 'paypal_webhook'
+                });
+                // 500: PayPal sends the event again and the refund is retried.
+                if (state === 'refund_failed') throw new Error(`Reembolso pendiente: ${doc.id}`);
             }
         }
 

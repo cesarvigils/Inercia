@@ -28,6 +28,7 @@ export const EVENTS_SHEET = 'Eventos';
 const RANGE = `'${EVENTS_SHEET}'!A2:B15`;
 const MAX_EVENTS = 14;
 const ROLL_TO_NEXT_YEAR_DAYS = 90;
+const ROLL_TO_LAST_YEAR_DAYS = 330;
 
 // Google Sheets serial dates count days from 1899-12-30.
 const SHEETS_EPOCH_MS = Date.UTC(1899, 11, 30);
@@ -67,6 +68,10 @@ export function parseSheetDate(value, today = todayInHonduras()) {
         const thisYear = validDate(year, +match[1], +match[2]);
         if (thisYear && daysBetween(thisYear, today) > ROLL_TO_NEXT_YEAR_DAYS) {
             return validDate(year + 1, +match[1], +match[2]);
+        }
+        // Early January: a leftover "12/28" is last month's, not next December's.
+        if (thisYear && daysBetween(today, thisYear) > ROLL_TO_LAST_YEAR_DAYS) {
+            return validDate(year - 1, +match[1], +match[2]);
         }
         return thisYear;
     }

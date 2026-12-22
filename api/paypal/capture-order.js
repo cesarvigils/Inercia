@@ -3,24 +3,24 @@
  *
  * Called by the frontend right after the buyer approves the PayPal order
  * in the popup (PayPal Buttons onApprove). This is the step that actually
- * takes the buyer's money: it calls PayPal's "capture" endpoint, verifies
- * the captured amount/currency matches what the reservation expects
- * (protects against a tampered or stale order on the client), and if
- * everything checks out, flips the reservation to 'approved' inside a
- * Firestore transaction (re-reading the doc first, in case it changed —
- * e.g. was already captured by a retried request or by the webhook in
- * api/paypal/webhook.js, which can race with this endpoint).
+ * takes the buyer's money. Three steps, all in api/_lib/paypal-reservation.js:
+ *   1. beginPaypalCapture: is the slot still theirs? The checkout holds it for
+ *      15 minutes; if someone else booked it since, nothing is charged.
+ *   2. PayPal's "capture" endpoint.
+ *   3. settlePaypalPayment: approves the booking, or refunds the payment if
+ *      the booking can't stand. The webhook (api/paypal/webhook.js) does this
+ *      step too and can race with this endpoint; either order works.
  *
  * Body: { reservationId: string, orderID: string }  (orderID is PayPal's
  * order id, expected to already be saved on the reservation document by
  * api/paypal/create-order.js).
  */
 
-import { FieldValue } from 'firebase-admin/firestore';
 import { method, json, fail, requireUser, rateLimit } from '../_lib/http.js';
 import { adminDb } from '../_lib/firebase-admin.js';
 import { bad } from '../_lib/reservations.js';
 import { paypalRequest } from '../_lib/paypal.js';
+import { beginPaypalCapture, endPaypalCapture, settlePaypalPayment } from '../_lib/paypal-reservation.js';
 
 // Digs the actual capture record out of PayPal's nested order response shape.
 function captureFromOrder(order) {
@@ -99,55 +99,47 @@ export default async function handler(req, res) {
             console.warn('[PAYPAL ORDER ADOPTED]', { reservationId, orderID, from: prior.docs[0].id });
         }
 
-        const order = await paypalRequest(`/v2/checkout/orders/${encodeURIComponent(orderID)}/capture`, {
-            method: 'POST',
-            headers: {
-                'PayPal-Request-Id': `capture-${reservationId}-${orderID}`
-            },
-            body: '{}'
-        });
+        // Before any money moves: the slot is still this customer's.
+        await beginPaypalCapture(reservationRef, orderID);
 
-        const capture = captureFromOrder(order);
-        if (order.status !== 'COMPLETED' || !capture || capture.status !== 'COMPLETED') {
-            throw bad('PayPal todavía no confirmó el pago.', 409);
-        }
-
-        const expectedValue = Number(reservation.payment?.amountUSD || 0).toFixed(2);
-        const actualValue = Number(capture.amount?.value || 0).toFixed(2);
-        const currency = capture.amount?.currency_code;
-
-        if (currency !== 'USD' || actualValue !== expectedValue) {
-            console.error('[PAYPAL AMOUNT MISMATCH]', { expectedValue, actualValue, currency });
-            throw bad('El monto confirmado por PayPal no coincide con la reserva.', 409);
-        }
-
-        await adminDb.runTransaction(async (transaction) => {
-            const freshSnapshot = await transaction.get(reservationRef);
-            if (!freshSnapshot.exists) throw bad('La reserva ya no existe.', 404);
-
-            const fresh = freshSnapshot.data();
-            if (fresh.status === 'approved') return;
-            if (fresh.status !== 'payment_pending') {
-                throw bad(`La reserva ya está ${fresh.status}.`, 409);
-            }
-
-            transaction.update(reservationRef, {
-                status: 'approved',
-                'confirmation.status': 'approved',
-                'confirmation.approvedAt': FieldValue.serverTimestamp(),
-                'confirmation.approvedBy': 'paypal',
-                'confirmation.whatsapp.approvedStatus': 'pending',
-                'confirmation.whatsapp.pdfStatus': 'pending',
-                'payment.status': 'paid',
-                'payment.paypalOrderStatus': order.status,
-                'payment.paypalCaptureId': capture.id,
-                // The order actually paid (differs from the stored one when adopted above).
-                'payment.paypalOrderId': orderID,
-                ...(adoptedOrder ? { 'payment.adoptedFromEarlierOrder': true } : {}),
-                'payment.paidAt': FieldValue.serverTimestamp(),
-                updatedAt: FieldValue.serverTimestamp()
+        let order;
+        let capture;
+        try {
+            order = await paypalRequest(`/v2/checkout/orders/${encodeURIComponent(orderID)}/capture`, {
+                method: 'POST',
+                headers: {
+                    'PayPal-Request-Id': `capture-${reservationId}-${orderID}`
+                },
+                body: '{}'
             });
+
+            capture = captureFromOrder(order);
+            if (order.status !== 'COMPLETED' || !capture || capture.status !== 'COMPLETED') {
+                throw bad('PayPal todavía no confirmó el pago.', 409);
+            }
+        } catch (error) {
+            // If PayPal did take it and only the answer was lost, its webhook
+            // settles the payment.
+            await endPaypalCapture(reservationRef, reservation.payment?.paypalOrderId)
+                .catch((cleanupError) => console.error('[PAYPAL CAPTURE CLEANUP]', cleanupError));
+            throw error;
+        }
+
+        const { state } = await settlePaypalPayment({
+            reservationRef,
+            orderID,
+            orderStatus: order.status,
+            capture,
+            approvedBy: 'paypal',
+            adopted: adoptedOrder
         });
+
+        if (state === 'refunded') {
+            throw bad('Ese horario ya no está disponible. Te devolvimos el pago completo; puede tardar unos días en verse en tu cuenta.', 409);
+        }
+        if (state !== 'approved') {
+            throw bad(`Recibimos tu pago, pero no pudimos confirmar la reserva ${reservation.code}. Escribinos por WhatsApp y lo resolvemos.`, 409);
+        }
 
         return json(res, 200, {
             ok: true,
@@ -155,7 +147,7 @@ export default async function handler(req, res) {
             code: reservation.code,
             captureId: capture.id,
             totalHNL: reservation.pricing?.total,
-            amountUSD: actualValue,
+            amountUSD: Number(capture.amount.value).toFixed(2),
             currency: 'USD',
             date: reservation.date,
             time: reservation.time,

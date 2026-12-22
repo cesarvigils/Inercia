@@ -114,7 +114,9 @@ export default async function handler(req, res) {
         });
     } catch (error) {
         const body = req.body || {};
-        await recordPaypalFailure({
+        // Only signed-in customers: anyone can call this URL, and every record
+        // is a Firestore write.
+        if (uid) await recordPaypalFailure({
             uid,
             stage: 'create-order',
             message: error?.message,

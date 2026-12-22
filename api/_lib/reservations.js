@@ -231,6 +231,18 @@ export function isLockActive(snapshot){
 }
 
 /*
+ * PayPal is taking the money for this checkout right now
+ * (beginPaypalCapture in api/_lib/paypal-reservation.js): it can't be
+ * cancelled or replaced until that ends. The limit is a safety net for a
+ * function that died halfway.
+ */
+const CAPTURE_WINDOW_MS = 2 * 60_000;
+export function isCapturing(reservation, now = Date.now()){
+  const since = Number(reservation?.payment?.capturingAtMs || 0);
+  return since > 0 && now - since < CAPTURE_WINDOW_MS;
+}
+
+/*
  * Reservation statuses that still own their slots. Anything else
  * (cancelled, rejected, expired, payment_failed, ...) or a reservation doc
  * that no longer exists means the lock pointing at it is an orphan: some
@@ -275,7 +287,7 @@ export async function findBlockingLocks(lockSnapshots, { getAll, uid = null }){
     if (!reservation || !LIVE_RESERVATION_STATUSES.has(reservation.status)) continue;
     if (reservation.status === 'payment_pending') {
       if (!isLockActive(lock)) continue;
-      if (uid && reservation.uid === uid) { ownPendingIds.add(reservationId); continue; }
+      if (uid && reservation.uid === uid && !isCapturing(reservation)) { ownPendingIds.add(reservationId); continue; }
     }
     blocking.push(lock);
   }
@@ -344,13 +356,24 @@ export function addDays(dateStr, days){ const [y,m,d]=dateStr.split('-').map(Num
 export function localParts(date=new Date()) { const p=new Intl.DateTimeFormat('en-CA',{timeZone:TZ,year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23',weekday:'short'}).formatToParts(date); const o=Object.fromEntries(p.map(x=>[x.type,x.value])); return { date:`${o.year}-${o.month}-${o.day}`, minutes:+o.hour*60 + +o.minute, weekday:['Sun','Mon','Tue','Wed','Thu','Fri','Sat'].indexOf(o.weekday) }; }
 export function dateDay(dateStr){ const [y,m,d]=dateStr.split('-').map(Number); return new Date(Date.UTC(y,m-1,d,12)).getUTCDay(); }
 function dateDiff(a,b){ const [ay,am,ad]=a.split('-').map(Number),[by,bm,bd]=b.split('-').map(Number); return Math.round((Date.UTC(by,bm-1,bd)-Date.UTC(ay,am-1,ad))/86400000); }
+export function isRealDate(date){ return /^\d{4}-\d{2}-\d{2}$/.test(date) && addDays(date,0)===date; }
+
+/*
+ * Start times go in steps of slotMinutes from opening, like the ones the
+ * calendar offers. The lock ids are built from the start time, so 19:17 made
+ * ids that never matched the 19:00 booking's and both kept the same rig.
+ */
+export function assertSlotStart(start, hours, config){
+  if((start-hm(hours[0]))%config.slotMinutes!==0) throw bad('Elegí una de las horas de inicio disponibles.');
+}
 export function validateWhen(date,time,duration,config){
-  if(!/^\d{4}-\d{2}-\d{2}$/.test(date)||!/^\d{2}:\d{2}$/.test(time)) throw bad('Fecha u hora inválida.');
+  if(!isRealDate(date)||!/^([01]\d|2[0-3]):[0-5]\d$/.test(time)) throw bad('Fecha u hora inválida.');
   duration=Number(duration); if(!Number.isInteger(duration)||duration<config.minDurationHours||duration>config.maxDurationHours) throw bad(`La duración debe ser de ${config.minDurationHours} a ${config.maxDurationHours} horas.`);
   const now=localParts(); const dd=dateDiff(now.date,date); if(dd<0||dd>=config.bookingWindowDays) throw bad(`Solo podés reservar dentro de los próximos ${config.bookingWindowDays} días.`);
   const start=hm(time), end=start+duration*60; const hours=config.hours[dateDay(date)]; if(!hours) throw bad('Ese día no está abierto.');
   if(start<hm(hours[0])||end>hm(hours[1])) throw bad(`La reserva debe estar dentro del horario ${formatHourRange(hours[0], hours[1])}.`);
   const lead=dd*1440 + start-now.minutes; if(lead<config.minLeadMinutes) throw bad(`La reserva debe hacerse con al menos ${config.minLeadMinutes} minutos de anticipación.`);
+  assertSlotStart(start, hours, config);
   return { start, end, lead };
 }
 export function bad(message,status=400){ return Object.assign(new Error(message),{status,expose:true}); }

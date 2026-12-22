@@ -42,16 +42,7 @@
 
 import { getJson } from './api.js';
 import { loadIdentity } from './identity.js';
-
-// Same rule as the standings page (js/standings.js normalizeDriverName):
-// "Cesar Vigil (S)" in the sheet matches the account name "Cesar Vigil".
-export function normalizeDriverName(value) {
-    return String(value || '')
-        .trim()
-        .replace(/\s*\(S\)\s*$/i, '')
-        .trim()
-        .toLocaleLowerCase('es');
-}
+import { normalizeDriverName } from '../../lib/driver-name.js';
 
 /*
  * One request, GET /api/standings?scope=all: every tab in the lap-time

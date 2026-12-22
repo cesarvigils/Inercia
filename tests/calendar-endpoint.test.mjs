@@ -21,10 +21,10 @@ function weekdayOf(dateStr) {
   const [y, m, d] = dateStr.split('-').map(Number);
   return new Date(Date.UTC(y, m - 1, d, 12)).getUTCDay();
 }
-// Guaranteed-open weekday within the (7-day) booking window — picking an
+// Guaranteed-open weekday within the (10-day) booking window — picking an
 // arbitrary fixed offset would occasionally land this whole file's test
 // date on the closed Monday.
-function nextDateOnWeekday(weekday, withinDays = 6) {
+function nextDateOnWeekday(weekday, withinDays = 7) {
   for (let i = 1; i <= withinDays; i += 1) {
     const candidate = addDaysISO(i);
     if (weekdayOf(candidate) === weekday) return candidate;

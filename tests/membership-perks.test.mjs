@@ -334,7 +334,9 @@ test('reserva real: una membresía dada en el panel da sus beneficios hasta que 
 
 /* --------------------------- promociones --------------------------- */
 
-const transfer = (uid) => ({ payment: 'transferencia', proofPath: `reservation-proofs/${uid}/x.png` });
+// Cada reserva con su propio comprobante, como en la página.
+let proofNumber = 0;
+const transfer = (uid) => ({ payment: 'transferencia', proofPath: `reservation-proofs/${uid}/${proofNumber += 1}.png` });
 
 test('reserva real: una promoción del día se cobra sola y queda registrada', async () => {
   fake.setDocs('reservations', []);

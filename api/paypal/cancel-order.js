@@ -51,7 +51,12 @@ export default async function handler(req, res) {
         const clientReason = req.body?.reason === 'payment_failed' ? 'payment_failed' : 'cancelled';
         const clientError = String(req.body?.detail || '').slice(0, 300) || null;
 
-        await releasePaypalReservation(reservationId, 'cancelled', { clientReason, clientError });
+        const status = await releasePaypalReservation(reservationId, 'cancelled', { clientReason, clientError });
+
+        if (status === 'capturing') {
+            throw bad('PayPal está confirmando tu pago. Esperá un momento y revisá MIS RESERVAS.', 409);
+        }
+        if (status !== 'cancelled') return json(res, 200, { ok: true, status });
 
         if (clientReason === 'payment_failed') {
             await recordPaypalFailure({

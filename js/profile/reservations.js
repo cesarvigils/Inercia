@@ -72,8 +72,14 @@ function toMinutes(time) {
     return (h || 0) * 60 + (m || 0);
 }
 
+/* `payment` is a plain string for transfer / cash bookings made on the site,
+   and { method, ... } for PayPal and the ones made in the panel. */
+function paymentMethodOf(raw) {
+    return (typeof raw.payment === 'string' ? raw.payment : raw.payment?.method) || null;
+}
+
 function statusOf(raw) {
-    const method = raw.payment?.method || null;
+    const method = paymentMethodOf(raw);
 
     switch (raw.status) {
         case 'approved':
@@ -118,7 +124,7 @@ function normalize(raw) {
         standard: rigs.filter((rig) => rig.type === 'standard').length,
         premium: rigs.filter((rig) => rig.type === 'premium').length,
         total: Number.isFinite(total) ? total : null,
-        paymentMethod: raw.payment?.method || null,
+        paymentMethod: paymentMethodOf(raw),
         status: statusOf(raw),
         code: raw.code || '',
         rawStatus: raw.status || '',

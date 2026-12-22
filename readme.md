@@ -154,7 +154,7 @@ El sistema bloquea cualquier reserva que tenga conflicto con ese intervalo.
 | Tipo | Tarifa base |
 | :--- | ---: |
 | Standard | L 200 / hora |
-| Premium | L 350 / hora |
+| Premium | L 400 / hora |
 
 Los precios pueden modificarse desde el panel administrativo.
 

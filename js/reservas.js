@@ -2761,6 +2761,8 @@ function summary() {
             : `${money(0)}${isvSuffix()}`
     );
 
+    updatePaymentAccess();
+
     /*
      * js/paypal-checkout.js muestra el mismo total junto al botón de
      * PayPal. Antes solo se actualizaba al cambiar fecha/hora o al tocar
@@ -3238,7 +3240,7 @@ document
                         )?.value;
 if (
     payment === 'efectivo' &&
-    paymentAccess.efectivo !== true
+    !cashAllowed()
 ) {
 
     message(
@@ -3256,6 +3258,17 @@ if (
             );
         }
     );
+
+/* Una reserva que quedó en L 0 (p. ej. un código del 100%). */
+function isFreeBooking() {
+    const { base, total } = localPricing();
+    return base > 0 && total <= 0;
+}
+
+/* EFECTIVO: para miembros, o para confirmar una reserva sin costo. */
+function cashAllowed() {
+    return paymentAccess.efectivo === true || isFreeBooking();
+}
 
 function updatePaymentAccess() {
 
@@ -3279,12 +3292,17 @@ function updatePaymentAccess() {
 
 
     const cashEnabled =
-        paymentAccess.efectivo ===
-        true;
+        cashAllowed();
 
 
     cashInput.disabled =
         !cashEnabled;
+
+    // Dejó de ser gratis: EFECTIVO no puede quedar elegido.
+    if (!cashEnabled && cashInput.checked) {
+        cashInput.checked = false;
+        cashInput.dispatchEvent(new Event('change', { bubbles: true }));
+    }
 
     // Con las membresías en pausa, solo la ven quienes ya son miembros.
     cashOption.hidden =
@@ -3327,7 +3345,9 @@ function updatePaymentAccess() {
         if (description) {
 
             description.textContent =
-                'Pagá al llegar a Inercia';
+                isFreeBooking()
+                    ? 'Tu reserva no tiene costo'
+                    : 'Pagá al llegar a Inercia';
         }
 
     } else {
@@ -3508,6 +3528,64 @@ form
 
             try {
 
+                /* =================================================
+                   CUSTOMER
+                   ================================================= */
+
+                /*
+                 * Al registrarse, Firebase avisa que hay sesión antes de que
+                 * js/auth.js termine de guardar el nombre y el teléfono, así
+                 * que el perfil leído en ese momento está incompleto: se
+                 * vuelve a leer. Va antes de subir el comprobante.
+                 */
+                if (
+                    !currentProfile?.name ||
+                    !currentProfile?.phoneNumber
+                ) {
+                    await profile(currentUser);
+                }
+
+                if (
+                    !currentProfile
+                ) {
+
+                    throw new Error(
+                        'No se pudieron cargar los datos de tu cuenta.'
+                    );
+                }
+
+
+                if (
+                    !currentProfile.name
+                ) {
+
+                    throw new Error(
+                        'Tu cuenta no tiene un nombre registrado.'
+                    );
+                }
+
+
+                if (
+                    !currentProfile.email
+                ) {
+
+                    throw new Error(
+                        'Tu cuenta no tiene un correo registrado.'
+                    );
+                }
+
+
+                if (
+                    !currentProfile
+                        .phoneNumber
+                ) {
+
+                    throw new Error(
+                        'Tu cuenta no tiene un número de teléfono registrado.'
+                    );
+                }
+
+
                 let proofPath =
                     null;
 
@@ -3617,51 +3695,6 @@ form
                     console.log(
                         '[RESERVAS] Comprobante subido:',
                         proofPath
-                    );
-                }
-
-
-                /* =================================================
-                   CUSTOMER
-                   ================================================= */
-
-                if (
-                    !currentProfile
-                ) {
-
-                    throw new Error(
-                        'No se pudieron cargar los datos de tu cuenta.'
-                    );
-                }
-
-
-                if (
-                    !currentProfile.name
-                ) {
-
-                    throw new Error(
-                        'Tu cuenta no tiene un nombre registrado.'
-                    );
-                }
-
-
-                if (
-                    !currentProfile.email
-                ) {
-
-                    throw new Error(
-                        'Tu cuenta no tiene un correo registrado.'
-                    );
-                }
-
-
-                if (
-                    !currentProfile
-                        .phoneNumber
-                ) {
-
-                    throw new Error(
-                        'Tu cuenta no tiene un número de teléfono registrado.'
                     );
                 }
 
@@ -3801,10 +3834,11 @@ form
             `Te notificaremos por WhatsApp cuando sea aprobada.`
         )
         : (
-            `Reserva ${code} creada y pagada correctamente.\n\n` +
-            `Estado: APROBADA\n` +
-            `Total: ${totalLabel(total)}\n\n` +
-            `Recibirás tu confirmación por WhatsApp.`
+            `Reserva ${code} creada correctamente.\n\n` +
+            `Estado: PENDIENTE\n` +
+            `Total: ${totalLabel(total)}` +
+            `${Number(total) > 0 ? ' (pagás al llegar)' : ''}\n\n` +
+            `Te notificaremos por WhatsApp cuando sea aprobada.`
         );
 
 
@@ -3849,9 +3883,7 @@ form
                     successMessage,
                     {
                         title:
-                            payment === 'transferencia'
-                                ? 'RESERVA ENVIADA'
-                                : 'RESERVA CONFIRMADA',
+                            'RESERVA ENVIADA',
 
                         autoCloseMs:
                             0,

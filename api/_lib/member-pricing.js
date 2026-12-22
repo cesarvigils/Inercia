@@ -102,11 +102,18 @@ export async function assertFreeHours(transaction, { uid, pricing, booking }) {
 }
 
 /*
- * Una reserva que queda en L 0 con las horas gratis no pasa por PayPal ni
- * necesita comprobante: se reserva con "Pago en el local".
+ * Una reserva que queda en L 0 (horas gratis o una promoción del 100%) no
+ * pasa por PayPal ni necesita comprobante: se confirma con EFECTIVO. Si hay
+ * algo que pagar, EFECTIVO es solo para miembros.
  */
-export function assertPayable(pricing, payment) {
-    if (pricing?.membershipApplied && Number(pricing.total) <= 0 && payment !== 'efectivo') {
-        throw bad('Con tus horas gratis esta reserva no tiene costo. Elegí EFECTIVO (pago en el local) para confirmarla.');
+export function assertPayable(pricing, payment, { member = false } = {}) {
+    const free = Number(pricing?.total) <= 0;
+    if (free && payment !== 'efectivo') {
+        throw bad(pricing.membershipApplied
+            ? 'Con tus horas gratis esta reserva no tiene costo. Elegí EFECTIVO (pago en el local) para confirmarla.'
+            : 'Esta reserva no tiene costo. Elegí EFECTIVO para confirmarla.');
+    }
+    if (!free && payment === 'efectivo' && !member) {
+        throw bad('El pago en efectivo está disponible únicamente para miembros con una suscripción activa.', 403);
     }
 }

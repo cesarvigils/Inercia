@@ -23,14 +23,13 @@
  */
 
 import { adminDb } from './firebase-admin.js';
-import { addDays, bad, dateDay, getConfig, hm, localParts } from './reservations.js';
+import { addDays, assertSlotStart, bad, dateDay, getConfig, hm, isRealDate, localParts } from './reservations.js';
 import { formatHourRange } from '../../lib/time.js';
 
 export const CHANGE_TYPES = Object.freeze(['reschedule', 'cancel']);
 export const CHANGEABLE_STATUSES = Object.freeze(['pending', 'approved']);
 export const NOTE_MAX = 300;
 
-const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 const TIME_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
 
 function startsAt(reservation) {
@@ -73,7 +72,7 @@ export function validateChangeRequest(body, reservation, { uid, now, config }) {
 
     const date = String(body?.date || '');
     const time = String(body?.time || '');
-    if (!DATE_RE.test(date) || !TIME_RE.test(time)) {
+    if (!isRealDate(date) || !TIME_RE.test(time)) {
         throw bad('Elegí la fecha y la hora nuevas.');
     }
 
@@ -95,6 +94,7 @@ export function validateChangeRequest(body, reservation, { uid, now, config }) {
         throw bad(`Ese día abrimos de ${formatHourRange(hours[0], hours[1]).replace(' – ', ' a ')}: la sesión tiene que entrar en ese horario.`);
     }
 
+    assertSlotStart(start, hours, { slotMinutes: Number(config.slotMinutes) || 30 });
     if (date === now.date && start <= now.minutes) {
         throw bad('Esa hora ya pasó.');
     }

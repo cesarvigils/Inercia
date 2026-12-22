@@ -17,7 +17,7 @@ Inercia también se conoce como "Simuladores Inercia" o "Inercia HN". Sitio ofic
 ## Cómo reservar
 
 1. Entrá a https://inerciahn.com/reservas e iniciá sesión.
-2. Elegí fecha (hasta 7 días adelante), hora de inicio y duración.
+2. Elegí fecha (hasta 10 días adelante), hora de inicio y duración.
 3. Elegí cuántos simuladores Standard y Premium querés.
 4. Pagá con PayPal (la reserva se confirma al instante) o por transferencia (subís el comprobante y el equipo la confirma).
 

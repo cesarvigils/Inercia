@@ -42,7 +42,7 @@ function nextDateOnWeekday(weekday, withinDays = 14) {
 }
 
 const config = {
-  bookingWindowDays: 7,
+  bookingWindowDays: 10,
   minLeadMinutes: 30,
   minDurationHours: 1,
   maxDurationHours: 8,
@@ -60,7 +60,7 @@ const config = {
 test('validateWhen: accepts a well-formed booking inside hours/window/lead time', () => {
   // A guaranteed-open weekday (not the closed Monday) within the window,
   // rather than an arbitrary offset that could land on a closed day.
-  const date = nextDateOnWeekday(2, 6);
+  const date = nextDateOnWeekday(2, 7);
   const day = dateDay(date);
   const [openTime] = config.hours[day];
   const start = hm(openTime) + 60; // an hour after opening, safely inside the window
@@ -87,7 +87,7 @@ test('validateWhen: rejects a booking outside the configured window', () => {
 });
 
 test('validateWhen: rejects a time outside that day\'s opening hours', () => {
-  const date = nextDateOnWeekday(2, 6);
+  const date = nextDateOnWeekday(2, 7);
   const day = dateDay(date);
   const [, closeTime] = config.hours[day];
   const closeMinutes = hm(closeTime);

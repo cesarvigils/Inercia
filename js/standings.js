@@ -30,6 +30,8 @@ import {
     onAuthStateChanged
 } from 'firebase/auth';
 
+import { normalizeDriverName } from '../lib/driver-name.js';
+
 let standingsUserName = null;
 let currentStandingsRows = [];
 
@@ -397,31 +399,6 @@ function showError(message) {
     leaderboardEl.appendChild(p);
   }
 }
-function normalizeDriverName(value) {
-
-    return String(value || '')
-        .trim()
-
-        /*
-         * Si el nombre del Sheets es:
-         *
-         * Cesar Vigil (S)
-         *
-         * para comparar usamos:
-         *
-         * Cesar Vigil
-         *
-         * pero NO modificamos el nombre real.
-         */
-        .replace(
-            /\s*\(S\)\s*$/i,
-            ''
-        )
-
-        .trim()
-        .toLocaleLowerCase('es');
-}
-
 /* Signed-in user or the data changed: refresh MI TIEMPO + the highlight. */
 function updateMyTime() {
     highlightMyRow();

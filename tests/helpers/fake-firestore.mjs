@@ -21,6 +21,26 @@ export function createFakeFirestore(seed = {}) {
     else docs[index] = next;
   }
 
+  // Like the real update(): dotted paths change one nested field, a plain
+  // key replaces the whole field, and the document must exist.
+  function update(collection, id, data) {
+    const docs = store[collection] || [];
+    const index = docs.findIndex((d) => d.id === id);
+    if (index === -1) throw new Error(`fake-firestore: ${collection}/${id} does not exist`);
+    const next = { ...docs[index] };
+    for (const [path, value] of Object.entries(data)) {
+      const keys = path.split('.');
+      let target = next;
+      while (keys.length > 1) {
+        const key = keys.shift();
+        target[key] = target[key] && typeof target[key] === 'object' ? { ...target[key] } : {};
+        target = target[key];
+      }
+      target[keys[0]] = value;
+    }
+    docs[index] = next;
+  }
+
   function remove(collection, id) {
     store[collection] = (store[collection] || []).filter((d) => d.id !== id);
   }
@@ -47,6 +67,9 @@ export function createFakeFirestore(seed = {}) {
       },
       async create(data) {
         write(collection, id, data, { mustNotExist: true });
+      },
+      async update(data) {
+        update(collection, id, data);
       },
       async delete() {
         remove(collection, id);
@@ -112,6 +135,11 @@ export function createFakeFirestore(seed = {}) {
           }))
         };
       },
+      async add(data) {
+        const added = ref.doc();
+        await added.set(data);
+        return added;
+      },
       doc(id) {
         autoId += 1;
         return docRef(`${name}/${id || `auto-${autoId}`}`);
@@ -148,10 +176,9 @@ export function createFakeFirestore(seed = {}) {
           remove(collection, id);
           return transaction;
         },
-        // Shallow merge; dotted field paths are stored as literal keys.
         update: (ref, data) => {
           const [collection, id] = ref.path.split('/');
-          write(collection, id, data, { merge: true });
+          update(collection, id, data);
           return transaction;
         }
       };

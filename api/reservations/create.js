@@ -69,6 +69,7 @@ import {
 
 import { assertPayable } from '../_lib/member-pricing.js';
 import { assertDeal, priceForBooking } from '../_lib/booking-pricing.js';
+import { assertBookingLimit, assertProofUnused } from '../_lib/booking-limits.js';
 
 
 /* =========================================================
@@ -233,7 +234,7 @@ export default async function handler(req, res) {
         /*
          * FLUJO DE PAGO
          * transferencia = comprobante + verificación manual
-         * efectivo = solo con membresía activa, se paga al llegar
+         * efectivo = con membresía activa (se paga al llegar) o si el total es L 0
          * PayPal usa endpoints dedicados /api/paypal/*
          * WhatsApp se conectará después.
          */
@@ -253,17 +254,9 @@ export default async function handler(req, res) {
                 );
 
 
-            if (
-                !isMembershipActive(
-                    membership
-                )
-            ) {
-
-                throw bad(
-                    'El pago en efectivo está disponible únicamente para miembros con una suscripción activa.',
-                    403
-                );
-            }
+            // Sin membresía solo sirve si la reserva queda en L 0
+            // (assertPayable, más abajo, cuando ya se sabe el precio).
+            if (!isMembershipActive(membership)) membership = null;
         }
 
 
@@ -556,7 +549,7 @@ export default async function handler(req, res) {
                 membership: membership || undefined
             });
 
-        assertPayable(pricing, payment);
+        assertPayable(pricing, payment, { member: Boolean(membership) });
 
 
         /* =================================================
@@ -779,6 +772,15 @@ export default async function handler(req, res) {
                     transaction,
                     { uid: user.uid, pricing, booking, promotion }
                 );
+
+                await assertBookingLimit(
+                    transaction,
+                    { uid: user.uid, status: 'pending', booking }
+                );
+
+                if (proof) {
+                    await assertProofUnused(transaction, proof.path);
+                }
 
                 await claimSlots(
                     transaction,

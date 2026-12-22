@@ -16,9 +16,9 @@
  *     reservation date.
  *   - Old files with no reservation at all (upload succeeded, booking
  *     failed) are deleted too.
- *   - Reservations that pointed at a deleted file get `proof.deletedAt` set,
+ *   - Reservations that pointed at a deleted file get `paymentProof.deletedAt` set,
  *     so the admin panel can show "comprobante eliminado" instead of a broken
- *     link. `proof.path` is kept for the record.
+ *     link. `paymentProof.path` is kept for the record.
  */
 
 import { FieldValue } from 'firebase-admin/firestore';
@@ -41,7 +41,7 @@ async function pendingProofPaths() {
 
     return new Set(
         snapshot.docs
-            .map((doc) => doc.get('proof.path'))
+            .map((doc) => doc.get('paymentProof.path'))
             .filter(Boolean)
     );
 }
@@ -114,7 +114,7 @@ async function markReservations(deletedPaths) {
 
         const snapshot = await adminDb
             .collection('reservations')
-            .where('proof.path', 'in', chunk)
+            .where('paymentProof.path', 'in', chunk)
             .get();
 
         if (snapshot.empty) continue;
@@ -122,7 +122,7 @@ async function markReservations(deletedPaths) {
         const batch = adminDb.batch();
 
         snapshot.docs.forEach((doc) => {
-            batch.update(doc.ref, { 'proof.deletedAt': FieldValue.serverTimestamp() });
+            batch.update(doc.ref, { 'paymentProof.deletedAt': FieldValue.serverTimestamp() });
         });
 
         await batch.commit();

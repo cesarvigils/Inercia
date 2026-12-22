@@ -29,7 +29,7 @@ globalThis.fetch = async (url, options = {}) => {
   throw new Error(`Unexpected PayPal call ${pathname}`);
 };
 
-const booking = { date: '2026-12-11', time: '16:00', duration: 1, rigIds: ['s01'] };
+const booking = { date: '2099-12-11', time: '16:00', duration: 1, rigIds: ['s01'] };
 const fake = createFakeFirestore({
   reservations: [
     { id: 'old', uid: 'uid-a', status: 'cancelled', ...booking, payment: { method: 'paypal', status: 'cancelled', paypalOrderId: 'ORDER-OLD', amountUSD: '7.51' } },
@@ -71,16 +71,15 @@ test('capture: the earlier order of the same booking pays the current reservatio
   assert.equal(result.body.status, 'approved');
   const saved = await read('new');
   assert.equal(saved.status, 'approved');
-  // The fake stores dotted update paths as literal keys.
-  assert.equal(saved['payment.status'], 'paid');
-  assert.equal(saved['payment.paypalOrderId'], 'ORDER-OLD');
-  assert.equal(saved['payment.paypalCaptureId'], 'CAP-ORDER-OLD');
-  assert.equal(saved['payment.adoptedFromEarlierOrder'], true);
+  assert.equal(saved.payment.status, 'paid');
+  assert.equal(saved.payment.paypalOrderId, 'ORDER-OLD');
+  assert.equal(saved.payment.paypalCaptureId, 'CAP-ORDER-OLD');
+  assert.equal(saved.payment.adoptedFromEarlierOrder, true);
   assert.deepEqual(captures.at(-1), { order: 'ORDER-OLD', requestId: 'capture-new-ORDER-OLD' });
 });
 
 test('capture: the normal case (matching order) is unchanged', async () => {
   const result = await call('uid-c', { reservationId: 'new2', orderID: 'ORDER-C' });
   assert.equal(result.status, 200, JSON.stringify(result.body));
-  assert.equal((await read('new2'))['payment.adoptedFromEarlierOrder'], undefined);
+  assert.equal((await read('new2')).payment.adoptedFromEarlierOrder, undefined);
 });

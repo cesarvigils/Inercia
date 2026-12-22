@@ -38,7 +38,7 @@ function weekdayOf(dateStr) {
 }
 // Guaranteed-open weekday within the window — an arbitrary fixed offset
 // would occasionally land on the closed Monday.
-function nextDateOnWeekday(weekday, withinDays = 6) {
+function nextDateOnWeekday(weekday, withinDays = 7) {
   for (let i = 1; i <= withinDays; i += 1) {
     const candidate = addDaysISO(i);
     if (weekdayOf(candidate) === weekday) return candidate;

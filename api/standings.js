@@ -71,22 +71,14 @@ export default async function handler(req, res) {  try {
       return;
     }
 
-    const now = new Date();
-    const monthNumber = now.getMonth() + 1; // 1-12
-    const monthName = MONTHS_ES[monthNumber];
-    const year = now.getFullYear();
+    const tab = latestTab(await listSheetTitles(SPREADSHEET_ID, GOOGLE_SHEETS_API_KEY));
 
-    const sheetTitle = await findSheetTitleForMonth(
-      SPREADSHEET_ID, GOOGLE_SHEETS_API_KEY, monthNumber, monthName
-    );
-
-    if (!sheetTitle) {
-      res.status(404).json({ error: `No se encontró una hoja para ${monthName} ${year}.` });
+    if (!tab) {
+      res.status(404).json({ error: 'No se encontró ninguna hoja de tiempos.' });
       return;
     }
 
-    const trackName = extractTrackName(sheetTitle, monthNumber, monthName);
-    const rows = await fetchSheetRows(SPREADSHEET_ID, GOOGLE_SHEETS_API_KEY, sheetTitle);
+    const rows = await fetchSheetRows(SPREADSHEET_ID, GOOGLE_SHEETS_API_KEY, tab.title);
     const drivers = parseDrivers(rows);
 
     // Sorting, category filtering (Femenino / Masculino / Team Inercia), position
@@ -94,10 +86,10 @@ export default async function handler(req, res) {  try {
     // switching the category dropdown doesn't need another request.
     res.setHeader('Cache-Control', 's-maxage=60, stale-while-revalidate=300');
     res.status(200).json({
-      monthNumber,
-      month: monthName,
-      year,
-      circuito: trackName,
+      monthNumber: tab.monthNumber,
+      month: tab.month,
+      year: tab.year,
+      circuito: tab.circuito,
       // Optional: set STANDINGS_CAR in Vercel to change the car shown (defaults to the HTML's "F1 2025").
       auto: process.env.STANDINGS_CAR || null,
       drivers,
@@ -118,13 +110,23 @@ async function listSheetTitles(spreadsheetId, apiKey) {
   return (data.sheets || []).map((s) => s.properties.title);
 }
 
-function titleForMonth(titles, monthNumber, monthName) {
-  const prefixRegex = new RegExp(`^\\s*${monthNumber}\\.\\s*${monthName}\\b`, 'i');
-  return titles.find((t) => prefixRegex.test(t)) || null;
+/* Current month in Honduras (UTC-6, no daylight saving); Vercel runs in UTC. */
+function hondurasMonth(now = new Date()) {
+  const local = new Date(now.getTime() - 6 * 60 * 60 * 1000);
+  return { year: local.getUTCFullYear(), monthNumber: local.getUTCMonth() + 1 };
 }
 
-async function findSheetTitleForMonth(spreadsheetId, apiKey, monthNumber, monthName) {
-  return titleForMonth(await listSheetTitles(spreadsheetId, apiKey), monthNumber, monthName);
+/*
+ * The tab /standings shows: this month's or, until someone adds it, the most
+ * recent one. Two tabs of the same month: the first in the sheet.
+ */
+export function latestTab(titles, now = new Date()) {
+  const today = hondurasMonth(now);
+  const key = (tab) => tab.year * 100 + tab.monthNumber;
+  return titles
+    .map((title) => describeTab(title, now))
+    .filter((tab) => tab.year && key(tab) <= today.year * 100 + today.monthNumber)
+    .reduce((best, tab) => (best && key(best) >= key(tab) ? best : tab), null);
 }
 
 // Tabs that aren't lap-time tables.
@@ -147,10 +149,11 @@ export function describeTab(title, now = new Date()) {
     monthNumber <= 12 &&
     MONTHS_ES[monthNumber].toLowerCase() === match[2].toLowerCase()
   ) {
-    const currentYear = now.getFullYear();
+    const today = hondurasMonth(now);
+    const currentYear = today.year;
     const year = match[3]
       ? Number(match[3])
-      : monthNumber > now.getMonth() + 1 ? currentYear - 1 : currentYear;
+      : monthNumber > today.monthNumber ? currentYear - 1 : currentYear;
 
     return {
       title,
@@ -202,15 +205,10 @@ async function sendAllTabs(res, spreadsheetId, apiKey) {
 
   res.setHeader('Cache-Control', 's-maxage=300, stale-while-revalidate=600');
   res.status(200).json({
-    currentYear: now.getFullYear(),
-    currentMonth: now.getMonth() + 1,
+    currentYear: hondurasMonth(now).year,
+    currentMonth: hondurasMonth(now).monthNumber,
     tabs
   });
-}
-
-function extractTrackName(sheetTitle, monthNumber, monthName) {
-  const prefixRegex = new RegExp(`^\\s*${monthNumber}\\.\\s*${monthName}\\s*`, 'i');
-  return sheetTitle.replace(prefixRegex, '').trim() || 'N/D';
 }
 
 async function fetchSheetRows(spreadsheetId, apiKey, sheetTitle) {
