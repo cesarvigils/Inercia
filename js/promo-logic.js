@@ -12,6 +12,7 @@
 
 import { RELEASED_STATUSES } from "./membership-perks.js";
 import { PROMO_KINDS, normalizeCode, normalizePromo } from "./pricing-engine.js";
+import { netTotal } from "./refund-logic.js";
 
 export const KIND_LABELS = {
     percent: "% DE DESCUENTO",
@@ -170,7 +171,7 @@ export function promoResults(reservations = []) {
         uses: live.length,
         approved: approved.length,
         discounted: sum(live, (r) => r.pricing?.appliedDeal?.savings ?? r.pricing?.discount),
-        revenue: sum(approved, (r) => r.pricing?.total),
+        revenue: sum(approved, netTotal),
         customers: new Set(live.map((r) => r.uid || r.customer?.email || r.id)).size
     };
 }

@@ -79,3 +79,15 @@ test('VENTAS filters are bound by [data-range], not every .filter button', () =>
   // The REEMBOLSOS buttons share the .filter style but not data-range.
   assert.doesNotMatch(html, /data-refund-filter="[^"]*"[^>]*data-range/);
 });
+
+test('VENTAS counts what is left after a refund', () => {
+  const rows = buildSalesRows({
+    reservations: [
+      { id: 'part', status: 'approved', code: 'A', pricing: { total: 400 }, payment: { method: 'paypal', refundedHNL: 150 } },
+      { id: 'full', status: 'approved', code: 'B', pricing: { total: 200 }, payment: { method: 'paypal', refundedHNL: 200 } },
+      { id: 'none', status: 'approved', code: 'C', pricing: { total: 200 }, payment: 'transferencia' }
+    ]
+  });
+  assert.deepEqual(rows.map((row) => row.total), [250, 0, 200]);
+  assert.deepEqual(rows.map((row) => row.description), ['Reserva A · CON REEMBOLSO', 'Reserva B · CON REEMBOLSO', 'Reserva C']);
+});

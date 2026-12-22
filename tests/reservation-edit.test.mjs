@@ -357,6 +357,22 @@ test('editing an approved PayPal reservation keeps it approved', async () => {
   });
 });
 
+test('editing keeps the whole PayPal payment record, even if it changed meanwhile', async () => {
+  const saved = { ...PAYPAL_RESERVATION.payment, status: 'partially_refunded', paypalCaptureId: 'CAP-1', refundedHNL: 100 };
+  const { fake, reservation } = seeded({ reservation: { ...PAYPAL_RESERVATION, payment: saved } });
+  // El formulario se abrió antes del reembolso.
+  const opened = { ...reservation, payment: PAYPAL_RESERVATION.payment };
+
+  await saveReservationEdit(fake.deps, edit(opened, { time: '18:00', paymentMethod: 'paypal' }));
+  assert.deepEqual(fake.get('reservations', 'res-1').payment, saved);
+});
+
+test('editing a transfer booking made on the site (payment is a string)', async () => {
+  const { fake, reservation } = seeded({ reservation: { payment: 'transferencia' } });
+  await saveReservationEdit(fake.deps, edit(reservation, { time: '18:00', paymentMethod: 'efectivo' }));
+  assert.deepEqual(fake.get('reservations', 'res-1').payment, { method: 'efectivo' });
+});
+
 test('editing an approved PayPal reservation does not rewrite its method to efectivo', async () => {
   // El formulario solo ofrece efectivo/transferencia/tarjeta; el método
   // real viaja desde paymentOptionsFor(), que le agrega PayPal como opción
@@ -380,7 +396,8 @@ test('an admin can still switch an approved PayPal reservation to another method
 
   await saveReservationEdit(fake.deps, edit(reservation, { paymentMethod: 'efectivo' }));
 
-  assert.deepEqual(fake.get('reservations', 'res-1').payment, { method: 'efectivo' });
+  // El cobro de PayPal ya ocurrió: su registro no se borra.
+  assert.deepEqual(fake.get('reservations', 'res-1').payment, { ...PAYPAL_RESERVATION.payment, method: 'efectivo' });
 });
 
 test('an approved reservation is refused the same as a pending one when its new slot is taken', async () => {

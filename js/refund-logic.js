@@ -130,3 +130,7 @@ export async function requestRefund({ user, reservationId, amountHNL = null, fet
     }
     return data;
 }
+
+/* Lo que quedó de una reserva después de sus reembolsos (VENTAS, clientes, promos). */
+export const netTotal = (reservation) =>
+    Math.max(0, round2(round2(reservation?.pricing?.total) - round2(reservation?.payment?.refundedHNL)));

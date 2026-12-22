@@ -4,6 +4,8 @@
  * misma razón que reservation-logic.js: poder probarla en Node.
  */
 
+import { netTotal } from "./refund-logic.js";
+
 const localDate = (d) =>
     `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 
@@ -109,8 +111,9 @@ export function buildSalesRows({ reservations = [], sales = [], adminEmails = {}
         .map((r) => ({
             id: r.id,
             type: "reservation",
-            description: `Reserva ${r.code || r.id}${r.customer?.name ? ` · ${r.customer.name}` : ""}`,
-            total: +(r.pricing?.total || 0),
+            description: `Reserva ${r.code || r.id}${r.customer?.name ? ` · ${r.customer.name}` : ""}${r.payment?.refundedHNL > 0 ? " · CON REEMBOLSO" : ""}`,
+            // Sin lo que ya se devolvió.
+            total: netTotal(r),
             paymentMethod: typeof r.payment === "string" ? r.payment : r.payment?.method,
             by: r.confirmation?.approvedByEmail || adminEmails[r.confirmation?.approvedBy] || (r.uid ? "SITIO" : ""),
             date: asDate(r.confirmation?.approvedAt) || asDate(r.updatedAt) || asDate(r.createdAt)

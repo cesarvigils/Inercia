@@ -24,6 +24,7 @@ import {
     state,
     today
 } from './panel.js';
+import { netTotal } from './refund-logic.js';
 import { loadMembershipDocs, loadUserDirectory, rememberMembership } from './user-directory.js';
 import { MAX_REPUTATION, calendarStatus, filterUserRows, loadUserReputation } from './user-reputation.js';
 import { confirmDialog, toast, withBusy } from './ui.js';
@@ -174,7 +175,7 @@ export async function openUserHistory(user) {
         const box = $('#userHistory');
         if (!box) return;
         const approved = list.filter((r) => r.status === 'approved');
-        const spent = approved.reduce((s, r) => s + Number(r.pricing?.total || 0), 0);
+        const spent = approved.reduce((s, r) => s + netTotal(r), 0);
         const played = approved.filter((r) => String(r.date) <= today() && r.noShow !== true);
         const hours = played.reduce((s, r) => s + (Number(r.duration) || 1) * ((r.rigs || r.simulators || []).length || 1), 0);
         $('#userStats').innerHTML = [

@@ -202,6 +202,10 @@ export async function saveReservationEdit(deps, input) {
             throw slotTakenError();
         }
 
+        // Se lee de nuevo: el pago pudo cambiar con el formulario abierto.
+        const reservationRef = doc(db, 'reservations', reservation.id);
+        const { payment: savedPayment } = (await transaction.get(reservationRef)).data() || {};
+
         for (const id of idsToRelease) {
             transaction.delete(doc(db, 'reservationLocks', id));
         }
@@ -220,13 +224,19 @@ export async function saveReservationEdit(deps, input) {
             customerFields[path] = deps.deleteField();
         }
 
-        transaction.update(doc(db, 'reservations', reservation.id), {
+        transaction.update(reservationRef, {
             date,
             time,
             duration,
             rigs: reservationRigs,
             pricing,
-            payment: { method: paymentMethod },
+            // Solo cambia el método. El resto del pago (captura de PayPal,
+            // total cobrado, reembolsos) se conserva: sin eso la reserva
+            // desaparecía de REEMBOLSOS.
+            payment: {
+                ...(savedPayment && typeof savedPayment === 'object' ? savedPayment : {}),
+                method: paymentMethod
+            },
             ...customerFields,
             updatedAt: serverTimestamp()
         });
