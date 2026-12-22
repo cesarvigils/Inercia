@@ -114,7 +114,7 @@ function validateReservation() {
 }
 
 // Último total que calculó el resumen de js/reservas.js (evento
-// 'reservation:summary'); antes se leía del texto "L 1,200 + ISV".
+// 'reservation:summary').
 let summaryTotal = { total: 0, base: 0 };
 
 function updatePaypalPreview(serverData = null) {
@@ -134,7 +134,7 @@ function updatePaypalPreview(serverData = null) {
 
     preview.innerHTML = `
         <span>TOTAL DE LA RESERVA</span>
-        <strong>L ${hnl.toLocaleString('es-HN', { maximumFractionDigits: 2 })} + ISV</strong>
+        <strong>L ${hnl.toLocaleString('es-HN', { maximumFractionDigits: 2 })}</strong>
     `;
 }
 
@@ -284,7 +284,7 @@ async function renderPaypalButtons() {
 
                     successText =
                         `Pago confirmado. Tu reserva ${code} está APROBADA. ` +
-                        `Total: L ${total.toLocaleString('es-HN', { maximumFractionDigits: 2 })} + ISV. ` +
+                        `Total: L ${total.toLocaleString('es-HN', { maximumFractionDigits: 2 })}. ` +
                         'Revisá tu WhatsApp para recibir la confirmación y el recibo.';
 
                     captureSucceeded = true;

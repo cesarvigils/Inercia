@@ -7,7 +7,7 @@
  * Reservation (as the profile shows it) = {
  *   id, date: 'YYYY-MM-DD', time: 'HH:MM', duration: number (hours),
  *   standard: number, premium: number,   // rig counts
- *   total: number | null,                // HNL, before ISV (pricing.total)
+ *   total: number | null,                // HNL (pricing.total)
  *   paymentMethod: 'transferencia' | 'paypal' | 'efectivo' | null,
  *   status: { key, label },              // see statusOf()
  *   code: string,

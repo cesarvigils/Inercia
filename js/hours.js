@@ -19,7 +19,7 @@
  * with DEFAULT_CONFIG.hours.
  */
 
-import { formatHourRange, WEEKDAYS } from '../lib/time.js';
+import { formatHourRange, WEEKDAYS, hoursOn } from '../lib/time.js';
 
 const FALLBACK_HOURS = {
     0: ['12:00', '21:00'],
@@ -72,6 +72,9 @@ function nowInHonduras() {
         new Intl.DateTimeFormat('en-US', {
             timeZone: TIME_ZONE,
             weekday: 'short',
+            year: 'numeric',
+            month: '2-digit',
+            day: '2-digit',
             hour: '2-digit',
             minute: '2-digit',
             hourCycle: 'h23'
@@ -81,6 +84,7 @@ function nowInHonduras() {
     );
 
     return {
+        date: `${parts.year}-${parts.month}-${parts.day}`,
         day: ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].indexOf(parts.weekday),
         minutes: Number(parts.hour) * 60 + Number(parts.minute)
     };
@@ -91,7 +95,7 @@ function toMinutes(hhmm) {
     return h * 60 + m;
 }
 
-function render(hoursByDay) {
+function render(hoursByDay, closedDates = []) {
     const today = nowInHonduras();
 
     document.querySelectorAll('[data-hours]').forEach((list) => {
@@ -120,7 +124,7 @@ function render(hoursByDay) {
         );
     });
 
-    const todayHours = hoursByDay[today.day];
+    const todayHours = hoursOn({ hours: hoursByDay, closedDates }, today.date);
     const open =
         Boolean(todayHours) &&
         today.minutes >= toMinutes(todayHours[0]) &&
@@ -166,7 +170,7 @@ async function init() {
         const hours = data?.config?.hours;
 
         if (hours && typeof hours === 'object') {
-            render(hours);
+            render(hours, data.config.closedDates);
         }
 
         renderPrices(data?.config?.prices);

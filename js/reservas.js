@@ -111,14 +111,8 @@ const $ =
    ========================================================= */
 
 /* Total para mostrar: "GRATIS" cuando no paga nada (p. ej. horas gratis de la membresía). */
-/* Las transferencias no llevan "+ ISV". */
-function isvSuffix() {
-    const payment = document.querySelector('input[name="payment"]:checked')?.value;
-    return payment === 'transferencia' ? '' : ' + ISV';
-}
-
 function totalLabel(value) {
-    return Number(value) > 0 ? `${money(value)}${isvSuffix()}` : 'GRATIS';
+    return Number(value) > 0 ? money(value) : 'GRATIS';
 }
 
 function money(value) {
@@ -2758,7 +2752,7 @@ function summary() {
         // Sin simuladores elegidos el total es 0, pero no es "gratis".
         pricing.base > 0
             ? totalLabel(pricing.total)
-            : `${money(0)}${isvSuffix()}`
+            : money(0)
     );
 
     updatePaymentAccess();
@@ -3218,9 +3212,6 @@ document
                 'change',
 
                 () => {
-
-                    // El total muestra "+ ISV" según el método de pago.
-                    summary();
 
                     const proofBlock =
                         $('proofBlock');

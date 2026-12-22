@@ -74,6 +74,7 @@ const createOrder = await load('paypal/create-order.js');
 const capture = await load('paypal/capture-order.js');
 const cancel = await load('paypal/cancel-order.js');
 const webhook = await load('paypal/webhook.js');
+const calendar = await load('reservations/calendar.js');
 
 const signature = Object.fromEntries(['transmission-id', 'transmission-time', 'transmission-sig', 'cert-url', 'auth-algo']
   .map((name) => [`paypal-${name}`, 'x']));
@@ -227,6 +228,18 @@ test('start times must be on the grid and dates must exist', async () => {
   for (const extra of [{ time: '15:17' }, { time: '15:75' }, { date: '2026-12-32' }]) {
     assert.equal((await transfer('a', extra)).status, 400, JSON.stringify(extra));
   }
+});
+
+test('24 December is closed for transfers and PayPal; 25 and 31 are open', async () => {
+  reset();
+  assert.equal((await transfer('a', { date: '2026-12-24' })).status, 400);
+  assert.equal((await call(createOrder, 'a', slot({ date: '2026-12-24' }))).status, 400);
+  for (const date of ['2026-12-25', '2026-12-31']) assert.equal((await transfer('a', { date })).status, 201, date);
+
+  const { req, res } = createFakeReqRes({ method: 'GET', query: {} });
+  await calendar(req, res);
+  const { days } = JSON.parse(res.body);
+  assert.deepEqual(days.filter((day) => day.status === 'closed').map((day) => day.date), ['2026-12-24', '2026-12-28']);
 });
 
 test('one proof pays one booking, and one account holds at most 5 unconfirmed', async () => {

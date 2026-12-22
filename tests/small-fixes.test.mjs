@@ -113,11 +113,12 @@ test('proof cleanup keeps the proof of a booking still waiting', async () => {
 
 test('change request: only real dates and times on the grid', () => {
   const reservation = { uid: 'a', status: 'approved', date: '2026-12-23', time: '15:00', duration: 1 };
-  const config = { slotMinutes: 30, bookingWindowDays: 60, hours: Object.fromEntries([0, 1, 2, 3, 4, 5, 6].map((day) => [day, ['13:00', '21:00']])) };
+  const config = { slotMinutes: 30, bookingWindowDays: 60, closedDates: ['2026-12-24'], hours: Object.fromEntries([0, 1, 2, 3, 4, 5, 6].map((day) => [day, ['13:00', '21:00']])) };
   const ask = (date, time) => validateChangeRequest({ type: 'reschedule', date, time }, reservation, {
     uid: 'a', now: { date: '2026-12-22', minutes: 600 }, config
   });
-  assert.deepEqual(ask('2026-12-24', '16:00').requested, { date: '2026-12-24', time: '16:00' });
-  assert.throws(() => ask('2026-12-24', '16:10'), /horas de inicio/);
+  assert.deepEqual(ask('2026-12-26', '16:00').requested, { date: '2026-12-26', time: '16:00' });
+  assert.throws(() => ask('2026-12-26', '16:10'), /horas de inicio/);
+  assert.throws(() => ask('2026-12-24', '16:00'), /cerrados/);
   assert.throws(() => ask('2026-12-32', '16:00'), /fecha/);
 });

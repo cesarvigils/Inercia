@@ -96,7 +96,7 @@
 import crypto from 'node:crypto';
 import { Timestamp, FieldPath, FieldValue } from 'firebase-admin/firestore';
 import { adminDb } from './firebase-admin.js';
-import { formatHourRange } from '../../lib/time.js';
+import { formatHourRange, hoursOn } from '../../lib/time.js';
 import { normalizePromo } from '../../lib/pricing-engine.js';
 
 export const TZ = 'America/Tegucigalpa';
@@ -106,6 +106,10 @@ const DEFAULT_CONFIG = {
   // Lunes cerrado (sin entrada = cerrado, ver validateWhen/getConfig).
   // Martes a viernes 14:00-21:00, sábado y domingo 12:00-21:00.
   hours: { 0: ['12:00','21:00'], 2: ['14:00','21:00'], 3: ['14:00','21:00'], 4: ['14:00','21:00'], 5: ['14:00','21:00'], 6: ['12:00','21:00'] },
+  // Feriados y días sueltos cerrados ('YYYY-MM-DD'). Se pueden cambiar sin
+  // publicar el sitio con closedDates en settings/reservations; para cerrar
+  // solo unas horas, BLOQUEOS en el panel.
+  closedDates: ['2026-12-24'],
   lateBooking: { enabled: true, thresholdMinutes: 60, type: 'percent', value: 0 },
   payment: { bankTransfer: true, card: true, paypal: false, bank: 'BAC', currency: 'HNL', account: '758-610-001', beneficiary: 'Inercia S.A.' }
 };
@@ -370,7 +374,7 @@ export function validateWhen(date,time,duration,config){
   if(!isRealDate(date)||!/^([01]\d|2[0-3]):[0-5]\d$/.test(time)) throw bad('Fecha u hora inválida.');
   duration=Number(duration); if(!Number.isInteger(duration)||duration<config.minDurationHours||duration>config.maxDurationHours) throw bad(`La duración debe ser de ${config.minDurationHours} a ${config.maxDurationHours} horas.`);
   const now=localParts(); const dd=dateDiff(now.date,date); if(dd<0||dd>=config.bookingWindowDays) throw bad(`Solo podés reservar dentro de los próximos ${config.bookingWindowDays} días.`);
-  const start=hm(time), end=start+duration*60; const hours=config.hours[dateDay(date)]; if(!hours) throw bad('Ese día no está abierto.');
+  const start=hm(time), end=start+duration*60; const hours=hoursOn(config, date); if(!hours) throw bad('Ese día no está abierto.');
   if(start<hm(hours[0])||end>hm(hours[1])) throw bad(`La reserva debe estar dentro del horario ${formatHourRange(hours[0], hours[1])}.`);
   const lead=dd*1440 + start-now.minutes; if(lead<config.minLeadMinutes) throw bad(`La reserva debe hacerse con al menos ${config.minLeadMinutes} minutos de anticipación.`);
   assertSlotStart(start, hours, config);

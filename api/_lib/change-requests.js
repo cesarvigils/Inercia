@@ -23,8 +23,8 @@
  */
 
 import { adminDb } from './firebase-admin.js';
-import { addDays, assertSlotStart, bad, dateDay, getConfig, hm, isRealDate, localParts } from './reservations.js';
-import { formatHourRange } from '../../lib/time.js';
+import { addDays, assertSlotStart, bad, getConfig, hm, isRealDate, localParts } from './reservations.js';
+import { formatHourRange, hoursOn } from '../../lib/time.js';
 
 export const CHANGE_TYPES = Object.freeze(['reschedule', 'cancel']);
 export const CHANGEABLE_STATUSES = Object.freeze(['pending', 'approved']);
@@ -83,7 +83,7 @@ export function validateChangeRequest(body, reservation, { uid, now, config }) {
         throw bad('Esa fecha está fuera de las fechas que se pueden reservar.');
     }
 
-    const hours = config.hours?.[dateDay(date)];
+    const hours = hoursOn(config, date);
     if (!hours) {
         throw bad('Ese día estamos cerrados.');
     }

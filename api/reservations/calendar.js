@@ -48,6 +48,7 @@ import {
     addDays,
     localParts
 } from '../_lib/reservations.js';
+import { hoursOn } from '../../lib/time.js';
 
 export default async function handler(req, res) {
     try {
@@ -67,7 +68,7 @@ export default async function handler(req, res) {
             Array.from({ length: config.bookingWindowDays }, (_value, offset) => offset).map(async (offset) => {
                 const date = addDays(now.date, offset);
                 const weekday = dateDay(date);
-                const hoursConfig = config.hours[weekday];
+                const hoursConfig = hoursOn(config, date);
 
                 if (!hoursConfig) {
                     return { date, weekday, status: 'closed', hours: [] };

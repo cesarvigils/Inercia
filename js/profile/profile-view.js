@@ -28,7 +28,7 @@ import { loadEvents } from './events.js';
 import { loadReservations, loadBookingConfig, requestChange, todayInHonduras, minutesNowInHonduras } from './reservations.js';
 import { bookingLinks } from '../booking-links.js';
 import { postJson } from './api.js';
-import { formatHour, formatDateLong } from '../../lib/time.js';
+import { formatHour, formatDateLong, hoursOn } from '../../lib/time.js';
 
 const DEFAULT_PFP =
     '/media/default-avatar.webp';
@@ -369,7 +369,7 @@ function reservationItem(item, { upcoming = false } = {}) {
     const what = [
         rigSummary(item),
         item.total !== null
-            ? `${money(item.total)}${item.paymentMethod === 'transferencia' ? '' : ' + ISV'}`
+            ? money(item.total)
             : null
     ].filter(Boolean).join(' · ');
     info.append(
@@ -409,11 +409,6 @@ function addDaysIso(date, days) {
     return next.toISOString().slice(0, 10);
 }
 
-function weekdayOf(date) {
-    const [y, m, d] = date.split('-').map(Number);
-    return new Date(Date.UTC(y, m - 1, d, 12)).getUTCDay();
-}
-
 function toMinutes(time) {
     const [h, m] = String(time).split(':').map(Number);
     return h * 60 + (m || 0);
@@ -426,7 +421,7 @@ function fromMinutes(minutes) {
 // Horas de inicio de ese día en las que entra la sesión entera. Hoy, solo
 // las que todavía no pasaron (el servidor rechaza "Esa hora ya pasó").
 function startTimes(config, date, duration) {
-    const hours = config?.hours?.[weekdayOf(date)];
+    const hours = hoursOn(config, date);
     if (!hours) return [];
     const isToday = date === todayInHonduras();
     const now = isToday ? minutesNowInHonduras() : -1;
@@ -441,7 +436,7 @@ function startTimes(config, date, duration) {
 // Por qué un día no tiene horas para elegir.
 function noTimesLabel(config, date, duration) {
     if (!config) return 'No pudimos cargar los horarios';
-    const hours = config.hours?.[weekdayOf(date)];
+    const hours = hoursOn(config, date);
     if (!hours) return 'Ese día estamos cerrados';
     if (toMinutes(hours[1]) - toMinutes(hours[0]) < duration * 60) {
         return `Ese día no alcanza para ${duration} ${duration === 1 ? 'hora' : 'horas'}`;
