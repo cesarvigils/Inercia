@@ -1,25 +1,24 @@
 {
-  "name": "simuladores-inercia",
+  "name": "inercia-correo",
   "private": true,
-  "version": "0.0.1",
-  "type": "module",
+  "version": "1.0.0",
+  "description": "Correo de Simuladores Inercia: bandeja unificada para todas las cuentas @inerciahn.com (email.inerciahn.com).",
+  "type": "commonjs",
+  "main": "app.js",
   "scripts": {
-    "dev": "vite",
-    "build": "vite build",
-    "preview": "vite preview",
-    "seed:reservas": "node scripts/seed.mjs",
-    "cleanup:comprobantes": "node scripts/cleanup-proofs.mjs",
-    "test": "node --experimental-test-module-mocks --import ./tests/setup-env.mjs --test tests/*.test.mjs",
-    "lint": "eslint ."
+    "start": "node app.js",
+    "build:vendor": "node scripts/build-vendor.mjs",
+    "test": "node --test test/*.test.js"
   },
   "dependencies": {
-    "dotenv": "^17.4.2",
-    "firebase": "^11.0.0",
-    "firebase-admin": "^13.0.0"
+    "acme-client": "^5.4.0",
+    "libmime": "^5.6.5",
+    "mailparser": "^3.15.6",
+    "nodemailer": "^10.6.8",
+    "sanitize-html": "^2.19.0"
   },
   "devDependencies": {
-    "@eslint/js": "^9.39.5",
-    "eslint": "^9.39.5",
-    "vite": "^6.0.0"
+    "esbuild": "^0.28.2",
+    "firebase": "^13.5.1"
   }
 }

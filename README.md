@@ -11,8 +11,10 @@ user whose `adminUsers/{uid}` document has `enabled: true` and role
 `admin` (or no role, which the panel also treats as admin). Workers are
 refused.
 
-This folder is a separate app, not part of the Vite site: Vercel ignores
-it, and it runs on the Namecheap hosting account as a cPanel Node.js app.
+This branch (`emailsys`) holds only this app. The site is on `main` and the
+panel on `admin`; don't merge this branch into them. Vercel doesn't build it
+(`vercel.json`): it runs on the Namecheap hosting account as a cPanel
+Node.js app.
 
 ## How it works
 
@@ -36,7 +38,7 @@ browser ──HTTPS──> Apache ──> Passenger ──> app.js (runs as the 
 * **No service-account key on the server.** Firebase ID tokens are
   verified with Google's public certificates (`src/auth.js`). The admin
   check reads `adminUsers/{uid}` through Firestore's REST API *with the
-  user's own token*, which `firestore.rules` allows only for their own doc.
+  user's own token*, which `firestore.rules` (on `main`) allows only for their own doc.
 
 ## Security
 
@@ -75,9 +77,8 @@ browser ──HTTPS──> Apache ──> Passenger ──> app.js (runs as the 
 3. **Node.js app:** cPanel → Setup Node.js App → Create:
    Node.js 22+, mode Production, application root e.g. `apps/correo`,
    URL `email.inerciahn.com`, startup file `app.js`.
-4. **Code:** copy this `email/` folder into the application root (or
-   `git clone` the repo and copy `email/`), then *Run NPM Install* and
-   *Restart*.
+4. **Code:** copy this branch's files into the application root, then *Run
+   NPM Install* and *Restart*.
 5. **HTTPS redirect:** add this to the subdomain's `.htaccess`, above
    cPanel's Passenger block (the challenge path stays on plain HTTP):
 

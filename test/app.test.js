@@ -3,7 +3,7 @@
  * End-to-end tests against a fake cPanel home: Maildir mailboxes on disk,
  * a fake sendmail that records what it receives, and Firebase ID tokens
  * signed with a test key that the real verifier is pointed at.
- * Run: npm test (from email/)
+ * Run: npm test
  */
 
 const test = require('node:test');
