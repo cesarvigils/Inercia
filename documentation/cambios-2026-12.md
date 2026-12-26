@@ -1,6 +1,6 @@
 # Cambios de diciembre 2026
 
-Nada de esto está publicado todavía. El sitio y el bot están en la rama `claude/stoic-turing-3p0w8y` de cada repositorio y la demo en la rama `demo`; el panel espera permiso para subir a `admin`.
+Nada de esto está publicado todavía. El sitio y el bot están en la rama `claude/dev` de cada repositorio y la demo en la rama `demo`; el panel espera permiso para subir a `admin`.
 
 ## Arreglos
 
