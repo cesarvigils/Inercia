@@ -1,0 +1,45 @@
+/* demo/demo.css — the demo bar and the pretend card button. */
+
+.demo-bar {
+    position: fixed;
+    left: 10px;
+    bottom: 10px;
+    z-index: 900;
+    max-width: min(380px, calc(100vw - 20px));
+    border-radius: 8px;
+    background: #fff;
+    color: #121212;
+    font: 13px/1.45 'Poppins', 'Segoe UI', sans-serif;
+    box-shadow: 0 6px 20px rgba(0, 0, 0, .45);
+}
+
+.demo-bar summary { padding: 8px 12px; cursor: pointer; }
+.demo-bar-body { padding: 0 12px 12px; }
+.demo-bar p { margin: 0 0 8px; }
+.demo-bar p:last-child { margin: 0; }
+.demo-bar code { user-select: all; padding: 1px 4px; background: #eee; font-size: 12px; }
+.demo-bar-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+
+.demo-bar button,
+.demo-card button {
+    min-height: 40px;
+    padding: 8px 12px;
+    border: 0;
+    border-radius: 6px;
+    background: #121212;
+    color: #fff;
+    font: 600 12px 'Poppins', 'Segoe UI', sans-serif;
+    cursor: pointer;
+}
+
+.demo-card > button { width: 100%; min-height: 48px; background: #2c5cc5; }
+.demo-card button:disabled { opacity: .6; }
+.demo-card [hidden], .demo-card button[hidden] { display: none; }
+.demo-card p { margin: 0 0 10px; font-size: 13px; }
+.demo-card [data-approve] { background: #1f8a4c; }
+.demo-card [data-cancel] { background: #444; }
+
+/* En el teléfono, cerrada, que tape lo menos posible. */
+@media (max-width: 600px) {
+    .demo-bar details:not([open]) summary span { display: none; }
+}

@@ -77,6 +77,8 @@
  */
 
 import { auth } from '../firebase-config.js';
+import { track } from './analytics.js';
+import { ensureContact } from './complete-profile.js';
 
 import { normalizePhone } from '../lib/phone.js';
 
@@ -3261,6 +3263,41 @@ function cashAllowed() {
     return paymentAccess.efectivo === true || isFreeBooking();
 }
 
+/*
+ * L 0: no hay método que elegir. Se ocultan las tarjetas de pago y queda
+ * EFECTIVO marcado (lo que pide el servidor para una reserva sin costo). Si
+ * deja de ser gratis, vuelve el método que había. Antes nadie podía
+ * confirmarla: el EFECTIVO aparecía escondido entre los otros métodos y con
+ * TARJETA o TRANSFERENCIA el servidor la rechazaba.
+ */
+let methodBeforeFree = null;
+
+function pickPayment(value) {
+    const input = document.querySelector(`input[name="payment"][value="${value}"]`);
+    const current = document.querySelector('input[name="payment"]:checked');
+    const target = input || current;
+    if (!target) return;
+    target.checked = Boolean(input);
+    target.dispatchEvent(new Event('change', { bubbles: true }));
+}
+
+function syncFreeBooking() {
+    const free = isFreeBooking();
+    const freePanel = $('freePanel');
+    const options = $('paymentOptions');
+    if (freePanel) freePanel.hidden = !free;
+    if (options) options.hidden = free;
+
+    if (free && methodBeforeFree === null) {
+        methodBeforeFree = document.querySelector('input[name="payment"]:checked')?.value || '';
+        pickPayment('efectivo');
+    } else if (!free && methodBeforeFree !== null) {
+        const before = methodBeforeFree;
+        methodBeforeFree = null;
+        if (before !== 'efectivo' || cashAllowed()) pickPayment(before);
+    }
+}
+
 function updatePaymentAccess() {
 
     const cashOption =
@@ -3354,6 +3391,8 @@ function updatePaymentAccess() {
                 'Disponible con membresía';
         }
     }
+
+    syncFreeBooking();
 }
 
 form
@@ -3534,6 +3573,17 @@ form
                     !currentProfile?.phoneNumber
                 ) {
                     await profile(currentUser);
+                }
+
+                // Una cuenta vieja o de Google sin nombre o teléfono: se
+                // piden acá mismo en vez de rechazar la reserva.
+                if (
+                    !currentProfile?.name ||
+                    !currentProfile?.phoneNumber
+                ) {
+                    if (await ensureContact(currentUser, { force: true })) {
+                        await profile(currentUser);
+                    }
                 }
 
                 if (
@@ -3836,6 +3886,8 @@ form
                 reservationSucceeded =
                     true;
 
+                track('reserva_creada', { metodo: payment });
+
 
             } catch (
                 error
@@ -3845,6 +3897,8 @@ form
                     '[RESERVAS] Error creando reserva:',
                     error
                 );
+
+                track('reserva_error', { metodo: payment });
 
 
                 message(
@@ -3875,6 +3929,9 @@ form
                     {
                         title:
                             'RESERVA ENVIADA',
+
+                        success:
+                            true,
 
                         autoCloseMs:
                             0,

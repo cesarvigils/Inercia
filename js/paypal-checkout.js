@@ -25,6 +25,7 @@
  */
 
 import { auth } from '../firebase-config.js';
+import { track } from './analytics.js';
 import { showNotice } from './notice.js';
 import { bookingLinks } from './booking-links.js';
 
@@ -288,6 +289,7 @@ async function renderPaypalButtons() {
                         'Revisá tu WhatsApp para recibir la confirmación y el recibo.';
 
                     captureSucceeded = true;
+                    track('reserva_creada', { metodo: 'paypal' });
                 } catch (error) {
                     reservationMessage(
                         error.message || 'PayPal confirmó la ventana, pero no pudimos validar el pago.',
@@ -306,6 +308,7 @@ async function renderPaypalButtons() {
                     // (o al toque de 8s de respaldo), nunca antes.
                     showNotice(successText, {
                         title: 'PAGO CONFIRMADO',
+                        success: true,
                         // Con los enlaces del calendario no se cierra solo.
                         autoCloseMs: bookedSlot ? 0 : 8000,
                         extra: bookedSlot ? bookingLinks(bookedSlot) : null,

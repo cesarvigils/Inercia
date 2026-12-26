@@ -13,24 +13,60 @@
  * vite-partials.js inlines the shared header/menu/nav, footer and
  * background video (partials/*.html) into every page — a new page gets
  * them with <!-- @partial site-header --> etc.
+ *
+ * DEMO: the same pages with made-up data and nothing real behind them
+ * (demo/, documentation/demo.md). Built with `npm run demo:build`, and by
+ * Vercel for every deployment that is NOT production, so a preview can't
+ * touch real bookings. inerciahn.com (VERCEL_ENV=production) is never a demo.
  */
 
 import { defineConfig } from 'vite'
 import { resolve } from 'path'
 import partials from './vite-partials.js'
 
-export default defineConfig({
-  plugins: [
-    partials({ dir: resolve(__dirname, 'partials') })
-  ],
-  build: {
-    rollupOptions: {
-      input: {
-        main: resolve(__dirname, 'index.html'),
-        standings: resolve(__dirname, 'standings.html'),
-        contacto: resolve(__dirname, 'contacto.html'),
-        reservas: resolve(__dirname, 'reservas.html'),
-        suscripcion: resolve(__dirname, 'suscripcion.html')
+export function isDemo(mode, env = process.env) {
+  if (env.VERCEL_ENV === 'production') return false
+  return mode === 'demo' || env.VERCEL_ENV === 'preview'
+}
+
+const root = (file) => resolve(__dirname, file)
+
+const demoBoot = {
+  name: 'inercia-demo',
+  transformIndexHtml: {
+    order: 'pre',
+    handler: () => [
+      { tag: 'meta', attrs: { name: 'robots', content: 'noindex' }, injectTo: 'head' },
+      { tag: 'script', attrs: { type: 'module', src: '/demo/boot.js' }, injectTo: 'head-prepend' }
+    ]
+  }
+}
+
+export default defineConfig(({ mode }) => {
+  const demo = isDemo(mode)
+
+  return {
+    define: { __DEMO__: JSON.stringify(demo) },
+    resolve: {
+      alias: demo
+        ? Object.fromEntries(['app', 'auth', 'firestore', 'storage']
+          .map((name) => [`firebase/${name}`, root(`demo/firebase/${name}.js`)]))
+        : {}
+    },
+    plugins: [
+      partials({ dir: root('partials') }),
+      ...(demo ? [demoBoot] : [])
+    ],
+    build: {
+      rollupOptions: {
+        input: {
+          main: root('index.html'),
+          standings: root('standings.html'),
+          contacto: root('contacto.html'),
+          reservas: root('reservas.html'),
+          suscripcion: root('suscripcion.html'),
+          404: root('404.html')
+        }
       }
     }
   }

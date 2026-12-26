@@ -18,6 +18,8 @@
  *   - The link for the current page gets aria-current="page" (styled in
  *     css/menu.css), same as the desktop navbar in js/navbar.js.
  */
+import './analytics.js';
+
 const menuBtn = document.getElementById('menuBtn');
 const sideMenu = document.getElementById('sideMenu');
 const menuOverlay = document.getElementById('menuOverlay');

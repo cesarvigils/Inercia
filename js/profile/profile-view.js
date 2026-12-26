@@ -4,9 +4,9 @@
  * The PERFIL overlay, opened from the account menu (js/auth.js loads this
  * module on first use). Full-screen panel with the user's identity and
  * membership on top (with an inline "cancel membership" confirmation), then
- * MIS RESERVAS, personal records, race results and upcoming
- * events. Each section asks its own data module (identity.js,
- * membership.js, reservations.js, records.js, events.js) and renders one of: loading,
+ * MIS RESERVAS, personal records, upcoming events and (when COINS_VISIBLE,
+ * lib/features.js) Inercia Coins. Each section asks its own data module (identity.js,
+ * membership.js, reservations.js, records.js, events.js, coins.js) and renders one of: loading,
  * pending integration, unavailable, empty, or the data.
  *
  * Everything user- or sheet-provided is written with textContent, never
@@ -16,7 +16,7 @@
 import '../../css/profile.css';
 import { loadIdentity, identityFromUser } from './identity.js';
 import { loadMembership, PERIOD_LABELS } from './membership.js';
-import { MEMBERSHIPS_OPEN } from '../../lib/features.js';
+import { COINS_VISIBLE, MEMBERSHIPS_OPEN } from '../../lib/features.js';
 import { perksFor } from '../../lib/membership-perks.js';
 
 // Mes actual en Honduras (YYYY-MM): las horas gratis son por mes calendario.
@@ -25,10 +25,13 @@ function currentMonth() {
 }
 import { loadRecords, sortByLap } from './records.js';
 import { loadEvents } from './events.js';
-import { loadReservations, loadBookingConfig, requestChange, todayInHonduras, minutesNowInHonduras } from './reservations.js';
+import { loadCoins } from './coins.js';
+import { loadReservations, loadChangeOptions, requestChange } from './reservations.js';
 import { bookingLinks } from '../booking-links.js';
 import { postJson } from './api.js';
-import { formatHour, formatDateLong, hoursOn } from '../../lib/time.js';
+import { formatHour, formatDateLong } from '../../lib/time.js';
+
+const SHOW_COINS = COINS_VISIBLE || __DEMO__;
 
 const DEFAULT_PFP =
     '/media/default-avatar.webp';
@@ -124,15 +127,16 @@ function build() {
     bookings.node.id = 'pfReservations';
     const records = section('02', 'TUS TIEMPOS', 'RÉCORDS PERSONALES');
     records.node.dataset.slot = 'records';
-    const results = section('03', 'COMPETENCIA', 'RESULTADOS DE CARRERA');
-    results.node.dataset.slot = 'results';
-    const events = section('04', 'CALENDARIO', 'PRÓXIMOS EVENTOS');
+    const events = section('03', 'CALENDARIO', 'PRÓXIMOS EVENTOS');
     events.node.dataset.slot = 'events';
 
-    const lower = el('div', 'pf-lower');
-    lower.append(results.node, events.node);
+    page.append(top, hero, bookings.node, records.node, events.node);
 
-    page.append(top, hero, bookings.node, records.node, lower);
+    if (SHOW_COINS) {
+        const coins = section('04', 'RECOMPENSAS', 'INERCIA COINS');
+        coins.node.dataset.slot = 'coins';
+        page.append(coins.node);
+    }
     scroller.append(page);
     root.append(scroller);
     document.body.append(root);
@@ -403,47 +407,6 @@ function reservationItem(item, { upcoming = false } = {}) {
    aprueba o rechaza en el panel (api/_lib/change-requests.js).
    --------------------------------------------------------- */
 
-function addDaysIso(date, days) {
-    const [y, m, d] = date.split('-').map(Number);
-    const next = new Date(Date.UTC(y, m - 1, d + days));
-    return next.toISOString().slice(0, 10);
-}
-
-function toMinutes(time) {
-    const [h, m] = String(time).split(':').map(Number);
-    return h * 60 + (m || 0);
-}
-
-function fromMinutes(minutes) {
-    return `${String(Math.floor(minutes / 60)).padStart(2, '0')}:${String(minutes % 60).padStart(2, '0')}`;
-}
-
-// Horas de inicio de ese día en las que entra la sesión entera. Hoy, solo
-// las que todavía no pasaron (el servidor rechaza "Esa hora ya pasó").
-function startTimes(config, date, duration) {
-    const hours = hoursOn(config, date);
-    if (!hours) return [];
-    const isToday = date === todayInHonduras();
-    const now = isToday ? minutesNowInHonduras() : -1;
-    const out = [];
-    for (let start = toMinutes(hours[0]); start + duration * 60 <= toMinutes(hours[1]); start += 60) {
-        if (isToday && start <= now) continue;
-        out.push(fromMinutes(start));
-    }
-    return out;
-}
-
-// Por qué un día no tiene horas para elegir.
-function noTimesLabel(config, date, duration) {
-    if (!config) return 'No pudimos cargar los horarios';
-    const hours = hoursOn(config, date);
-    if (!hours) return 'Ese día estamos cerrados';
-    if (toMinutes(hours[1]) - toMinutes(hours[0]) < duration * 60) {
-        return `Ese día no alcanza para ${duration} ${duration === 1 ? 'hora' : 'horas'}`;
-    }
-    return 'Ya no quedan horarios ese día';
-}
-
 function requestSummary(request) {
     if (request.type === 'cancel') return 'Pediste cancelar esta reserva.';
     const when = request.requested
@@ -514,8 +477,7 @@ function changeRequestForm(item, box, openButton) {
     const when = el('div', 'pf-change-when');
     const dateLabel = el('label', 'pf-change-field');
     dateLabel.append(el('span', null, 'Fecha nueva'));
-    const dateInput = el('input');
-    dateInput.type = 'date';
+    const dateInput = el('select');
     dateInput.required = true;
     dateLabel.append(dateInput);
 
@@ -550,42 +512,43 @@ function changeRequestForm(item, box, openButton) {
 
     form.append(legend, choices, when, noteLabel, hint, error, actions);
 
-    let config = null;
+    // Solo días y horas con lugar para esta reserva. El servidor lo vuelve a
+    // revisar al enviar.
+    let days = [];
+    const option = (value, label, { disabled = false } = {}) => {
+        const node = el('option', null, label);
+        node.value = value;
+        node.disabled = disabled;
+        return node;
+    };
     const fillTimes = () => {
-        const times = dateInput.value ? startTimes(config, dateInput.value, item.duration) : [];
-        timeSelect.replaceChildren();
-        if (!dateInput.value) {
-            timeSelect.append(el('option', null, 'Elegí la fecha'));
-            timeSelect.firstChild.value = '';
-        } else if (!times.length) {
-            timeSelect.append(el('option', null, noTimesLabel(config, dateInput.value, item.duration)));
-            timeSelect.firstChild.value = '';
-        } else {
-            times.forEach((time) => {
-                const option = el('option', null, formatHour(time));
-                option.value = time;
-                option.selected = time === item.time;
-                timeSelect.append(option);
-            });
-        }
+        const times = days.find((day) => day.date === dateInput.value)?.times || [];
+        timeSelect.disabled = !times.length;
+        timeSelect.replaceChildren(
+            ...(times.length ? times.map((time) => option(time, formatHour(time))) : [option('', '—')])
+        );
+    };
+    const showDays = (label) => {
+        const open = days.filter((day) => day.times.length);
+        dateInput.disabled = !open.length;
+        dateInput.replaceChildren(
+            ...(open.length
+                ? days.map((day) => option(day.date, day.times.length
+                    ? formatDateLong(day.date)
+                    : `${formatDateLong(day.date)} (${day.closed ? 'cerrado' : 'lleno'})`, { disabled: !day.times.length }))
+                : [option('', label)])
+        );
+        if (open.length) dateInput.value = (open.find((day) => day.date === item.date) || open[0]).date;
+        fillTimes();
     };
 
-    const today = todayInHonduras();
-    dateInput.min = today;
-    dateInput.value = item.date;
-    timeSelect.disabled = true;
-    loadBookingConfig()
+    showDays('Buscando horarios libres…');
+    loadChangeOptions(currentUser, item.id)
         .then((loaded) => {
-            config = loaded;
-            // Igual que la página de reservas: hoy + (bookingWindowDays - 1).
-            dateInput.max = addDaysIso(today, (Number(config?.bookingWindowDays) || 10) - 1);
-            timeSelect.disabled = false;
-            fillTimes();
+            days = loaded;
+            showDays('No quedan horarios libres');
         })
-        .catch(() => {
-            timeSelect.disabled = false;
-            fillTimes();
-        });
+        .catch(() => showDays('No pudimos cargar los horarios'));
 
     dateInput.addEventListener('change', fillTimes);
 
@@ -678,8 +641,7 @@ function recordRow(record) {
         el('td', 'pf-cell-track', record.track),
         el('td', 'pf-cell-dim', record.category || '—'),
         el('td', 'pf-cell-time', record.lapTime),
-        el('td', 'pf-cell-dim', (record.recordedAt && formatDate(record.recordedAt)) || record.period || '—'),
-        el('td', 'pf-cell-dim', record.race ? record.race.event : '—')
+        el('td', 'pf-cell-dim', (record.recordedAt && formatDate(record.recordedAt)) || record.period || '—')
     );
     return row;
 }
@@ -688,7 +650,7 @@ function recordRow(record) {
 function recordTable(records, { byLap = true } = {}) {
     const table = el('table', 'pf-table');
     const head = el('tr');
-    ['CIRCUITO', 'CATEGORÍA', 'TIEMPO', 'FECHA', 'CARRERA'].forEach((label) => head.append(el('th', null, label)));
+    ['CIRCUITO', 'CATEGORÍA', 'TIEMPO', 'FECHA'].forEach((label) => head.append(el('th', null, label)));
     const thead = el('thead');
     thead.append(head);
     const tbody = el('tbody');
@@ -755,34 +717,33 @@ function renderRecords(result) {
     show('current');
 }
 
-function renderResults(result) {
-    const body = sectionBody('results');
+const COIN_LABELS = { earn: 'Ganados', reversal: 'Reserva cancelada', adjust: 'Ajuste' };
+
+function renderCoins(result) {
+    const body = sectionBody('coins');
     body.replaceChildren();
 
-    const races = result.state === 'ready'
-        ? [...result.current, ...result.historical].filter((record) => record.race)
-        : [];
-
-    if (result.state === 'pending') {
-        body.append(stateBlock('pending', 'PENDIENTE DE INTEGRACIÓN', 'Posiciones finales y sesiones de tus carreras, cuando estén conectadas a tu cuenta.'));
-    } else if (result.state === 'unavailable') {
-        body.append(stateBlock('unavailable', 'NO DISPONIBLE', 'No pudimos cargar tus resultados.'));
-    } else if (!races.length) {
-        // No race-results source is connected yet (records.js only has lap times).
-        body.append(stateBlock('pending', 'PRÓXIMAMENTE', 'Las posiciones de tus carreras van a aparecer acá cuando los resultados estén cargados.'));
-    } else {
-        const list = el('ol', 'pf-races');
-        races.forEach(({ race, lapTime }) => {
-            const item = el('li', 'pf-race');
-            item.append(
-                el('span', 'pf-race-pos', race.position ? `P${race.position}` : '—'),
-                el('span', 'pf-race-name', race.session ? `${race.event} · ${race.session}` : race.event),
-                el('span', 'pf-race-meta', [race.date && formatDate(race.date), race.classification, lapTime && `Vuelta ${lapTime}`].filter(Boolean).join(' · '))
-            );
-            list.append(item);
-        });
-        body.append(list);
+    if (result.state !== 'ready') {
+        body.append(stateBlock('unavailable', 'NO DISPONIBLE', 'No pudimos cargar tus coins. Probá de nuevo en un rato.'));
+        return;
     }
+
+    const balance = el('p', 'pf-coins');
+    balance.append(el('strong', null, result.balance.toLocaleString('es-HN')), el('span', null, result.balance === 1 ? 'coin' : 'coins'));
+    body.append(balance, el('p', 'pf-coins-note', `Ganás 1 coin por cada L ${result.lempirasPerCoin} en tus sesiones. Se suman al día siguiente de correr.`));
+
+    if (!result.history.length) return;
+    const list = el('ul', 'pf-coins-list');
+    result.history.forEach((move) => {
+        const row = el('li');
+        row.append(
+            el('span', null, [COIN_LABELS[move.type] || 'Movimiento', move.reservationCode].filter(Boolean).join(' · ')),
+            el('small', null, move.date ? formatDate(`${move.date}T12:00:00`) : ''),
+            el('strong', move.coins < 0 ? 'is-minus' : null, `${move.coins > 0 ? '+' : '−'}${Math.abs(move.coins)}`)
+        );
+        list.append(row);
+    });
+    body.append(list);
 }
 
 function renderEvents(result) {
@@ -880,7 +841,7 @@ export function openProfile(user) {
     renderIdentity(identityFromUser(user));
     slot('membership').hidden = !MEMBERSHIPS_OPEN; // shown once we know they have one
     slot('membership').replaceChildren(el('p', 'pf-label', 'MEMBRESÍA'), stateBlock('loading', 'CARGANDO…'));
-    ['reservations', 'records', 'results', 'events'].forEach((name) => {
+    ['reservations', 'records', 'events', ...(SHOW_COINS ? ['coins'] : [])].forEach((name) => {
         sectionBody(name).replaceChildren(stateBlock('loading', 'CARGANDO…'));
     });
 
@@ -896,11 +857,8 @@ export function openProfile(user) {
     loadIdentity(user).then((identity) => current() && renderIdentity(identity));
     loadMembership(user).then((result) => current() && renderMembership(result));
     loadReservations(user).then((result) => current() && renderReservations(result));
-    loadRecords(user).then((result) => {
-        if (!current()) return;
-        renderRecords(result);
-        renderResults(result);
-    });
+    loadRecords(user).then((result) => current() && renderRecords(result));
+    if (SHOW_COINS) loadCoins(user).then((result) => current() && renderCoins(result));
     loadEvents().then((result) => current() && renderEvents(result));
 }
 

@@ -1225,3 +1225,38 @@ body.auth-modal-open {
 .auth-field input[aria-invalid="true"] {
     border-color: #ff5252;
 }
+
+/* Instagram / Facebook: Google no permite entrar desde su navegador. */
+.auth-modal [data-google][hidden] { display: none; }
+
+#registerForm .auth-divider { margin: 16px 0; }
+
+/* Aviso de reserva hecha (js/notice.js, success). */
+.notice-check {
+    display: block;
+    width: 72px;
+    height: 72px;
+    margin: 4px auto 14px;
+    stroke: var(--orange);
+    stroke-width: 4;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    .notice-check circle {
+        stroke-dasharray: 176;
+        animation: notice-draw .55s ease-out backwards;
+        --length: 176;
+    }
+
+    .notice-check path {
+        stroke-dasharray: 42;
+        animation: notice-draw .3s .45s ease-out backwards;
+        --length: 42;
+    }
+
+    @keyframes notice-draw {
+        from { stroke-dashoffset: var(--length); }
+    }
+}

@@ -159,6 +159,23 @@
     </div>
   </section>
   <main id="reserva">
+    <section class="home-info reveal" aria-label="Precios y horario">
+      <a class="home-info-block" href="/reservas">
+        <h2>PRECIO POR HORA</h2>
+        <p class="home-prices"><span>Standard</span> <strong data-price-of="standard">L 200</strong></p>
+        <p class="home-prices"><span>Premium</span> <strong data-price-of="premium">L 400</strong></p>
+      </a>
+      <div class="home-info-block">
+        <h2>HORARIO <b class="home-status" data-hours-status hidden></b></h2>
+        <ul class="home-hours" data-hours></ul>
+      </div>
+      <a class="home-info-block home-tuesday" href="/reservas" data-tuesday>
+        <h2>MARTES</h2>
+        <p class="home-half">50%</p>
+        <p>de descuento, todos los martes</p>
+      </a>
+    </section>
+
     <div class="packages">
       <article class="card reveal">
         <div class="card-art" aria-hidden="true">
@@ -166,7 +183,7 @@
         </div>
         <div class="card-body">
           <p class="eyebrow reveal-up">SIMULADOR</p>
-          <h2 class="reveal-up">STANDARD</h2>
+          <h2 class="reveal-up">STANDARD <span class="card-price"><b data-price-of="standard">L 200</b> / HORA</span></h2>
           <p class="desc reveal-up">Butaca deportiva, volante con feedback y monitor. Ideal para los que se inician en el simracing y buscan experimentar las carreras con periféricos adecuados para el deporte electrónico.</p>
         </div>
         <a href="/reservas" class="card-stretched-link" aria-label="Reservar Simulador Standard"></a>
@@ -178,7 +195,7 @@
         </div>
         <div class="card-body">
           <p class="eyebrow reveal-up">SIMULADOR</p>
-          <h2 class="reveal-up">PREMIUM</h2>
+          <h2 class="reveal-up">PREMIUM <span class="card-price"><b data-price-of="premium">L 400</b> / HORA</span></h2>
           <p class="desc reveal-up">Butaca deportiva, triple pantalla y el volante de gama alta direct drive. El preferido por los entusiastas del simracing que buscan la mejor inmersión y precisión para correr.</p>
         </div>
         <a href="/reservas" class="card-stretched-link" aria-label="Reservar Simulador Premium"></a>
@@ -190,6 +207,7 @@
   <!-- @partial site-footer -->
 
 <script type="module" src="js/home.js"></script>
+<script type="module" src="js/hours.js"></script>
 <script type="module" src="js/menu.js"></script>
 <script type="module" src="js/navbar.js"></script>
 </body>

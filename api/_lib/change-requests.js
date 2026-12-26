@@ -23,7 +23,10 @@
  */
 
 import { adminDb } from './firebase-admin.js';
-import { addDays, assertSlotStart, bad, getConfig, hm, isRealDate, localParts } from './reservations.js';
+import {
+    addDays, assertSlotStart, bad, findOverlappingLockdown, getActiveLockdowns, getActiveRigs, getConfig,
+    getLockedSlotIds, hm, isRealDate, localParts, minutesToTime, slotIds
+} from './reservations.js';
 import { formatHourRange, hoursOn } from '../../lib/time.js';
 
 export const CHANGE_TYPES = Object.freeze(['reschedule', 'cancel']);
@@ -106,6 +109,67 @@ export function validateChangeRequest(body, reservation, { uid, now, config }) {
     return { type, requested: { date, time }, note };
 }
 
+/*
+ * ¿Hay lugar para esta reserva en ese horario? Tienen que quedar libres
+ * tantos simuladores de cada tipo como los que reservó (no los mismos: el
+ * panel puede cambiarlos). Su propio horario actual no cuenta como ocupado.
+ */
+async function freeStarts(reservation, date, starts, config) {
+    const [rigs, lockdowns, locked] = await Promise.all([getActiveRigs(), getActiveLockdowns(date), getLockedSlotIds(date)]);
+    const duration = (Number(reservation.duration) || 1) * 60;
+    const slot = Number(config.slotMinutes) || 30;
+    const booked = Array.isArray(reservation.rigs) ? reservation.rigs : [];
+
+    const own = new Set();
+    if (reservation.date === date && reservation.time) {
+        const start = hm(reservation.time);
+        booked.forEach((rig) => slotIds(date, start, start + duration, slot, rig.id).forEach((id) => own.add(id)));
+    }
+
+    const needed = {};
+    booked.forEach((rig) => { needed[rig.type] = (needed[rig.type] || 0) + 1; });
+
+    return starts.filter((start) => {
+        if (findOverlappingLockdown(lockdowns, start, start + duration)) return false;
+        const free = rigs.filter((rig) =>
+            slotIds(date, start, start + duration, slot, rig.id).every((id) => own.has(id) || !locked.has(id)));
+        return booked.length
+            ? Object.entries(needed).every(([type, count]) => free.filter((rig) => rig.type === type).length >= count)
+            : free.length > 0;
+    });
+}
+
+/*
+ * Los días y horas LIBRES a los que se puede pasar esta reserva, para el
+ * formulario de MIS RESERVAS: [{ date, times: ['16:00', ...], closed }].
+ */
+export async function changeOptions(user, reservationId, { now = new Date() } = {}) {
+    const id = String(reservationId || '');
+    if (!id || id.includes('/')) throw bad('No encontramos esa reserva.', 404);
+
+    const [config, snapshot] = await Promise.all([getConfig(), adminDb.doc(`reservations/${id}`).get()]);
+    const reservation = snapshot.exists ? snapshot.data() : null;
+    if (!reservation || reservation.uid !== user.uid) throw bad('No encontramos esa reserva.', 404);
+
+    const local = localParts(now);
+    const duration = (Number(reservation.duration) || 1) * 60;
+    const days = Number(config.bookingWindowDays) || 10;
+
+    return Promise.all(Array.from({ length: days }, async (_value, offset) => {
+        const date = addDays(local.date, offset);
+        const hours = hoursOn(config, date);
+        if (!hours) return { date, times: [], closed: true };
+
+        const starts = [];
+        for (let start = hm(hours[0]); start + duration <= hm(hours[1]); start += 60) {
+            if (offset === 0 && start <= local.minutes) continue;
+            if (date === reservation.date && minutesToTime(start) === reservation.time) continue;
+            starts.push(start);
+        }
+        return { date, times: (await freeStarts(reservation, date, starts, config)).map(minutesToTime), closed: false };
+    }));
+}
+
 export async function createChangeRequest(user, body, { now = new Date() } = {}) {
     const reservationId = String(body?.reservationId || '');
     if (!reservationId || reservationId.includes('/')) {
@@ -116,6 +180,14 @@ export async function createChangeRequest(user, body, { now = new Date() } = {})
     const local = localParts(now);
     const reservationRef = adminDb.doc(`reservations/${reservationId}`);
     const requestRef = adminDb.collection('changeRequests').doc();
+
+    // Que haya lugar se mira antes, fuera de la transacción: es un pedido, no
+    // aparta nada, y el panel vuelve a revisar al aprobar.
+    const before = await reservationRef.get();
+    const asked = validateChangeRequest(body, before.exists ? before.data() : null, { uid: user.uid, now: local, config });
+    if (asked.requested && !(await freeStarts(before.data(), asked.requested.date, [hm(asked.requested.time)], config)).length) {
+        throw bad('Ese horario ya no está libre. Elegí otro.', 409);
+    }
 
     return adminDb.runTransaction(async (transaction) => {
         const snapshot = await transaction.get(reservationRef);

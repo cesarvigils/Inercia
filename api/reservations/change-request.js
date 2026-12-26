@@ -1,4 +1,8 @@
 /*
+ * GET  /api/reservations/change-request?reservationId=...
+ *   Días y horas libres a los que se puede pasar esa reserva.
+ *   Respuesta 200: { days: [{ date, times: ['16:00'], closed }] }
+ *
  * POST /api/reservations/change-request
  *
  * El cliente pide cambiar la fecha / hora de su reserva, o cancelarla.
@@ -10,13 +14,20 @@
  */
 
 import { json, method, fail, rateLimit, requireUser } from '../_lib/http.js';
-import { createChangeRequest } from '../_lib/change-requests.js';
+import { changeOptions, createChangeRequest } from '../_lib/change-requests.js';
 
 export default async function handler(req, res) {
     try {
-        if (!method(req, res, ['POST'])) return;
+        if (!method(req, res, ['GET', 'POST'])) return;
 
         const user = await requireUser(req);
+
+        if (req.method === 'GET') {
+            if (!rateLimit(req, res, { key: `change-options:${user.uid}`, limit: 20, windowMs: 60_000 })) return;
+            res.setHeader('Cache-Control', 'private, no-store');
+            return json(res, 200, { days: await changeOptions(user, req.query?.reservationId) });
+        }
+
         if (!rateLimit(req, res, { key: `change:${user.uid}`, limit: 5, windowMs: 60_000 })) return;
 
         const request = await createChangeRequest(user, req.body || {});

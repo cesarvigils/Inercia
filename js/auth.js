@@ -30,6 +30,7 @@ import { auth } from '../firebase-config.js';
 
 import { validatePhone } from '../lib/phone.js';
 import { enhancePhoneInput } from './phone-input.js';
+import { ensureContact } from './complete-profile.js';
 
 // For members, SUSCRIBITE in the navbar becomes their tier (GOLD / PLATINO / ZAFIRO).
 import './nav-membership.js';
@@ -88,7 +89,8 @@ function injectAuthMarkup() {
     ¿OLVIDASTE TU CONTRASEÑA?
 </button>
       <button class="auth-submit" type="submit">INICIAR SESIÓN</button>
-      <div class="auth-divider"><span>O</span></div>
+      <div class="auth-divider" data-google><span>O</span></div>
+      <button class="google-auth-btn" id="googleLoginBtn" type="button" data-google><svg width="18" height="18" viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.5 0 6.7 1.2 9.2 3.6l6.9-6.9C35.9 2.4 30.5 0 24 0 14.6 0 6.5 5.4 2.6 13.2l8 6.2C12.4 13.7 17.7 9.5 24 9.5z"/><path fill="#4285F4" d="M47 24.6c0-1.6-.2-3.1-.4-4.6H24v9h12.9a11 11 0 0 1-4.8 7.2l7.7 6C44.4 38 47 32 47 24.6z"/><path fill="#FBBC05" d="M10.5 28.6a14.5 14.5 0 0 1 0-9.2l-8-6.2a24 24 0 0 0 0 21.6z"/><path fill="#34A853" d="M24 48c6.5 0 11.9-2.1 15.9-5.8l-7.7-6c-2.2 1.5-4.9 2.3-8.2 2.3-6.3 0-11.6-4.2-13.5-9.9l-8 6.2C6.5 42.6 14.6 48 24 48z"/></svg><span>CONTINUAR CON GOOGLE</span></button>
       <p class="auth-switch">¿No tenés una cuenta? <button type="button" data-switch-auth="register">REGISTRATE</button></p>
     </form>
     <form class="auth-form" id="registerForm">
@@ -117,6 +119,8 @@ function injectAuthMarkup() {
         <input type="password" id="registerPasswordConfirm" placeholder="Repetí tu contraseña" autocomplete="new-password" minlength="6" required>
       </label>
       <button class="auth-submit" type="submit">CREAR CUENTA</button>
+      <div class="auth-divider" data-google><span>O</span></div>
+      <button class="google-auth-btn" id="googleRegisterBtn" type="button" data-google><svg width="18" height="18" viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.5 0 6.7 1.2 9.2 3.6l6.9-6.9C35.9 2.4 30.5 0 24 0 14.6 0 6.5 5.4 2.6 13.2l8 6.2C12.4 13.7 17.7 9.5 24 9.5z"/><path fill="#4285F4" d="M47 24.6c0-1.6-.2-3.1-.4-4.6H24v9h12.9a11 11 0 0 1-4.8 7.2l7.7 6C44.4 38 47 32 47 24.6z"/><path fill="#FBBC05" d="M10.5 28.6a14.5 14.5 0 0 1 0-9.2l-8-6.2a24 24 0 0 0 0 21.6z"/><path fill="#34A853" d="M24 48c6.5 0 11.9-2.1 15.9-5.8l-7.7-6c-2.2 1.5-4.9 2.3-8.2 2.3-6.3 0-11.6-4.2-13.5-9.9l-8 6.2C6.5 42.6 14.6 48 24 48z"/></svg><span>REGISTRARSE CON GOOGLE</span></button>
       <p class="auth-switch">¿Ya tenés una cuenta? <button type="button" data-switch-auth="login">INICIÁ SESIÓN</button></p>
     </form>
     <p class="auth-message" id="authMessage"></p>
@@ -958,7 +962,20 @@ function friendlyAuthError(error) {
             return 'Se cerró la ventana de Google.';
 
         case 'auth/popup-blocked':
-            return 'El navegador bloqueó la ventana de Google.';
+            return 'El navegador bloqueó la ventana de Google. Permitila e intentá de nuevo.';
+
+        case 'auth/cancelled-popup-request':
+            return '';
+
+        case 'auth/operation-not-allowed':
+        case 'auth/unauthorized-domain':
+            return 'Entrar con Google no está disponible ahora. Usá tu correo y contraseña.';
+
+        case 'auth/account-exists-with-different-credential':
+            return 'Ya tenés una cuenta con ese correo. Entrá con tu contraseña.';
+
+        case 'auth/network-request-failed':
+            return 'No hay conexión. Revisá tu internet e intentá de nuevo.';
 
         case 'permission-denied':
             return 'No hay permisos para guardar los datos de la cuenta.';
@@ -1223,7 +1240,16 @@ if (!validEmail) {
    AUTH STATE
    ========================================================= */
 
+document.addEventListener('inercia:profile-saved', (event) => {
+    if (profileMenuName) profileMenuName.textContent = event.detail.name;
+});
+
 onAuthStateChanged(auth, (user) => {
+
+    // Google no da el teléfono: si falta, se pide en cualquier página.
+    if (user?.providerData.some((item) => item.providerId === 'google.com')) {
+        ensureContact(user).catch((error) => console.warn('[AUTH] No se pudo revisar el perfil:', error));
+    }
 
     if (user) {
 
@@ -1702,96 +1728,38 @@ registerForm?.addEventListener('submit', async (event) => {
    GOOGLE AUTH
    ========================================================= */
 
-async function continueWithGoogle() {
+/*
+ * Los datos (nombre y WhatsApp) los pide js/complete-profile.js cuando
+ * onAuthStateChanged avisa que hay sesión; acá no se escribe nada, para no
+ * pisar el nombre que alguien ya guardó con el de su cuenta de Google.
+ * Sin await antes de signInWithPopup: Safari bloquea la ventana si no se abre
+ * en el mismo toque (la persistencia ya se configuró al cargar).
+ */
+async function continueWithGoogle(event) {
 
     hideMessage();
 
+    const button = event.currentTarget;
+    const provider = new GoogleAuthProvider();
+    provider.setCustomParameters({ prompt: 'select_account' });
 
-    const provider =
-        new GoogleAuthProvider();
-
+    button.disabled = true;
 
     try {
 
-        await setPersistence(
-            auth,
-            browserLocalPersistence
-        );
-
-
-        const result =
-            await signInWithPopup(
-                auth,
-                provider
-            );
-
-
-        /*
-         * IMPORTANTE:
-         *
-         * Google normalmente NO nos entrega el número.
-         *
-         * Por eso NO ponemos:
-         *
-         * phone: ''
-         * phoneNumber: ''
-         *
-         * porque podríamos borrar el teléfono de un
-         * usuario que ya lo tenga guardado.
-         */
-
-
-        const { db, doc, setDoc, serverTimestamp } = await loadDb();
-
-        await setDoc(
-            doc(
-                db,
-                'users',
-                result.user.uid
-            ),
-            {
-                name:
-                    result.user.displayName ||
-                    '',
-
-                email:
-                    result.user.email ||
-                    '',
-
-                photoURL:
-                    result.user.photoURL ||
-                    '',
-
-                provider:
-                    'google',
-
-                updatedAt:
-                    serverTimestamp()
-            },
-            {
-                merge: true
-            }
-        );
-
-
-
+        await signInWithPopup(auth, provider);
         closeAuthModal();
-
 
     } catch (error) {
 
-        console.error(
-            '[GOOGLE AUTH] Error:',
-            error
-        );
+        console.warn('[GOOGLE AUTH]', error?.code || error);
+        const text = friendlyAuthError(error);
+        if (text) showMessage(text);
 
+    } finally {
 
-        showMessage(
-            friendlyAuthError(error)
-        );
-
+        button.disabled = false;
     }
-
 }
 
 
@@ -1799,16 +1767,16 @@ async function continueWithGoogle() {
    GOOGLE BUTTONS
    ========================================================= */
 
-googleLoginBtn?.addEventListener(
-    'click',
-    continueWithGoogle
-);
+/*
+ * Google no deja iniciar sesión dentro del navegador de Instagram o
+ * Facebook: ahí el botón solo daría error.
+ */
+if (/Instagram|FBAN|FBAV/.test(navigator.userAgent)) {
+    document.querySelectorAll('#authModal [data-google]').forEach((node) => { node.hidden = true; });
+}
 
-
-googleRegisterBtn?.addEventListener(
-    'click',
-    continueWithGoogle
-);
+googleLoginBtn?.addEventListener('click', continueWithGoogle);
+googleRegisterBtn?.addEventListener('click', continueWithGoogle);
 
 
 /* =========================================================

@@ -14,3 +14,5 @@ node_modules
 documentation/ips-inercia.md
 # dist: Vite build output (npm run build), produced by Vercel on deploy; never commit.
 dist
+# dist-demo: demo build output (npm run demo:build).
+dist-demo

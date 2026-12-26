@@ -10,7 +10,8 @@
  *
  * plus an "ABIERTO AHORA / CERRADO AHORA" badge in [data-hours-status],
  * "Hoy: 2:00 p. m. – 9:00 p. m." in [data-hours-today] (side menu),
- * and fills [data-price-of="standard|premium"] with the hourly price.
+ * fills [data-price-of="standard|premium"] with the hourly price, and hides
+ * [data-tuesday] when MARTES 50% is switched off in the panel.
  *
  * The hours come from the same booking config the reservations use
  * (GET /api/reservations/config -> config.hours, see DEFAULT_CONFIG in
@@ -174,6 +175,10 @@ async function init() {
         }
 
         renderPrices(data?.config?.prices);
+
+        if (data?.config?.tuesdayPromotion === false) {
+            document.querySelectorAll('[data-tuesday]').forEach((el) => { el.hidden = true; });
+        }
     } catch {
         // Keep the fallback.
     }

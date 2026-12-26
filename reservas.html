@@ -291,12 +291,18 @@
             id="reservationForm"
         >
 
+            <ol class="booking-steps" id="bookingSteps" aria-label="Pasos de la reserva">
+                <li data-step="1"><a href="#paso1"><span class="booking-step-dot"><b>1</b><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M5 12.5 10 17.5 19 7.5" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span>FECHA Y HORA<span class="booking-step-state"></span></span></a></li>
+                <li data-step="2"><a href="#paso2"><span class="booking-step-dot"><b>2</b><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M5 12.5 10 17.5 19 7.5" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span>SIMULADORES<span class="booking-step-state"></span></span></a></li>
+                <li data-step="3"><a href="#paso3"><span class="booking-step-dot"><b>3</b><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M5 12.5 10 17.5 19 7.5" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span>PAGO<span class="booking-step-state"></span></span></a></li>
+            </ol>
+
 
             <!-- =================================================
                  01 — DATE / TIME
                  ================================================= -->
 
-            <section class="reservation-section">
+            <section class="reservation-section" id="paso1">
 
                 <div class="section-number">
                     <span class="section-number-label">PASO</span>
@@ -408,7 +414,7 @@
                  02 — SIMULATORS
                  ================================================= -->
 
-            <section class="reservation-section">
+            <section class="reservation-section" id="paso2">
 
                 <div class="section-number">
                     <span class="section-number-label">PASO</span>
@@ -533,7 +539,7 @@
                  03 — PAYMENT
                  ================================================= -->
 
-            <section class="reservation-section">
+            <section class="reservation-section" id="paso3">
 
                 <div class="section-number">
                     <span class="section-number-label">PASO</span>
@@ -562,9 +568,17 @@
                 </div>
 
 
+                <!-- L 0 (código del 100%, horas gratis): no hay nada que pagar -->
+
+                <div class="payment-free" id="freePanel" hidden>
+                    <strong>TU RESERVA NO TIENE COSTO</strong>
+                    <p>No tenés que pagar nada. Confirmala abajo.</p>
+                </div>
+
+
                 <!-- PAYMENT OPTIONS -->
 
-                <div class="payment-options">
+                <div class="payment-options" id="paymentOptions">
 
                     <!-- TRANSFER -->
 
@@ -1134,6 +1148,11 @@
     <script
         type="module"
         src="/js/navbar.js"
+    ></script>
+
+    <script
+        type="module"
+        src="/js/booking-progress.js"
     ></script>
 
     <script

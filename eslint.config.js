@@ -9,6 +9,7 @@ export default [
     ignores: [
       'node_modules/**',
       'dist/**',
+      'dist-demo/**',
       'public/**',
       'tests/**/*.output',
     ],
@@ -25,7 +26,7 @@ export default [
     languageOptions: {
       ecmaVersion: 2022,
       sourceType: 'module',
-      globals: { __dirname: 'readonly', __filename: 'readonly' },
+      globals: { __dirname: 'readonly', __filename: 'readonly', process: 'readonly' },
     },
   },
 
@@ -56,7 +57,7 @@ export default [
   // since several are loaded as plain <script> tags and intentionally
   // define globals other inline scripts rely on).
   {
-    files: ['js/**/*.js', '*.js'],
+    files: ['js/**/*.js', 'demo/**/*.js', '*.js'],
     languageOptions: {
       ecmaVersion: 2022,
       sourceType: 'module',
@@ -90,6 +91,11 @@ export default [
         Node: 'readonly',
         Blob: 'readonly',
         URL: 'readonly',
+        Response: 'readonly',
+        MutationObserver: 'readonly',
+        performance: 'readonly',
+        CSS: 'readonly',
+        __DEMO__: 'readonly',
       },
     },
     rules: {

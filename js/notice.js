@@ -13,6 +13,7 @@
  *   - onClose runs exactly once: on ACEPTAR, ×, Escape, backdrop click, or
  *     after autoCloseMs (default 8 s) so flows that wait on it (e.g. the
  *     PayPal reload) never hang. Pass autoCloseMs: 0 to disable.
+ *   - success: draws a check mark above the title (a booking went through).
  *   - extra: optional DOM node shown under the text (e.g. the calendar /
  *     Maps links from js/booking-links.js).
  */
@@ -25,6 +26,7 @@ export function showNotice(
         title = 'LISTO',
         onClose,
         autoCloseMs = 8000,
+        success = false,
         extra = null
     } = {}
 ) {
@@ -44,6 +46,7 @@ export function showNotice(
         <div class="auth-modal-panel" role="alertdialog" aria-modal="true"
              aria-labelledby="${NOTICE_ID}-title" aria-describedby="${NOTICE_ID}-text">
             <button type="button" class="auth-modal-close" aria-label="Cerrar">&times;</button>
+            ${success ? '<svg class="notice-check" viewBox="0 0 64 64" fill="none" aria-hidden="true"><circle cx="32" cy="32" r="28"/><path d="M19 33 28 42 46 23"/></svg>' : ''}
             <div class="auth-heading">
                 <h2 id="${NOTICE_ID}-title"></h2>
                 <p class="notice-text" id="${NOTICE_ID}-text"></p>

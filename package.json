@@ -7,6 +7,8 @@
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
+    "demo": "vite --mode demo",
+    "demo:build": "vite build --mode demo --outDir dist-demo --emptyOutDir",
     "seed:reservas": "node scripts/seed.mjs",
     "cleanup:comprobantes": "node scripts/cleanup-proofs.mjs",
     "test": "node --experimental-test-module-mocks --import ./tests/setup-env.mjs --test tests/*.test.mjs",

@@ -190,19 +190,8 @@ export async function requestChange(user, body) {
     return data.request;
 }
 
-/* Horario y días que se pueden reservar (público, cacheado por el CDN). */
-let bookingConfig = null;
-
-export async function loadBookingConfig() {
-    if (!bookingConfig) {
-        bookingConfig = getJson('/api/reservations/config')
-            .then((data) => data.config)
-            .catch((error) => {
-                bookingConfig = null;
-                throw error;
-            });
-    }
-    return bookingConfig;
+/* Días y horas LIBRES para mover esta reserva: [{ date, times, closed }]. */
+export async function loadChangeOptions(user, reservationId) {
+    const data = await getJson(`/api/reservations/change-request?reservationId=${encodeURIComponent(reservationId)}`, { user });
+    return Array.isArray(data.days) ? data.days : [];
 }
-
-export { todayInHonduras, minutesNowInHonduras };

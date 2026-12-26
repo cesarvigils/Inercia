@@ -26,10 +26,22 @@ const OTHER = openDay(1);
 
 const fake = createFakeFirestore({
   reservations: [
-    { id: 'r1', uid: 'uid-ana', code: 'IN-1', status: 'approved', date: DAY, time: '16:00', duration: 2, customer: { name: 'Ana', phoneNumber: '99998888' } },
+    { id: 'r1', uid: 'uid-ana', code: 'IN-1', status: 'approved', date: DAY, time: '16:00', duration: 2, rigs: [{ id: 'rig-1', type: 'standard' }], customer: { name: 'Ana', phoneNumber: '99998888' } },
     { id: 'r2', uid: 'uid-ana', code: 'IN-2', status: 'rejected', date: DAY, time: '16:00', duration: 1 },
     { id: 'r3', uid: 'uid-ana', code: 'IN-3', status: 'approved', date: hondurasToday(-2), time: '16:00', duration: 1 },
-    { id: 'r4', uid: 'uid-luis', code: 'IN-4', status: 'pending', date: DAY, time: '18:00', duration: 1 }
+    { id: 'r4', uid: 'uid-luis', code: 'IN-4', status: 'pending', date: DAY, time: '18:00', duration: 1 },
+    { id: 'r5', uid: 'uid-ana', code: 'IN-5', status: 'approved', date: DAY, time: '16:00', duration: 1, rigs: [{ id: 'rig-1', type: 'standard' }], customer: {} },
+    { id: 'r6', uid: 'uid-eva', code: 'IN-6', status: 'approved', date: DAY, time: '20:00', duration: 1, rigs: [{ id: 'rig-1', type: 'standard' }], customer: {} }
+  ],
+  rigs: [
+    { id: 'rig-1', type: 'standard', status: 'active' },
+    { id: 'rig-2', type: 'premium', status: 'active' }
+  ],
+  availabilityLockdowns: [{ id: 'l1', date: OTHER, start: '20:00', end: '21:00', active: true }],
+  reservationLocks: [
+    // r1/r5's own time, and someone else's session the other day.
+    ...['1600', '1630', '1700', '1730'].map((slot) => ({ id: `${DAY}_${slot}_rig-1`, reservationId: slot < '1700' ? 'r5' : 'r1' })),
+    ...['1400', '1430'].map((slot) => ({ id: `${OTHER}_${slot}_rig-1`, reservationId: 'r4' }))
   ],
   settings: []
 });
@@ -52,6 +64,12 @@ async function post(uid, body) {
     body,
     headers: uid ? { authorization: `Bearer ${uid}` } : {}
   });
+  await handler(req, res);
+  return { status: res.statusCode, body: JSON.parse(res.body) };
+}
+
+async function get(uid, reservationId) {
+  const { req, res } = createFakeReqRes({ method: 'GET', query: { reservationId }, headers: { authorization: `Bearer ${uid}` } });
   await handler(req, res);
   return { status: res.statusCode, body: JSON.parse(res.body) };
 }
@@ -119,4 +137,38 @@ test('only one open request per booking', async () => {
   const result = await post('uid-ana', { reservationId: 'r1', type: 'cancel' });
   assert.equal(result.status, 409);
   assert.match(result.body.error, /revisión/);
+});
+
+test('the form only offers free times', async () => {
+  const { status, body } = await get('uid-ana', 'r5');
+  assert.equal(status, 200);
+  assert.equal(body.days.length, 10);
+
+  const other = body.days.find((day) => day.date === OTHER);
+  assert.ok(!other.times.includes('14:00'), 'its simulator type is taken then, even if a Premium is free');
+  assert.ok(!other.times.includes('20:00'), 'blocked in the panel');
+  assert.ok(other.times.includes('15:00'));
+
+  const same = body.days.find((day) => day.date === DAY);
+  assert.ok(!same.times.includes('16:00'), 'the time it already has is not a change');
+
+  const monday = body.days.find((day) => weekday(day.date) === 1);
+  assert.deepEqual([monday.closed, monday.times], [true, []]);
+});
+
+test('a longer booking can move into its own hours', async () => {
+  const { body } = await get('uid-ana', 'r1');
+  const same = body.days.find((day) => day.date === DAY);
+  assert.ok(same.times.includes('17:00'), 'its own 17:00 hour does not block it');
+});
+
+test('someone else\'s booking has no options', async () => {
+  assert.equal((await get('uid-ana', 'r4')).status, 404);
+});
+
+test('a time taken in the meantime is refused and nothing is stored', async () => {
+  const result = await post('uid-eva', { reservationId: 'r6', type: 'reschedule', date: OTHER, time: '14:00' });
+  assert.equal(result.status, 409);
+  assert.match(result.body.error, /ya no está libre/);
+  assert.equal(fake.read('reservations', 'r6').changeRequest, undefined);
 });

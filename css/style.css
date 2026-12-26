@@ -1401,3 +1401,133 @@ body.auth-modal-open {
     transition: none;
   }
 }
+
+/* =========================================================
+   HOME: título legible en el teléfono, precios, horario, martes
+   ========================================================= */
+
+.hero-copy h1 {
+  font-size: clamp(44px, 13vw, 60px);
+  font-weight: 400;
+  letter-spacing: 0;
+  text-wrap: balance;
+}
+
+.hero-copy p { font-size: 20px; }
+
+/* La foto es muy clara justo detrás del texto. */
+.hero-copy::before {
+  content: '';
+  position: absolute;
+  inset: -90px 0 -32px;
+  z-index: -1;
+  background: linear-gradient(to top, rgba(10, 10, 10, .94) 0%, rgba(10, 10, 10, .8) 62%, transparent 100%);
+}
+
+.home-info {
+  display: grid;
+  gap: 1px;
+  max-width: var(--max-width);
+  margin: 26px auto 0;
+  padding: 0 var(--gutter);
+}
+
+.home-info-block {
+  padding: 18px 20px;
+  background: rgba(24, 24, 24, .92);
+  color: var(--ink);
+  text-decoration: none;
+}
+
+.home-info-block[hidden] { display: none; }
+
+.home-info-block h2 {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin: 0 0 10px;
+  color: var(--ink-dim);
+  font: 400 18px/1 var(--font-display);
+}
+
+.home-info-block p { margin: 0; }
+
+.home-prices {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  font-size: 15px;
+}
+
+.home-prices strong { font: 400 34px/1.15 var(--font-display); }
+
+.home-status { color: #ff8d7a; font-weight: 400; }
+.home-status.is-open { color: #63d08b; }
+
+.home-hours {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 14px;
+}
+
+.home-hours li {
+  display: flex;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 4px 0;
+  color: var(--ink-dim);
+}
+
+.home-hours strong { font-weight: 500; text-align: right; }
+.home-hours .is-today { color: #fff; }
+.home-hours .is-today span { color: var(--orange); }
+
+.home-tuesday {
+  background: var(--orange);
+  color: #121212;
+}
+
+.home-tuesday h2 { color: #121212; }
+.home-half { font: 400 58px/.95 var(--font-display); }
+.home-tuesday p:last-child { font-size: 14px; font-weight: 500; }
+
+a.home-info-block:focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
+
+.card-price {
+  float: right;
+  color: #fff;
+  font-size: .8em;
+  letter-spacing: 0;
+}
+
+.card-price b { font-weight: 400; }
+
+@media (min-width: 860px) {
+  .hero-copy h1 { font-size: 72px; }
+  .hero-copy p { font-size: 22px; }
+
+  .home-info {
+    grid-template-columns: 1fr 1.35fr 1fr;
+    padding: 0 32px;
+  }
+
+  .home-info-block { padding: 22px 26px; }
+}
+
+/* ---------------------- 404 ---------------------- */
+
+.not-found {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  min-height: 62vh;
+  padding: 40px var(--gutter);
+  text-align: center;
+}
+
+.not-found-code { margin: 0; color: var(--orange); font: 400 clamp(120px, 34vw, 220px)/.85 var(--font-display); }
+.not-found h1 { margin: 14px 0 6px; font: 400 clamp(34px, 9vw, 52px)/1 var(--font-display); }
+.not-found p:not(.not-found-code) { margin: 0; color: var(--ink-dim); }
+.not-found .hero-cta { margin-top: 22px; }
+.not-found-link { margin-top: 16px; padding: 8px; color: var(--ink); }
