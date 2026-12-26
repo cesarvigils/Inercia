@@ -5,6 +5,7 @@
  * reservation-logic.js: poder probarla en Node (ver tests/).
  */
 
+import { earnedIncome } from "./sales-logic.js";
 import { reservationTotal } from "./format.js";
 import { EDITABLE_STATUSES, hm } from "./reservation-logic.js";
 
@@ -128,7 +129,7 @@ export function daySummary(reservations, date, rigCount, openHours) {
         total: list.length,
         pending: pending.length,
         approved: approved.length,
-        income: approved.reduce((sum, r) => sum + reservationTotal(r), 0),
+        income: approved.filter(earnedIncome).reduce((sum, r) => sum + reservationTotal(r), 0),
         pendingIncome: pending.reduce((sum, r) => sum + reservationTotal(r), 0),
         occupancy: capacity > 0 ? Math.min(100, Math.round((rigHours / capacity) * 100)) : 0
     };

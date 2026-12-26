@@ -24,8 +24,10 @@ import {
     weekDates,
     weekOccupancy
 } from './calendar-logic.js';
+import { isMarkedPaid, owesPayment, paidBadge, stillOwed } from './cash-logic.js';
 import { requestedLabel } from './change-request-logic.js';
-import { paymentLabel } from './sales-logic.js';
+import { netTotal } from './refund-logic.js';
+import { PAYMENT_LABELS, isLocalPayment, paymentLabel } from './sales-logic.js';
 import { dayName, fdate, ftime, minutesToTime, money, paymentMethodOf, plural, statusLabel } from './format.js';
 import { esc, safeUrl } from './html-safety.js';
 import { membershipState } from './membership-admin.js';
@@ -194,6 +196,7 @@ function renderDay(date) {
     const hours = currentHours();
 
     renderDaySummary(date, activeRigs().length, dayHours(hours, date));
+    renderDayList(date, list, hours);
 
     el.classList.remove('week');
     el.style.setProperty('--rig-count', Math.max(rigs.length, 1));
@@ -233,6 +236,42 @@ function renderDay(date) {
     $$('[data-slot-rig]').forEach(
         (b) => (b.onclick = () => openNewReservation({ date, time: b.dataset.slotTime, rigId: b.dataset.slotRig }))
     );
+}
+
+/*
+ * La lista del día para el teléfono (el CSS muestra esta o el calendario).
+ * Las pendientes traen APROBAR ahí mismo, menos las de transferencia: hay
+ * que ver el comprobante.
+ */
+function renderDayList(date, all, hours) {
+    const el = $('#dayList');
+    const list = all.filter(isCalendarReservation).sort((a, b) => String(a.time).localeCompare(String(b.time)));
+    const locks = (state.lockdowns || []).filter((l) => l.active !== false && l.date === date);
+    const notes = [
+        dayHours(hours, date) ? '' : 'CERRADO EN EL SITIO',
+        ...locks.map((l) => `BLOQUEADO ${ftime(l.start)} – ${ftime(l.end)}${l.reason ? ` · ${l.reason}` : ''}`)
+    ].filter(Boolean);
+
+    el.innerHTML = `${notes.map((n) => `<p class="day-note">${esc(n)}</p>`).join('')}${
+        list.length
+            ? list
+                  .map((r) => {
+                      const badge = paidBadge(r, today());
+                      const [, end] = reservationWindow(r);
+                      return `<article class="day-item ${esc(calendarStatus(r))}">
+                        <button type="button" class="day-open" data-list-open="${esc(r.id)}">
+                            <span class="day-time">${esc(ftime(r.time))}<small>a ${esc(ftime(minutesToTime(end)))}</small></span>
+                            <span class="day-who"><strong>${esc(r.customer?.name || 'Sin nombre')}</strong><small>${esc(rigNames(r))}</small>
+                            <small>${esc(statusLabel(r))} · ${money(netTotal(r))} · ${esc(paymentLabel(r.paid?.method || r.payment))}${badge ? ` · <b class="${badge === 'PAGADA' ? 'is-paid' : 'is-due'}">${badge}</b>` : ''}</small></span>
+                        </button>
+                        ${r.status === 'pending' ? `<div class="day-actions">${paymentMethodOf(r) === 'transferencia' ? `<button type="button" class="primary" data-list-open="${esc(r.id)}">VER COMPROBANTE</button>` : `<button type="button" class="primary" data-list-approve="${esc(r.id)}">APROBAR</button>`}</div>` : ''}
+                    </article>`;
+                  })
+                  .join('')
+            : '<p class="day-empty">No hay reservas este día.</p>'
+    }`;
+    $$('[data-list-open]').forEach((b) => (b.onclick = () => openReservation(b.dataset.listOpen)));
+    $$('[data-list-approve]').forEach((b) => (b.onclick = () => approve(findReservation(b.dataset.listApprove), b, { keepDrawer: true })));
 }
 
 function bookingHtml(r, t, clash) {
@@ -284,6 +323,7 @@ function renderWeek(date) {
     const grid = weekOccupancy(state.reservations, dates, times, rigs, hasRig);
 
     renderWeekSummary(dates, rigs.length, hours);
+    $('#dayList').innerHTML = '';
 
     el.classList.add('week');
     el.style.setProperty('--rig-count', 7);
@@ -671,6 +711,20 @@ function noShowButton(r) {
         : '<button class="danger" disabled title="Se puede marcar cuando empiece la reserva">MARCAR NO-SHOW</button>';
 }
 
+// Marca PAGADA (js/cash-logic.js): solo en las que se cobran en el local.
+function paidButton(r) {
+    if (isMarkedPaid(r)) return '<button id="unpaidBtn" class="ghost">QUITAR PAGO</button>';
+    return owesPayment(r) || (r.status === 'approved' && r.noShow === true && isLocalPayment(r))
+        ? '<button id="paidBtn" class="primary">MARCAR PAGADA</button>'
+        : '';
+}
+
+function paidText(r) {
+    if (!isMarkedPaid(r)) return paidBadge(r, today()) || '';
+    const missing = stillOwed(r);
+    return `PAGADA ${money(r.paid.amount)} · ${paymentLabel(r.paid.method)}${missing ? ` · FALTAN ${money(missing)}` : ''}`;
+}
+
 const rigNames = (r) =>
     reservationRigs(r)
         .map((x) => (typeof x === 'string' ? x : x.name || `${x.type || 'Rig'} ${x.order ?? x.number ?? ''}`))
@@ -701,6 +755,7 @@ export async function openReservation(id) {
         ? `<div class="actions drawer-main-actions">
             ${r.status === 'pending' ? '<button id="approve" class="primary">APROBAR</button><button id="reject" class="danger">RECHAZAR</button>' : ''}
             <button id="editReservation" class="ghost">EDITAR</button>
+            ${paidButton(r)}
             ${noShowButton(r)}
         </div>`
         : '';
@@ -721,6 +776,7 @@ export async function openReservation(id) {
                 ['RIGS', rigNames(r)],
                 ['TOTAL', money(r.pricing?.total ?? r.total)],
                 ['PAGO', paymentLabel(r.payment)],
+                ...(paidText(r) ? [['COBRO', paidText(r)]] : []),
                 ['TELÉFONO', phone],
                 ['CORREO', c.email],
                 ['CÓDIGO', r.code],
@@ -740,6 +796,8 @@ export async function openReservation(id) {
     $('#approve')?.addEventListener('click', (e) => approve(r, e.currentTarget));
     $('#reject')?.addEventListener('click', (e) => reject(r, e.currentTarget));
     $('#editReservation')?.addEventListener('click', () => openEditReservation(r));
+    $('#paidBtn')?.addEventListener('click', () => openMarkPaid(r));
+    $('#unpaidBtn')?.addEventListener('click', (e) => removePaid(r, e.currentTarget));
     $('#noShowBtn')?.addEventListener('click', (e) => toggleNoShow(r, e.currentTarget));
     $('#deleteReservation')?.addEventListener('click', (e) => removeReservation(r, e.currentTarget));
     $('#goToRequests')?.addEventListener('click', () => {
@@ -853,6 +911,61 @@ async function reject(r, button, { keepDrawer = false } = {}) {
     logAction('reject', reservationTarget(r), answer.reason || '');
     hooks.onReputationChanged();
     if (!keepDrawer) closeDrawerPanel();
+}
+
+function openMarkPaid(r) {
+    const method = paymentMethodOf(r);
+    modal(`
+        <span class="eyebrow">${esc(r.code || 'RESERVA')}</span>
+        <h2>COBRAR</h2>
+        <form id="paidForm">
+            <p class="settings-description">${esc(r.customer?.name || 'Cliente')} · ${esc(fdate(r.date))} ${esc(ftime(r.time))}</p>
+            <label>CUÁNTO PAGÓ<input id="paidAmount" type="number" inputmode="decimal" min="0.01" step="0.01" value="${esc(netTotal(r))}" required></label>
+            <label>CON QUÉ<select id="paidMethod">${['efectivo', 'tarjeta', 'transferencia']
+                .map((m) => `<option value="${m}" ${m === method ? 'selected' : ''}>${PAYMENT_LABELS[m]}</option>`)
+                .join('')}</select></label>
+            <button class="primary" type="submit">MARCAR PAGADA</button>
+        </form>
+    `);
+    $('#paidForm').onsubmit = async (e) => {
+        e.preventDefault();
+        const amount = Math.round(Number($('#paidAmount').value) * 100) / 100;
+        if (!(amount > 0)) return toast('Poné cuánto pagó.', 'error');
+        const paid = {
+            at: fs.serverTimestamp(),
+            by: state.currentUser.uid,
+            byEmail: state.currentUser.email || null,
+            amount,
+            method: $('#paidMethod').value
+        };
+        const ok = await withBusy(
+            e.submitter || $('#paidForm button[type="submit"]'),
+            'GUARDANDO...',
+            () => fs.updateDoc(fs.doc(fs.db, 'reservations', r.id), { paid }),
+            { success: `Cobrado: ${money(amount)}.`, error: 'No se pudo guardar el pago.' }
+        );
+        if (!ok) return;
+        logAction('paid', reservationTarget(r), `${money(amount)} · ${paymentLabel(paid.method)}`);
+        closeModal();
+        closeDrawerPanel();
+    };
+}
+
+async function removePaid(r, button) {
+    const answer = await confirmDialog({
+        title: '¿QUITAR EL PAGO?',
+        message: `${money(r.paid.amount)} · ${paymentLabel(r.paid.method)}. Vuelve a quedar POR COBRAR y sale del cierre de caja.`,
+        confirmLabel: 'QUITAR PAGO',
+        danger: true
+    });
+    if (!answer) return;
+    const ok = await withBusy(button, '...', () => fs.updateDoc(fs.doc(fs.db, 'reservations', r.id), { paid: null }), {
+        success: 'Pago quitado.',
+        error: 'No se pudo quitar el pago.'
+    });
+    if (!ok) return;
+    logAction('unpaid', reservationTarget(r), money(r.paid.amount));
+    closeDrawerPanel();
 }
 
 async function toggleNoShow(r, button) {

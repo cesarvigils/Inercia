@@ -12,6 +12,7 @@
         />
         <link rel="stylesheet" href="css/admin.css" />
         <link rel="stylesheet" href="css/admin-ux.css" />
+        <link rel="stylesheet" href="css/admin-phone.css" />
     </head>
     <body>
         <section id="loginScreen" class="login-screen">
@@ -50,6 +51,7 @@
                     <div class="top-actions">
                         <div data-view-actions="rigs" hidden><button id="newRigBtn" class="primary" type="button" data-admin-only>NUEVO RIG</button></div>
                         <div data-view-actions="ventas" hidden>
+                            <button id="cashCloseBtn" class="ghost" type="button">CIERRE DE CAJA</button>
                             <button id="exportSalesBtn" class="ghost" type="button">EXPORTAR CSV</button>
                             <button id="manageProductsBtn" class="ghost" type="button">PRODUCTOS</button>
                             <button id="newSaleBtn" class="primary" type="button">NUEVA VENTA</button>
@@ -86,6 +88,7 @@
                         <span class="legend-hint">Tocá una celda vacía para reservar · ← → cambian de día · / busca · N nueva reserva</span>
                     </div>
                     <div class="calendar" id="reservationCalendar"></div>
+                    <div id="dayList" class="day-list"></div>
                 </section>
                 <section id="view-rigs" class="view">
                     <div id="rigMetrics" class="metrics"></div>
@@ -297,6 +300,7 @@
                             <p class="settings-description">Aplican al momento en el bot, sin reiniciarlo. Para ver su estado tocá el punto de BOT en el menú.</p>
                             <div class="bot-config-row"><label class="check"><input type="checkbox" data-bot="reminders.enabled">RECORDATORIO</label><label class="bot-config-num"><input type="number" min="15" max="1440" step="1" data-bot="reminders.minutesBefore" aria-label="Minutos antes de la sesión"><span>MIN ANTES</span></label></div>
                             <div class="bot-config-row"><label class="check"><input type="checkbox" data-bot="thanks.enabled">AGRADECIMIENTO</label><label class="bot-config-num"><input type="number" min="5" max="720" step="1" data-bot="thanks.minutesAfter" aria-label="Minutos después de terminar"><span>MIN DESPUÉS</span></label></div>
+                            <label class="bot-review">LINK DE RESEÑA EN GOOGLE<input type="url" maxlength="300" data-bot="thanks.reviewUrl" placeholder="https://g.page/r/..." /><small>Se pide en el agradecimiento. Vacío = no se pide.</small></label>
                             <div class="bot-config-row"><label class="check"><input type="checkbox" data-bot="autoReply.enabled">RESPUESTAS AUTOMÁTICAS</label><label class="bot-config-num"><input type="number" min="1" max="120" step="1" data-bot="autoReply.minutes" aria-label="Minutos sin respuesta"><span>MIN SIN RESPUESTA</span></label></div>
                             <div class="bot-config-row"><label class="check"><input type="checkbox" data-bot="pendingNudge.enabled">AVISO DE PENDIENTES AL GRUPO</label><label class="bot-config-num"><input type="number" min="5" max="720" step="1" data-bot="pendingNudge.minutes" aria-label="Minutos sin aprobar"><span>MIN SIN APROBAR</span></label></div>
                             <div class="bot-config-row"><label class="check"><input type="checkbox" data-bot="tomorrowSummary.enabled">RESUMEN DE MAÑANA AL GRUPO</label><label class="bot-config-num"><input type="time" data-bot="tomorrowSummary.time" aria-label="Hora del resumen"><span>HORA</span></label></div>

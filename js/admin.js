@@ -72,6 +72,7 @@ import { confirmDialog, isConfirmOpen, toast, toastError, withBusy } from './ui.
 import { forgetUserDirectory } from './user-directory.js';
 import { canSeeView, isAdminRole, roleOf } from './roles.js';
 import { forgetUserRows, forgetUsers, loadUsers, openUserHistory, setupUsers, usersLoaded } from './usuarios-view.js';
+import { setupPhoneTables } from './phone-tables.js';
 import { forgetSalesData, loadHeatmap, onProductsChanged, renderSales, salesRange, setupSales } from './ventas-view.js';
 
 const loginScreen = $('#loginScreen');
@@ -115,6 +116,7 @@ setupCalendar();
 setupChangeRequests();
 setupRigs();
 setupSales();
+setupPhoneTables();
 setupUsers();
 setupConfig();
 setupLog();
@@ -250,6 +252,7 @@ function showView(view, { updateHash = true } = {}) {
     if (state.role && !canSeeView(state.role, view)) view = 'reservas';
     const button = $(`.nav[data-view="${view}"]`);
     $$('.nav').forEach((x) => x.classList.toggle('active', x === button));
+    button.scrollIntoView({ block: 'nearest', inline: 'center' });
     $$('.view').forEach((x) => x.classList.toggle('active', x.id === `view-${view}`));
     $$('[data-view-actions]').forEach((group) => (group.hidden = group.dataset.viewActions !== view));
     $('#viewTitle').textContent = button.dataset.title;
