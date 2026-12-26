@@ -324,6 +324,31 @@
 
                 <div class="date-grid date-grid--picker">
 
+                    <div class="reservation-field reservation-field--calendar">
+
+                        <span>FECHA</span>
+
+                        <div
+                            class="calendar-widget"
+                            id="calendarWidget"
+                            role="listbox"
+                            aria-label="Elegí una fecha"
+                        >
+                            <p class="picker-loading">
+                                Cargando calendario…
+                            </p>
+                        </div>
+
+
+                        <input
+                            type="hidden"
+                            id="reservationDate"
+                            required
+                        >
+
+                    </div>
+
+
                     <div class="reservation-field reservation-field--duration">
 
                         <label for="reservationDuration">DURACIÓN</label>
@@ -350,31 +375,6 @@
                             </div>
 
                         </div>
-
-                    </div>
-
-
-                    <div class="reservation-field reservation-field--calendar">
-
-                        <span>FECHA</span>
-
-                        <div
-                            class="calendar-widget"
-                            id="calendarWidget"
-                            role="listbox"
-                            aria-label="Elegí una fecha"
-                        >
-                            <p class="picker-loading">
-                                Cargando calendario…
-                            </p>
-                        </div>
-
-
-                        <input
-                            type="hidden"
-                            id="reservationDate"
-                            required
-                        >
 
                     </div>
 
