@@ -3,7 +3,8 @@
  *
  * The booking page's motion and progress, on top of js/reservas.js without
  * touching its logic: it only listens.
- *   - #bookingSteps: which steps are done and which is next.
+ *   - #bookingSteps: which steps are done and which is next. Its line moves
+ *     with the scroll and waits at the first step that's still missing.
  *   - A simulator's steering wheel spins once when it's picked.
  *   - Tells the statistics how far each visit gets (js/analytics.js).
  *
@@ -21,6 +22,7 @@ const still = window.matchMedia('(prefers-reduced-motion: reduce)');
 
 const steps = [...document.querySelectorAll('#bookingSteps [data-step]')];
 let base = 0;
+let reachable = 0;
 
 function doneSteps() {
     return [
@@ -42,9 +44,42 @@ function updateSteps() {
         step.querySelector('.booking-step-state').textContent = done[index] ? ' (listo)' : '';
     });
 
-    // The bar only fills in order: paying first doesn't skip a step.
-    $('bookingSteps')?.style.setProperty('--done', next === -1 ? steps.length : next);
+    // The line can't go past the first step that's still missing.
+    reachable = next === -1 ? steps.length - 1 : next;
+    moveLine();
 }
+
+/* ---------- the line follows the scroll ---------- */
+
+const READING_LINE = 0.45;   // of the window's height, from the top
+
+/* 0 at step 1, 1 when step 2 gets to the reading line, 2 at step 3. */
+function scrolledTo() {
+    const line = window.innerHeight * READING_LINE;
+    const tops = steps.map((step) => $(`paso${step.dataset.step}`).getBoundingClientRect().top);
+    let at = 0;
+    for (let i = 0; i < tops.length - 1; i += 1) {
+        at += Math.min(1, Math.max(0, (line - tops[i]) / (tops[i + 1] - tops[i])));
+    }
+    return at;
+}
+
+function moveLine() {
+    $('bookingSteps')?.style.setProperty('--done', Math.min(scrolledTo(), reachable).toFixed(3));
+}
+
+let queued = false;
+function onScroll() {
+    if (queued) return;
+    queued = true;
+    requestAnimationFrame(() => {
+        queued = false;
+        moveLine();
+    });
+}
+
+window.addEventListener('scroll', onScroll, { passive: true });
+window.addEventListener('resize', onScroll);
 
 /* ---------- steering wheels ---------- */
 

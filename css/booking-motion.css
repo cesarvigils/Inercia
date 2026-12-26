@@ -29,7 +29,7 @@
     background: var(--orange);
     transform: scaleX(calc(min(var(--done), 2) / 2));
     transform-origin: left;
-    transition: transform .45s cubic-bezier(.2, .7, .2, 1);
+    transition: transform .25s ease-out;
 }
 
 .booking-steps a {
@@ -156,12 +156,14 @@
     .reservation-form > * { grid-column: 2; }
 
     .reservation-form > .booking-steps {
+        /* Casi todo el alto de la ventana. */
+        --step: clamp(130px, calc((100vh - 250px) / 2), 420px);
         position: sticky;
         top: 96px;
         grid-column: 1;
         grid-row: 1 / span 4;
         grid-template-columns: 1fr;
-        grid-auto-rows: 130px;
+        grid-template-rows: var(--step) var(--step) auto;
         align-self: start;
         margin: 0;
     }
@@ -171,7 +173,7 @@
         top: 17px;
         left: calc(50% - 1px);
         width: 2px;
-        height: 260px;
+        height: calc(var(--step) * 2);
     }
 
     .booking-steps::after {
