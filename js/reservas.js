@@ -1589,76 +1589,52 @@ function makeTimes() {
    DURATIONS
    ========================================================= */
 
+/* El número grande, el relleno y las marcas siguen al control. */
+function paintDuration() {
+
+    if (!durationSelect) return;
+
+    const hours = Number(durationSelect.value);
+    const min = Number(durationSelect.min);
+    const max = Number(durationSelect.max);
+    const text = `${hours} ${hours === 1 ? 'hora' : 'horas'}`;
+
+    durationSelect.setAttribute('aria-valuetext', text);
+
+    durationSelect
+        .closest('.duration-slider')
+        ?.style.setProperty('--at', max > min ? (hours - min) / (max - min) : 0);
+
+    setText('durationValue', text.toUpperCase());
+
+    document
+        .querySelectorAll('#durationTicks span')
+        .forEach((tick) => tick.classList.toggle('on', Number(tick.dataset.hours) <= hours));
+}
+
+
 function makeDurations() {
 
-    if (
-        !durationSelect ||
-        !appConfig
-    ) {
+    if (!durationSelect || !appConfig) return;
 
-        return;
-    }
+    const min = Number(appConfig.minDurationHours) || 1;
+    const max = Number(appConfig.maxDurationHours) || 8;
 
+    // Al cambiar los límites, el navegador conserva la duración elegida
+    // (o la ajusta si quedó fuera).
+    durationSelect.min = String(min);
+    durationSelect.max = String(max);
 
-    /*
-     * Se conserva la duración que ya eligió el cliente: antes esto
-     * vaciaba el select y volvía siempre a "1 hora" (y cada clic en una
-     * fecha pasaba por acá), mientras el reloj seguía mostrando las
-     * horas calculadas para la duración anterior.
-     */
-    const previous =
-        durationSelect.value;
+    $('durationTicks')?.replaceChildren(
+        ...Array.from({ length: max - min + 1 }, (_, i) => {
+            const tick = document.createElement('span');
+            tick.dataset.hours = String(min + i);
+            tick.textContent = String(min + i);
+            return tick;
+        })
+    );
 
-
-    durationSelect.innerHTML =
-        '';
-
-
-    const min =
-        Number(
-            appConfig
-                .minDurationHours
-        ) || 1;
-
-
-    const max =
-        Number(
-            appConfig
-                .maxDurationHours
-        ) || 8;
-
-
-    for (
-        let i = min;
-        i <= max;
-        i++
-    ) {
-
-        durationSelect.add(
-            new Option(
-                `${i} ${
-                    i === 1
-                        ? 'hora'
-                        : 'horas'
-                }`,
-
-                String(i)
-            )
-        );
-    }
-
-
-    if (
-        previous &&
-        [...durationSelect.options].some(
-            (option) =>
-                option.value === previous
-        )
-    ) {
-
-        durationSelect.value =
-            previous;
-    }
+    paintDuration();
 }
 
 
@@ -3159,7 +3135,22 @@ timeSelect
 
 /* =========================================================
    DURATION CHANGE
+
+   Mientras se arrastra ('input') solo cambia el número; las horas
+   libres se piden al soltar ('change').
    ========================================================= */
+
+durationSelect?.addEventListener('input', paintDuration);
+
+// Tocar un número lleva el control ahí.
+$('durationTicks')?.addEventListener('click', (event) => {
+    const hours = event.target.dataset.hours;
+    if (!hours || hours === durationSelect.value) return;
+    durationSelect.value = hours;
+    paintDuration();
+    durationSelect.dispatchEvent(new Event('change', { bubbles: true }));
+});
+
 
 durationSelect
     ?.addEventListener(

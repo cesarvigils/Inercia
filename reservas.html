@@ -324,24 +324,34 @@
 
                 <div class="date-grid date-grid--picker">
 
-                    <label class="reservation-field reservation-field--duration">
+                    <div class="reservation-field reservation-field--duration">
 
-                        <span>DURACIÓN</span>
+                        <label for="reservationDuration">DURACIÓN</label>
 
-                        <div class="select-wrap">
+                        <div class="duration-slider">
 
-                            <select
-                                id="reservationDuration"
-                                required
-                            >
-                                <option value="1">
-                                    1 hora
-                                </option>
-                            </select>
+                            <output
+                                class="duration-value"
+                                id="durationValue"
+                                for="reservationDuration"
+                            >1 HORA</output>
+
+                            <div class="duration-track">
+                                <input
+                                    type="range"
+                                    id="reservationDuration"
+                                    min="1"
+                                    max="8"
+                                    step="1"
+                                    value="1"
+                                    aria-valuetext="1 hora"
+                                >
+                                <div class="duration-ticks" id="durationTicks" aria-hidden="true"></div>
+                            </div>
 
                         </div>
 
-                    </label>
+                    </div>
 
 
                     <div class="reservation-field reservation-field--calendar">

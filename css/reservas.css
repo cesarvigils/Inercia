@@ -370,7 +370,8 @@ body {
 }
 
 
-.reservation-field > span {
+.reservation-field > span,
+.reservation-field > label {
     display: block;
 
     margin: 0 0 8px;
@@ -379,62 +380,6 @@ body {
 
     font-family: var(--display);
     font-size: 16px;
-}
-
-
-.select-wrap {
-    position: relative;
-}
-
-
-.select-wrap::after {
-    content: '';
-
-    position: absolute;
-
-    top: 50%;
-    right: 18px;
-
-    width: 8px;
-    height: 8px;
-
-    border-right: 2px solid var(--orange);
-    border-bottom: 2px solid var(--orange);
-
-    transform:
-        translateY(-70%)
-        rotate(45deg);
-
-    pointer-events: none;
-}
-
-
-.reservation-field select {
-    width: 100%;
-    height: 58px;
-
-    padding: 0 48px 0 17px;
-
-    appearance: none;
-
-    border: 1px solid rgba(255,255,255,.13);
-    border-radius: 3px;
-
-    outline: none;
-
-    background: #151515;
-
-    color: #fff;
-
-    font-family: var(--body);
-    font-size: 13px;
-
-    cursor: pointer;
-}
-
-
-.reservation-field select:focus {
-    border-color: var(--orange);
 }
 
 
@@ -449,7 +394,7 @@ body {
    ========================================================= */
 
 .date-grid--picker {
-    grid-template-columns: 150px 1fr 260px;
+    grid-template-columns: 1fr 260px;
 
     align-items: start;
 }
@@ -470,6 +415,144 @@ body {
     color: var(--muted);
 
     font-size: 13px;
+}
+
+
+/* ---- DURATION ---- */
+
+.reservation-field--duration {
+    grid-column: 1 / -1;
+}
+
+.duration-slider {
+    --at: 0;
+    --thumb: 28px;
+
+    display: grid;
+    grid-template-columns: 130px minmax(0, 1fr);
+    align-items: center;
+    gap: 24px;
+
+    padding: 14px 22px;
+
+    border: 1px solid rgba(255,255,255,.13);
+    border-radius: 3px;
+    background: #111;
+}
+
+.duration-value {
+    color: var(--orange);
+
+    font-family: var(--display);
+    font-size: 36px;
+    line-height: 1;
+    white-space: nowrap;
+}
+
+.duration-track input[type="range"] {
+    display: block;
+    width: 100%;
+    height: 44px;
+    min-height: 0;
+    margin: 0;
+    padding: 0;
+
+    border: 0;
+    outline: 0;
+    background: none;
+    box-shadow: none;
+
+    -webkit-appearance: none;
+    appearance: none;
+
+    cursor: pointer;
+
+    /* Deslizar hacia arriba o abajo encima sigue moviendo la página. */
+    touch-action: pan-y;
+}
+
+.duration-track input::-webkit-slider-runnable-track {
+    height: 6px;
+    border-radius: 3px;
+    background:
+        linear-gradient(var(--orange), var(--orange)) 0 0 /
+        calc(var(--thumb) / 2 + (100% - var(--thumb)) * var(--at)) 100% no-repeat
+        rgba(255,255,255,.16);
+}
+
+.duration-track input::-moz-range-track {
+    height: 6px;
+    border-radius: 3px;
+    background: rgba(255,255,255,.16);
+}
+
+.duration-track input::-moz-range-progress {
+    height: 6px;
+    border-radius: 3px;
+    background: var(--orange);
+}
+
+.duration-track input::-webkit-slider-thumb {
+    -webkit-appearance: none;
+
+    width: var(--thumb);
+    height: var(--thumb);
+    margin-top: -11px;
+
+    border: 5px solid var(--orange);
+    border-radius: 50%;
+    background: #111;
+}
+
+.duration-track input::-moz-range-thumb {
+    box-sizing: border-box;
+    width: var(--thumb);
+    height: var(--thumb);
+
+    border: 5px solid var(--orange);
+    border-radius: 50%;
+    background: #111;
+}
+
+.duration-track input:focus-visible::-webkit-slider-thumb {
+    outline: 2px solid #fff;
+    outline-offset: 2px;
+}
+
+.duration-track input:focus-visible::-moz-range-thumb {
+    outline: 2px solid #fff;
+    outline-offset: 2px;
+}
+
+/* Cada número queda centrado bajo su parada. */
+.duration-ticks {
+    display: flex;
+    justify-content: space-between;
+}
+
+.duration-ticks span {
+    width: var(--thumb);
+    padding: 2px 0 6px;
+
+    color: var(--muted);
+
+    font-family: var(--display);
+    font-size: 17px;
+    text-align: center;
+
+    cursor: pointer;
+}
+
+.duration-ticks span.on {
+    color: #fff;
+}
+
+@media (max-width: 600px) {
+    .duration-slider {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 2px;
+        padding: 14px 12px 10px;
+    }
 }
 
 

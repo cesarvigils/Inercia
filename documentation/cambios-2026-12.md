@@ -1,6 +1,6 @@
 # Cambios de diciembre 2026
 
-Nada de esto está publicado todavía. El sitio y el bot están en la rama `claude/stoic-turing-3p0w8y` de cada repositorio y la demo en la rama `demo`; el panel espera permiso para subir a `admin`.
+Nada de esto está publicado todavía. El sitio y el bot están en la rama `claude/dev` de cada repositorio y la demo en la rama `demo`; el panel espera permiso para subir a `admin`.
 
 ## Arreglos
 
@@ -18,6 +18,7 @@ Nada de esto está publicado todavía. El sitio y el bot están en la rama `clau
 
 **Sitio**
 - Reservar: barra de pasos (vertical en la computadora, arriba en el teléfono) que avanza al bajar y espera en el paso que falta y el volante da una vuelta al elegir el simulador. Sin movimiento si el teléfono lo tiene desactivado.
+- La duración se elige con un control deslizante (1 a 8 horas).
 - Cada simulador muestra su volante: G29 en Standard, Fanatec en Premium.
 - Títulos de las pestañas cortos: Simuladores Inercia, Reservar, Resultados, Contacto.
 - Solicitar cambio: solo muestra días y horas libres para esa reserva, y el servidor vuelve a revisarlo.
