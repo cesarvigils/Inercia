@@ -16,8 +16,8 @@
  *
  * DEMO: the same pages with made-up data and nothing real behind them
  * (demo/, documentation/demo.md). Built with `npm run demo:build`, and by
- * Vercel for every deployment that is NOT production, so a preview can't
- * touch real bookings. inerciahn.com (VERCEL_ENV=production) is never a demo.
+ * Vercel for the `demo` branch only. inerciahn.com (VERCEL_ENV=production)
+ * is never a demo.
  */
 
 import { defineConfig } from 'vite'
@@ -26,7 +26,7 @@ import partials from './vite-partials.js'
 
 export function isDemo(mode, env = process.env) {
   if (env.VERCEL_ENV === 'production') return false
-  return mode === 'demo' || env.VERCEL_ENV === 'preview'
+  return mode === 'demo' || env.VERCEL_GIT_COMMIT_REF === 'demo'
 }
 
 const root = (file) => resolve(__dirname, file)

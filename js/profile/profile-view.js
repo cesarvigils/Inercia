@@ -4,9 +4,9 @@
  * The PERFIL overlay, opened from the account menu (js/auth.js loads this
  * module on first use). Full-screen panel with the user's identity and
  * membership on top (with an inline "cancel membership" confirmation), then
- * MIS RESERVAS, personal records, upcoming events and (when COINS_VISIBLE,
- * lib/features.js) Inercia Coins. Each section asks its own data module (identity.js,
- * membership.js, reservations.js, records.js, events.js, coins.js) and renders one of: loading,
+ * MIS RESERVAS, personal records, and upcoming
+ * events. Each section asks its own data module (identity.js,
+ * membership.js, reservations.js, records.js, events.js) and renders one of: loading,
  * pending integration, unavailable, empty, or the data.
  *
  * Everything user- or sheet-provided is written with textContent, never
@@ -16,7 +16,7 @@
 import '../../css/profile.css';
 import { loadIdentity, identityFromUser } from './identity.js';
 import { loadMembership, PERIOD_LABELS } from './membership.js';
-import { COINS_VISIBLE, MEMBERSHIPS_OPEN } from '../../lib/features.js';
+import { MEMBERSHIPS_OPEN } from '../../lib/features.js';
 import { perksFor } from '../../lib/membership-perks.js';
 
 // Mes actual en Honduras (YYYY-MM): las horas gratis son por mes calendario.
@@ -25,13 +25,10 @@ function currentMonth() {
 }
 import { loadRecords, sortByLap } from './records.js';
 import { loadEvents } from './events.js';
-import { loadCoins } from './coins.js';
 import { loadReservations, loadChangeOptions, requestChange } from './reservations.js';
 import { bookingLinks } from '../booking-links.js';
 import { postJson } from './api.js';
 import { formatHour, formatDateLong } from '../../lib/time.js';
-
-const SHOW_COINS = COINS_VISIBLE || __DEMO__;
 
 const DEFAULT_PFP =
     '/media/default-avatar.webp';
@@ -131,12 +128,6 @@ function build() {
     events.node.dataset.slot = 'events';
 
     page.append(top, hero, bookings.node, records.node, events.node);
-
-    if (SHOW_COINS) {
-        const coins = section('04', 'RECOMPENSAS', 'INERCIA COINS');
-        coins.node.dataset.slot = 'coins';
-        page.append(coins.node);
-    }
     scroller.append(page);
     root.append(scroller);
     document.body.append(root);
@@ -717,35 +708,6 @@ function renderRecords(result) {
     show('current');
 }
 
-const COIN_LABELS = { earn: 'Ganados', reversal: 'Reserva cancelada', adjust: 'Ajuste' };
-
-function renderCoins(result) {
-    const body = sectionBody('coins');
-    body.replaceChildren();
-
-    if (result.state !== 'ready') {
-        body.append(stateBlock('unavailable', 'NO DISPONIBLE', 'No pudimos cargar tus coins. Probá de nuevo en un rato.'));
-        return;
-    }
-
-    const balance = el('p', 'pf-coins');
-    balance.append(el('strong', null, result.balance.toLocaleString('es-HN')), el('span', null, result.balance === 1 ? 'coin' : 'coins'));
-    body.append(balance, el('p', 'pf-coins-note', `Ganás 1 coin por cada L ${result.lempirasPerCoin} en tus sesiones. Se suman al día siguiente de correr.`));
-
-    if (!result.history.length) return;
-    const list = el('ul', 'pf-coins-list');
-    result.history.forEach((move) => {
-        const row = el('li');
-        row.append(
-            el('span', null, [COIN_LABELS[move.type] || 'Movimiento', move.reservationCode].filter(Boolean).join(' · ')),
-            el('small', null, move.date ? formatDate(`${move.date}T12:00:00`) : ''),
-            el('strong', move.coins < 0 ? 'is-minus' : null, `${move.coins > 0 ? '+' : '−'}${Math.abs(move.coins)}`)
-        );
-        list.append(row);
-    });
-    body.append(list);
-}
-
 function renderEvents(result) {
     const body = sectionBody('events');
     body.replaceChildren();
@@ -841,7 +803,7 @@ export function openProfile(user) {
     renderIdentity(identityFromUser(user));
     slot('membership').hidden = !MEMBERSHIPS_OPEN; // shown once we know they have one
     slot('membership').replaceChildren(el('p', 'pf-label', 'MEMBRESÍA'), stateBlock('loading', 'CARGANDO…'));
-    ['reservations', 'records', 'events', ...(SHOW_COINS ? ['coins'] : [])].forEach((name) => {
+    ['reservations', 'records', 'events'].forEach((name) => {
         sectionBody(name).replaceChildren(stateBlock('loading', 'CARGANDO…'));
     });
 
@@ -858,7 +820,6 @@ export function openProfile(user) {
     loadMembership(user).then((result) => current() && renderMembership(result));
     loadReservations(user).then((result) => current() && renderReservations(result));
     loadRecords(user).then((result) => current() && renderRecords(result));
-    if (SHOW_COINS) loadCoins(user).then((result) => current() && renderCoins(result));
     loadEvents().then((result) => current() && renderEvents(result));
 }
 

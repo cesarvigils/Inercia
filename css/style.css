@@ -1403,7 +1403,7 @@ body.auth-modal-open {
 }
 
 /* =========================================================
-   HOME: título legible en el teléfono, precios, horario, martes
+   HOME: título legible en el teléfono
    ========================================================= */
 
 .hero-copy h1 {
@@ -1424,95 +1424,9 @@ body.auth-modal-open {
   background: linear-gradient(to top, rgba(10, 10, 10, .94) 0%, rgba(10, 10, 10, .8) 62%, transparent 100%);
 }
 
-.home-info {
-  display: grid;
-  gap: 1px;
-  max-width: var(--max-width);
-  margin: 26px auto 0;
-  padding: 0 var(--gutter);
-}
-
-.home-info-block {
-  padding: 18px 20px;
-  background: rgba(24, 24, 24, .92);
-  color: var(--ink);
-  text-decoration: none;
-}
-
-.home-info-block[hidden] { display: none; }
-
-.home-info-block h2 {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  margin: 0 0 10px;
-  color: var(--ink-dim);
-  font: 400 18px/1 var(--font-display);
-}
-
-.home-info-block p { margin: 0; }
-
-.home-prices {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  font-size: 15px;
-}
-
-.home-prices strong { font: 400 34px/1.15 var(--font-display); }
-
-.home-status { color: #ff8d7a; font-weight: 400; }
-.home-status.is-open { color: #63d08b; }
-
-.home-hours {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  font-size: 14px;
-}
-
-.home-hours li {
-  display: flex;
-  justify-content: space-between;
-  gap: 14px;
-  padding: 4px 0;
-  color: var(--ink-dim);
-}
-
-.home-hours strong { font-weight: 500; text-align: right; }
-.home-hours .is-today { color: #fff; }
-.home-hours .is-today span { color: var(--orange); }
-
-.home-tuesday {
-  background: var(--orange);
-  color: #121212;
-}
-
-.home-tuesday h2 { color: #121212; }
-.home-half { font: 400 58px/.95 var(--font-display); }
-.home-tuesday p:last-child { font-size: 14px; font-weight: 500; }
-
-a.home-info-block:focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
-
-.card-price {
-  float: right;
-  color: #fff;
-  font-size: .8em;
-  letter-spacing: 0;
-}
-
-.card-price b { font-weight: 400; }
-
 @media (min-width: 860px) {
   .hero-copy h1 { font-size: 72px; }
   .hero-copy p { font-size: 22px; }
-
-  .home-info {
-    grid-template-columns: 1fr 1.35fr 1fr;
-    padding: 0 32px;
-  }
-
-  .home-info-block { padding: 22px 26px; }
 }
 
 /* ---------------------- 404 ---------------------- */

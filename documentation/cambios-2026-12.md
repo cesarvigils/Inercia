@@ -1,6 +1,6 @@
 # Cambios de diciembre 2026
 
-Nada de esto está publicado todavía. El sitio y el bot están en la rama `claude/stoic-turing-3p0w8y` de cada repositorio; el panel espera permiso para subir a `admin`.
+Nada de esto está publicado todavía. El sitio y el bot están en la rama `claude/stoic-turing-3p0w8y` de cada repositorio y la demo en la rama `demo`; el panel espera permiso para subir a `admin`.
 
 ## Arreglos
 
@@ -17,10 +17,12 @@ Nada de esto está publicado todavía. El sitio y el bot están en la rama `clau
 ## Nuevo
 
 **Sitio**
-- Reservar: barra de pasos, entradas animadas, total que cuenta y aviso final con marca. Sin movimiento si el teléfono lo tiene desactivado.
+- Reservar: barra de pasos (vertical en la computadora, arriba en el teléfono) y volantes que giran al elegir la hora y el simulador. Sin movimiento si el teléfono lo tiene desactivado.
+- Cada simulador muestra su volante: G29 en Standard, Fanatec en Premium.
+- Títulos de las pestañas cortos: Simuladores Inercia, Reservar, Resultados, Contacto.
 - Solicitar cambio: solo muestra días y horas libres para esa reserva, y el servidor vuelve a revisarlo.
 - Entrar con Google. Si falta el nombre o el WhatsApp los pide, y no deja seguir sin completarlos.
-- Inicio: precios, horario, martes 50% y título legible en el teléfono.
+- Inicio: título legible en el teléfono.
 - Página 404 propia.
 - Perfil: se quitó RESULTADOS DE CARRERA, que siempre estaba vacío.
 - Estadísticas de visitas (Vercel): páginas y pasos de la reserva, sin datos personales.
@@ -40,16 +42,15 @@ Nada de esto está publicado todavía. El sitio y el bot están en la rama `clau
 
 | Qué | Cómo se enciende | Falta decidir |
 |---|---|---|
-| Inercia Coins en el perfil | `COINS_VISIBLE = true` en `lib/features.js` | Por qué se cambian los coins |
 | PDF con fondo blanco | conectar `lib/pdfLight.js` en el bot | Si gusta el diseño |
-
-En la demo los coins sí se ven. Para que se acumulen, además, `settings/coins` tiene que tener `enabled: true`.
 
 ## En espera (CEO)
 
 Recuperar clientes que no vuelven, resultados del mes por WhatsApp, repetir reserva, lista de espera, grupos, tarjetas de regalo y fotos de iPhone.
 
 ## No incluido
+
+Inercia Coins en el perfil: se probó en la demo y se quitó por ahora.
 
 El panel y el bot siguen sin saber que el 24 de diciembre está cerrado; el sitio sí lo sabe.
 

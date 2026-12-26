@@ -259,8 +259,11 @@ let loginRequiredShown =
     false;
 
 
-const wheel =
-    '/media/timon.svg';
+/* El volante de cada tipo de simulador. */
+const WHEELS = {
+    standard: '/media/wheel-g29.svg',
+    premium: '/media/wheel-fanatec.svg'
+};
 
 
 /* =========================================================
@@ -1818,7 +1821,7 @@ function card(
         'simulator-wheel';
 
     wheelImg.src =
-        wheel;
+        WHEELS[rig.type] || WHEELS.standard;
 
     wheelImg.alt =
         '';

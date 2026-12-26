@@ -1,14 +1,13 @@
 /*
  * demo/api.js — the demo's stand-in for /api/*, running in the browser.
  *
- * Prices, promotions, hours and coins use the site's own lib/, so the demo
+ * Prices, promotions, and hours use the site's own lib/, so the demo
  * charges what the real site would. The rest follows the real endpoints'
  * answers (api/**); a change to one of those needs the same change here.
  */
 
 import { normalizeCode, normalizePromo, priceBooking, publicPromo } from '../lib/pricing-engine.js';
 import { hoursOn } from '../lib/time.js';
-import { COINS_NAME, coinsForReservation } from '../lib/coins.js';
 import { addDays, nowInHonduras, today, toMinutes, toTime } from './dates.js';
 import { RIGS, save, state } from './store.js';
 
@@ -240,7 +239,7 @@ export function approveAll() {
     return waiting.length;
 }
 
-/* ---------- standings, events, coins ---------- */
+/* ---------- standings, events ---------- */
 
 const MONTHS = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'];
 const TRACKS = ['Interlagos', 'Monza', 'Silverstone'];
@@ -273,15 +272,6 @@ const events = () => ({
     ]
 });
 
-function coins() {
-    const uid = me();
-    const history = state.reservations
-        .filter((item) => item.uid === uid && item.status === 'approved' && item.date < today())
-        .map((item) => ({ type: 'earn', coins: coinsForReservation(item, null), reservationCode: item.code, date: item.date, createdAt: item.createdAt }));
-    const balance = history.reduce((sum, move) => sum + move.coins, 0);
-    return { name: COINS_NAME, lempirasPerCoin: 10, balance, earned: balance, reversed: 0, history };
-}
-
 /* ---------- router ---------- */
 
 const ROUTES = {
@@ -299,8 +289,7 @@ const ROUTES = {
     'GET /api/subscription/status': () => ({ active: false, status: 'NONE', manual: false, subscriptionId: null, nextBillingTime: null, paidThrough: null, tier: null, period: null, freeHoursUsed: null }),
     'GET /api/subscription/plans': () => ({ plans: [] }),
     'GET /api/standings': standings,
-    'GET /api/events': events,
-    'GET /api/coins': coins
+    'GET /api/events': events
 };
 
 export function handle(method, url, body) {

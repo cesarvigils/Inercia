@@ -4,8 +4,8 @@
  * The booking page's motion and progress, on top of js/reservas.js without
  * touching its logic: it only listens.
  *   - #bookingSteps: which steps are done and which is next.
- *   - Dates, hours and simulators come in one after another; a chosen
- *     simulator turns its wheel; the total counts to its new value.
+ *   - The steering wheels turn: the free ones when an hour is chosen, and
+ *     each one when it's picked.
  *   - Tells the statistics how far each visit gets (js/analytics.js).
  *
  * With "reduce motion" on in the phone or computer, nothing moves; the steps
@@ -17,7 +17,6 @@ import { track } from './analytics.js';
 
 const $ = (id) => document.getElementById(id);
 const still = window.matchMedia('(prefers-reduced-motion: reduce)');
-const DAYS_MS = 700;
 
 /* ---------- progress ---------- */
 
@@ -48,91 +47,50 @@ function updateSteps() {
     $('bookingSteps')?.style.setProperty('--done', next === -1 ? steps.length : next);
 }
 
-/* ---------- entrances ---------- */
+/* ---------- steering wheels ---------- */
 
-/* The pickers are redrawn on every tap, so the entrance is a class that is
-   on only while it should play. */
-function enter(container) {
-    if (!container || still.matches) return;
-    container.classList.remove('is-entering');
-    void container.offsetWidth;
-    container.classList.add('is-entering');
-    clearTimeout(container.enterTimer);
-    container.enterTimer = setTimeout(() => container.classList.remove('is-entering'), DAYS_MS);
+/* degrees: where the wheel goes, always ending straight. */
+function turn(card, degrees, { duration, delay = 0 }) {
+    if (still.matches) return;
+    card?.querySelector('.simulator-wheel')?.animate(
+        [0, ...degrees, 0].map((angle) => ({ rotate: `${angle}deg` })),
+        { duration, delay, easing: 'cubic-bezier(.45, .05, .3, 1)' }
+    );
 }
-
-function enterOnFirstDraw(container, selector) {
-    if (!container) return;
-    const observer = new MutationObserver(() => {
-        if (!container.querySelector(selector)) return;
-        observer.disconnect();
-        enter(container);
-    });
-    observer.observe(container, { childList: true });
-}
-
-enterOnFirstDraw($('calendarWidget'), '.calendar-day');
-enterOnFirstDraw($('standardGrid'), '.simulator-card');
-enterOnFirstDraw($('premiumGrid'), '.simulator-card');
-
-$('reservationDate')?.addEventListener('change', () => {
-    enter($('clockFace'));
-    updateSteps();
-});
-
-$('reservationTime')?.addEventListener('change', (event) => {
-    updateSteps();
-    if (event.target.value) track('reserva_hora');
-});
-
-/* ---------- simulators ---------- */
 
 document.addEventListener('click', (event) => {
-    const card = event.target.closest('.simulator-card');
-    if (!card || still.matches) return;
+    const id = event.target.closest('.simulator-card')?.dataset.id;
+    if (!id) return;
     // js/reservas.js has already marked it (or redrawn it) by now.
-    const current = document.querySelector(`.simulator-card.selected[data-id="${CSS.escape(card.dataset.id || '')}"]`);
-    if (!current) return;
-    current.animate(
-        [{ transform: 'scale(.97)' }, { transform: 'scale(1.015)' }, { transform: 'scale(1)' }],
-        { duration: 260, easing: 'ease-out' }
-    );
-    current.querySelector('img')?.animate(
-        [{ rotate: '0deg' }, { rotate: '-32deg' }, { rotate: '18deg' }, { rotate: '0deg' }],
-        { duration: 620, easing: 'cubic-bezier(.3,.7,.3,1)' }
-    );
+    const card = document.querySelector(`.simulator-card[data-id="${CSS.escape(id)}"]`);
+    if (card?.classList.contains('selected')) turn(card, [-120, 85], { duration: 1100 });
+    else turn(card, [40], { duration: 450 });
 });
 
-/* ---------- total ---------- */
+/* A new hour: the wheels of the free simulators check their steering. */
+let checkSteering = false;
 
-const totalEl = $('reservationTotal');
-let shownTotal = 0;
-let frame = 0;
-
-function countTo(total) {
-    cancelAnimationFrame(frame);
-    const from = shownTotal;
-    shownTotal = total;
-    if (!totalEl || from === total || still.matches) return;
-
-    const finalText = totalEl.textContent;
-    const start = performance.now();
-    const step = (now) => {
-        const t = Math.min(1, (now - start) / 420);
-        if (t === 1) {
-            totalEl.textContent = finalText;
-            return;
-        }
-        const value = Math.round(from + (total - from) * (1 - (1 - t) ** 3));
-        totalEl.textContent = `L ${value.toLocaleString('es-HN')}`;
-        frame = requestAnimationFrame(step);
-    };
-    frame = requestAnimationFrame(step);
+function steerFree() {
+    if (!checkSteering) return;
+    const free = [...document.querySelectorAll('.simulator-card:not(.unavailable)')];
+    if (!free.length) return;
+    checkSteering = false;
+    free.forEach((card, index) => turn(card, [-45, 30], { duration: 900, delay: index * 50 }));
 }
+
+const redrawn = new MutationObserver(steerFree);
+['standardGrid', 'premiumGrid'].forEach((id) => $(id) && redrawn.observe($(id), { childList: true }));
+
+$('reservationDate')?.addEventListener('change', updateSteps);
+$('reservationTime')?.addEventListener('change', (event) => {
+    updateSteps();
+    if (!event.target.value) return;
+    checkSteering = true;
+    track('reserva_hora');
+});
 
 document.addEventListener('reservation:summary', (event) => {
     base = Number(event.detail?.base) || 0;
-    countTo(Number(event.detail?.total) || 0);
     updateSteps();
     if (base > 0) track('reserva_simulador');
 });

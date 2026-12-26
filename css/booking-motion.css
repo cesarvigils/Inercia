@@ -129,31 +129,63 @@
 .payment-free strong { display: block; font: 400 24px var(--display); }
 .payment-free p { margin: 4px 0 0; color: #bbb; font-size: 14px; }
 
-@media (prefers-reduced-motion: no-preference) {
-    .is-entering > .calendar-day,
-    .is-entering > .simulator-card {
-        animation: booking-rise .34s cubic-bezier(.2, .7, .2, 1) backwards;
+/* Los volantes son oscuros: un poco de luz detrás para que se recorten. */
+.simulator-card .simulator-wheel {
+    /* Centrado con translate, no transform: si no, al girar se sale de lugar. */
+    translate: -50% 0;
+    transform: none;
+    filter: brightness(1.25) drop-shadow(0 0 1px rgba(255, 255, 255, .55));
+}
+
+@media (max-width: 760px) {
+    .simulator-card .simulator-wheel {
+        top: 42px;
+        width: 60px;
+        height: 60px;
+    }
+}
+
+/* En la computadora la barra va vertical, al lado, y acompaña al bajar. */
+@media (min-width: 1000px) {
+    .reservation-form {
+        display: grid;
+        grid-template-columns: 112px minmax(0, 1fr);
+        column-gap: 20px;
     }
 
-    .is-entering > .clock-hour { animation: booking-pop .3s cubic-bezier(.2, .7, .2, 1) backwards; }
+    .reservation-form > * { grid-column: 2; }
 
-    .is-entering > :nth-child(2) { animation-delay: 30ms; }
-    .is-entering > :nth-child(3) { animation-delay: 60ms; }
-    .is-entering > :nth-child(4) { animation-delay: 90ms; }
-    .is-entering > :nth-child(5) { animation-delay: 120ms; }
-    .is-entering > :nth-child(6) { animation-delay: 150ms; }
-    .is-entering > :nth-child(7) { animation-delay: 180ms; }
-    .is-entering > :nth-child(8) { animation-delay: 210ms; }
-    .is-entering > :nth-child(9) { animation-delay: 240ms; }
-    .is-entering > :nth-child(n + 10) { animation-delay: 270ms; }
-
-    @keyframes booking-rise {
-        from { opacity: 0; translate: 0 12px; }
+    .reservation-form > .booking-steps {
+        position: sticky;
+        top: 96px;
+        grid-column: 1;
+        grid-row: 1 / span 4;
+        grid-template-columns: 1fr;
+        grid-auto-rows: 130px;
+        align-self: start;
+        margin: 0;
     }
 
-    @keyframes booking-pop {
-        from { opacity: 0; scale: .6; }
+    .booking-steps::before,
+    .booking-steps::after {
+        top: 17px;
+        left: calc(50% - 1px);
+        width: 2px;
+        height: 260px;
     }
+
+    .booking-steps::after {
+        transform: scaleY(calc(min(var(--done), 2) / 2));
+        transform-origin: top;
+    }
+
+    /* Tapa la línea detrás del nombre. */
+    .booking-steps a > span:last-child {
+        padding: 2px 4px;
+        background: #121212;
+    }
+
+    .reservation-section { scroll-margin-top: 80px; }
 }
 
 @media (prefers-reduced-motion: reduce) {

@@ -4,10 +4,10 @@ El mismo sitio con datos inventados, para probar antes de publicar. No toca rese
 
 ## Abrirlo
 
-- **En Vercel:** cualquier publicación que no sea producción (las "preview" de cada rama) se arma como demo. `inerciahn.com` nunca (`isDemo()` en `vite.config.js`, revisado en `tests/demo.test.mjs`).
+- **En Vercel:** la rama `demo`. Las demás ramas y `inerciahn.com` nunca se arman como demo (`isDemo()` en `vite.config.js`, revisado en `tests/demo.test.mjs`).
 - **En una computadora:** `npm run demo`.
 
-Antes las preview usaban los datos reales. Si algún día hace falta una preview con datos reales, se cambia en `isDemo()`.
+Para actualizarla, se sube a `demo` lo que se quiere probar. Ojo: las preview de las otras ramas usan los datos reales.
 
 ## Probar
 
@@ -28,4 +28,4 @@ El panel, el bot y la ventana real de PayPal o de Google. Los horarios ocupados,
 
 ## Cómo está hecho
 
-`demo/boot.js` contesta `/api/*` dentro del navegador (`demo/api.js`) y `demo/firebase/` reemplaza a Firebase. Los precios, promociones, horarios y coins salen de `lib/`, igual que en el sitio. Si cambia la respuesta de un endpoint en `api/`, hay que cambiarla también en `demo/api.js`.
+`demo/boot.js` contesta `/api/*` dentro del navegador (`demo/api.js`) y `demo/firebase/` reemplaza a Firebase. Los precios, promociones y horarios salen de `lib/`, igual que en el sitio. Si cambia la respuesta de un endpoint en `api/`, hay que cambiarla también en `demo/api.js`.

@@ -2,8 +2,7 @@
  * GET /api/coins
  *
  * INERCIA COINS del cliente con sesión: saldo y últimos movimientos.
- * Lo usa PERFIL (js/profile/coins.js) cuando COINS_VISIBLE está encendido
- * (lib/features.js). Por ahora está apagado.
+ * Todavía no lo usa ninguna página; queda listo para el sitio.
  *
  * Respuesta: { name, balance, earned, reversed, lempirasPerCoin,
  *              history: [{ type, coins, reservationCode, date, createdAt }] }

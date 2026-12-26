@@ -14,17 +14,14 @@ const { state } = await import('../demo/store.js');
 
 const call = (method, url, body) => handle(method, new URL(url, 'http://demo.test'), body);
 
-test('production is never the demo; previews always are', () => {
-  assert.equal(isDemo('production', { VERCEL_ENV: 'production' }), false);
-  assert.equal(isDemo('demo', { VERCEL_ENV: 'production' }), false);
-  assert.equal(isDemo('production', { VERCEL_ENV: 'preview' }), true);
+test('only the demo branch (or npm run demo) is the demo, never production', () => {
+  const vercel = (env, ref) => ({ VERCEL_ENV: env, VERCEL_GIT_COMMIT_REF: ref });
+  assert.equal(isDemo('production', vercel('preview', 'demo')), true);
+  assert.equal(isDemo('production', vercel('preview', 'claude/something')), false);
+  assert.equal(isDemo('production', vercel('production', 'demo')), false);
+  assert.equal(isDemo('demo', vercel('production', 'main')), false);
   assert.equal(isDemo('production', {}), false);
   assert.equal(isDemo('demo', {}), true);
-});
-
-test('coins stay hidden from customers until switched on', async () => {
-  const { COINS_VISIBLE } = await import('../lib/features.js');
-  assert.equal(COINS_VISIBLE, false);
 });
 
 test('the demo answers every /api route the open pages use', () => {
