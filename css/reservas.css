@@ -420,8 +420,14 @@ body {
 
 /* ---- DURATION ---- */
 
-.reservation-field--duration {
-    grid-column: 1 / -1;
+/* Fecha y, debajo, duración; la hora al lado de las dos. */
+@media (min-width: 701px) {
+    .reservation-field--duration { grid-column: 1; }
+
+    .reservation-field--clock {
+        grid-column: 2;
+        grid-row: 1 / span 2;
+    }
 }
 
 .duration-slider {
