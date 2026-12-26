@@ -4,8 +4,7 @@
  * The booking page's motion and progress, on top of js/reservas.js without
  * touching its logic: it only listens.
  *   - #bookingSteps: which steps are done and which is next.
- *   - The steering wheels turn: the free ones when an hour is chosen, and
- *     each one when it's picked.
+ *   - A simulator's steering wheel spins once when it's picked.
  *   - Tells the statistics how far each visit gets (js/analytics.js).
  *
  * With "reduce motion" on in the phone or computer, nothing moves; the steps
@@ -49,44 +48,25 @@ function updateSteps() {
 
 /* ---------- steering wheels ---------- */
 
-/* degrees: where the wheel goes, always ending straight. */
-function turn(card, degrees, { duration, delay = 0 }) {
-    if (still.matches) return;
-    card?.querySelector('.simulator-wheel')?.animate(
-        [0, ...degrees, 0].map((angle) => ({ rotate: `${angle}deg` })),
-        { duration, delay, easing: 'cubic-bezier(.45, .05, .3, 1)' }
-    );
-}
-
+/* One full spin in place: forward when picked, back when let go. */
 document.addEventListener('click', (event) => {
     const id = event.target.closest('.simulator-card')?.dataset.id;
-    if (!id) return;
+    if (!id || still.matches) return;
     // js/reservas.js has already marked it (or redrawn it) by now.
     const card = document.querySelector(`.simulator-card[data-id="${CSS.escape(id)}"]`);
-    if (card?.classList.contains('selected')) turn(card, [-120, 85], { duration: 1100 });
-    else turn(card, [40], { duration: 450 });
+    const wheel = card?.querySelector('.simulator-wheel');
+    if (!wheel) return;
+    wheel.getAnimations().forEach((animation) => animation.cancel());
+    wheel.animate(
+        { rotate: ['0deg', card.classList.contains('selected') ? '360deg' : '-360deg'] },
+        { duration: 900, easing: 'cubic-bezier(.3, 0, .2, 1)' }
+    );
 });
-
-/* A new hour: the wheels of the free simulators check their steering. */
-let checkSteering = false;
-
-function steerFree() {
-    if (!checkSteering) return;
-    const free = [...document.querySelectorAll('.simulator-card:not(.unavailable)')];
-    if (!free.length) return;
-    checkSteering = false;
-    free.forEach((card, index) => turn(card, [-45, 30], { duration: 900, delay: index * 50 }));
-}
-
-const redrawn = new MutationObserver(steerFree);
-['standardGrid', 'premiumGrid'].forEach((id) => $(id) && redrawn.observe($(id), { childList: true }));
 
 $('reservationDate')?.addEventListener('change', updateSteps);
 $('reservationTime')?.addEventListener('change', (event) => {
     updateSteps();
-    if (!event.target.value) return;
-    checkSteering = true;
-    track('reserva_hora');
+    if (event.target.value) track('reserva_hora');
 });
 
 document.addEventListener('reservation:summary', (event) => {
