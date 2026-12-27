@@ -58,7 +58,7 @@ export default async function handler(req, res) {
         const config = await getConfig();
         const duration = Math.min(
             config.maxDurationHours,
-            Math.max(config.minDurationHours, Number(req.query.duration) || config.minDurationHours)
+            Math.max(config.minDurationHours, Math.round(Number(req.query.duration)) || config.minDurationHours)
         );
 
         const rigs = await getActiveRigs();
@@ -82,16 +82,17 @@ export default async function handler(req, res) {
                 const open = hm(hoursConfig[0]);
                 const close = hm(hoursConfig[1]);
                 const hours = [];
+                let openForBusiness = false;
 
                 for (let start = open; start + duration * 60 <= close; start += 60) {
                     const end = start + duration * 60;
 
-                    // Only "today" needs the lead-time filter — every later
-                    // date in the window is, by definition, already at
-                    // least a full day out.
-                    if (offset === 0 && start - now.minutes < config.minLeadMinutes) continue;
+                    // Same rule as validateWhen(): the notice can reach past
+                    // midnight into the next days.
+                    if (offset * 1440 + start - now.minutes < config.minLeadMinutes) continue;
 
                     const blocked = findOverlappingLockdown(lockdowns, start, end);
+                    if (!blocked) openForBusiness = true;
                     const available = !blocked && rigs.some((rig) => {
                         const ids = slotIds(date, start, end, config.slotMinutes, rig.id);
                         return ids.every((id) => !lockedSlotIds.has(id));
@@ -106,11 +107,13 @@ export default async function handler(req, res) {
                 // doesn't call a day "Completo" when nothing is booked:
                 //   too_long — the session is longer than that day is open
                 //   past     — today, and every start time has gone by
-                //   booked   — there are start times, all taken or locked
+                //   blocked  — an admin lockdown covers every start time
+                //   booked   — there are start times, all taken
                 if (status === 'full') {
                     const reason = duration * 60 > close - open ? 'too_long'
                         : hours.length === 0 ? 'past'
-                            : 'booked';
+                            : !openForBusiness ? 'blocked'
+                                : 'booked';
                     return { date, weekday, status, reason, hours };
                 }
 
