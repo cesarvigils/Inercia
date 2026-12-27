@@ -42,7 +42,7 @@
                     <button class="nav" data-view="inventario" data-title="INVENTARIO" data-eyebrow="LO QUE HAY"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9zM4 7.5l8 4.5 8-4.5M12 12v9"/></svg>INVENTARIO</button>
                     <button class="nav" data-view="usuarios" data-title="USUARIOS REGISTRADOS" data-eyebrow="CLIENTES"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 13a8 8 0 0 1 16 0v5h-8l-2-3H4zM12 15h8"/></svg>USUARIOS</button>
                     <button class="nav" data-view="promos" data-title="PROMOCIONES" data-eyebrow="PRECIOS"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12V4h8l10 10-8 8zM7.5 8.5h.01"/></svg>PROMOS</button>
-                    <button class="nav" data-view="reembolsos" data-title="REEMBOLSOS" data-eyebrow="PAYPAL"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9h11a5 5 0 0 1 0 10H8M8 5 4 9l4 4"/></svg>REEMBOLSOS</button>
+                    <button class="nav" data-view="reembolsos" data-title="REEMBOLSOS" data-eyebrow="PLATA DEVUELTA"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9h11a5 5 0 0 1 0 10H8M8 5 4 9l4 4"/></svg>REEMBOLSOS</button>
                     <button class="nav" data-view="configuracion" data-title="CONFIGURACIÓN" data-eyebrow="SISTEMA"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg>CONFIGURACIÓN</button>
                     <button class="nav" data-view="actividad" data-title="ACTIVIDAD DEL PANEL" data-eyebrow="REGISTRO"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="13" r="8"/><path d="M12 13V8M9 2h6"/></svg>ACTIVIDAD</button>
                 </nav>
@@ -77,10 +77,7 @@
                     </div>
                 </header>
                 <section id="view-resumen" class="view">
-                    <div class="card track">
-                        <div class="track-head"><h3>LA PISTA AHORA</h3><p id="trackText"></p></div>
-                        <div id="trackRigs" class="track-rigs"></div>
-                    </div>
+                    <div class="card rig-use" data-rig-use></div>
                     <div id="summaryMetrics" class="metrics"></div>
                     <div class="split split--wide">
                         <div class="card"><h3>RESERVAS DE HOY</h3><div id="todayList"></div></div>
@@ -153,6 +150,7 @@
                     <div id="dayList" class="day-list"></div>
                 </section>
                 <section id="view-rigs" class="view">
+                    <div class="card rig-use" data-rig-use></div>
                     <div id="rigMetrics" class="metrics"></div>
                     <div id="rigList" class="rig-list"></div>
                 </section>
@@ -297,11 +295,13 @@
                 </section>
                 <section id="view-reembolsos" class="view">
                     <div class="filters">
-                        <button class="filter active" data-refund-filter="pending" type="button">CON SALDO</button
+                        <button class="filter active" data-refund-filter="pending" type="button">SE PUEDEN DEVOLVER</button
+                        ><button class="filter" data-refund-filter="due" type="button">CANCELADAS SIN DEVOLVER</button
                         ><button class="filter" data-refund-filter="refunded" type="button">REEMBOLSADAS</button
                         ><button class="filter" data-refund-filter="all" type="button">TODAS</button>
                     </div>
                     <div id="refundMetrics" class="metrics"></div>
+                    <input id="refundSearch" class="refund-search" type="search" placeholder="Buscar por nombre, código o teléfono" aria-label="Buscar reserva pagada" autocomplete="off" />
                     <div id="refundPanel" class="card refund-panel" hidden></div>
                     <div class="table">
                         <table>

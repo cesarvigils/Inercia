@@ -57,9 +57,10 @@ test("cierre: cuenta el efectivo cobrado ese día (hora de Honduras)", () => {
             { id: "v3", total: 40, paymentMethod: "tarjeta", createdAt: at(`${DAY}T20:00:00Z`) }
         ]
     });
-    assert.equal(result.reservationsCash, 350);
+    // La cancelada pagó: su plata sigue en la caja hasta reembolsarla.
+    assert.equal(result.reservationsCash, 550);
     assert.equal(result.salesCash, 30);
-    assert.equal(result.expected, 380);
+    assert.equal(result.expected, 580);
     assert.deepEqual(result.unpaid.map((r) => r.id), ["debe"]);
 });
 

@@ -22,7 +22,7 @@ export class Timestamp {
     toJSON() { return { __time: this.ms }; }
 }
 
-const KEY = 'demo:admin:data:3';
+const KEY = 'demo:admin:data:4';
 const revive = (_key, value) => (value && typeof value === 'object' && '__time' in value ? new Timestamp(value.__time) : value);
 
 export const newId = () => Math.random().toString(36).slice(2, 12) + Math.random().toString(36).slice(2, 12);

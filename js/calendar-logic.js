@@ -7,7 +7,7 @@
 
 import { earnedIncome } from "./sales-logic.js";
 import { reservationTotal } from "./format.js";
-import { EDITABLE_STATUSES, hm } from "./reservation-logic.js";
+import { EDITABLE_STATUSES, bookedWindow, hm } from "./reservation-logic.js";
 
 // Filas mínimas del calendario: de 10 AM a 10 PM, una por hora.
 export const CALENDAR_FIRST_HOUR = 10;
@@ -38,10 +38,10 @@ export function calendarHourRange(hours = {}, reservations = []) {
 export const calendarRowTimes = ({ first = CALENDAR_FIRST_HOUR, last = CALENDAR_LAST_HOUR } = {}) =>
     Array.from({ length: last - first + 1 }, (_, i) => `${String(first + i).padStart(2, "0")}:00`);
 
-// [inicio, fin) en minutos del día.
+// [inicio, fin) en minutos del día. Siempre algo de alto, para que se vea.
 export function reservationWindow(reservation) {
-    const start = hm(reservation.time);
-    return [start, start + (Number(reservation.duration) || 1) * 60];
+    const [start, end] = bookedWindow(reservation);
+    return [start, Math.max(end, start + 30)];
 }
 
 // Las reservas que el calendario dibuja: pending y approved.

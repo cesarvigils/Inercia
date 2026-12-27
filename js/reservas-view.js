@@ -26,7 +26,8 @@ import {
 } from './calendar-logic.js';
 import { isMarkedPaid, owesPayment, paidBadge, stillOwed } from './cash-logic.js';
 import { requestedLabel } from './change-request-logic.js';
-import { netTotal } from './refund-logic.js';
+import { netTotal, refundInfo } from './refund-logic.js';
+import { useOfReservation } from './use-view.js';
 import { PAYMENT_LABELS, isLocalPayment, paymentLabel } from './sales-logic.js';
 import { dayName, fdate, ftime, minutesToTime, money, paymentMethodOf, plural, statusLabel } from './format.js';
 import { esc, safeUrl } from './html-safety.js';
@@ -713,6 +714,8 @@ function noShowButton(r) {
 
 // Marca PAGADA (js/cash-logic.js): solo en las que se cobran en el local.
 function paidButton(r) {
+    // Con un reembolso registrado, quitar el pago dejaría la cuenta mal.
+    if (isMarkedPaid(r) && r.payment?.refundedHNL > 0) return '';
     if (isMarkedPaid(r)) return '<button id="unpaidBtn" class="ghost">QUITAR PAGO</button>';
     return owesPayment(r) || (r.status === 'approved' && r.noShow === true && isLocalPayment(r))
         ? '<button id="paidBtn" class="primary">MARCAR PAGADA</button>'
@@ -751,14 +754,19 @@ export async function openReservation(id) {
     const message = r.code
         ? `Hola ${c.name || ''}, te escribimos de Simuladores Inercia sobre tu reserva ${r.code} del ${fdate(r.date)} a las ${ftime(r.time)}.`.replace(/\s+/g, ' ')
         : '';
+    const use = useOfReservation(r);
+    const refund = refundInfo(r);
+    const refundButton = state.role === 'admin' && refund?.refundable ? '<button id="refundBtn" class="ghost">REEMBOLSAR</button>' : '';
     const actions = canEditReservation(r.status)
         ? `<div class="actions drawer-main-actions">
+            ${use.canStart ? '<button id="startUseBtn" class="primary">EMPEZAR CONTADOR</button>' : ''}
             ${r.status === 'pending' ? '<button id="approve" class="primary">APROBAR</button><button id="reject" class="danger">RECHAZAR</button>' : ''}
             <button id="editReservation" class="ghost">EDITAR</button>
             ${paidButton(r)}
-            ${noShowButton(r)}
+            ${use.label ? '' : noShowButton(r)}
+            ${refundButton}
         </div>`
-        : '';
+        : refundButton && `<div class="actions drawer-main-actions">${refundButton}</div>`;
 
     $('#reservationDetail').innerHTML = `
         <span class="eyebrow">RESERVA ${esc(r.code || '')}</span>
@@ -777,6 +785,8 @@ export async function openReservation(id) {
                 ['TOTAL', money(r.pricing?.total ?? r.total)],
                 ['PAGO', paymentLabel(r.payment)],
                 ...(paidText(r) ? [['COBRO', paidText(r)]] : []),
+                ...(refund?.refundedHNL ? [['REEMBOLSADO', money(refund.refundedHNL)]] : []),
+                ...(use.label ? [['USO', use.label]] : []),
                 ['TELÉFONO', phone],
                 ['CORREO', c.email],
                 ['CÓDIGO', r.code],
@@ -798,6 +808,14 @@ export async function openReservation(id) {
     $('#editReservation')?.addEventListener('click', () => openEditReservation(r));
     $('#paidBtn')?.addEventListener('click', () => openMarkPaid(r));
     $('#unpaidBtn')?.addEventListener('click', (e) => removePaid(r, e.currentTarget));
+    $('#startUseBtn')?.addEventListener('click', () => {
+        drawer.close();
+        hooks.openStart({ reservationId: r.id });
+    });
+    $('#refundBtn')?.addEventListener('click', () => {
+        drawer.close();
+        hooks.openRefund(r.id);
+    });
     $('#noShowBtn')?.addEventListener('click', (e) => toggleNoShow(r, e.currentTarget));
     $('#deleteReservation')?.addEventListener('click', (e) => removeReservation(r, e.currentTarget));
     $('#goToRequests')?.addEventListener('click', () => {
@@ -813,8 +831,6 @@ export async function openReservation(id) {
 
 const closeDrawerPanel = () => drawer.close();
 
-const paidWithPaypal = (r) => paymentMethodOf(r) === 'paypal' && (r.payment?.paidAt || r.payment?.captureId || r.payment?.status === 'paid');
-
 /*
  * ELIMINAR: libera sus horarios y la borra. Si las reglas de Firestore no
  * permiten borrar reservas, la deja CANCELADA (el horario queda libre igual)
@@ -825,7 +841,7 @@ async function removeReservation(r, button) {
     const answer = await confirmDialog({
         title: '¿ELIMINAR RESERVA?',
         message: `${r.code || ''} · ${r.customer?.name || 'Cliente'} · ${fdate(r.date)} ${ftime(r.time)}. Se libera el horario para volver a reservarlo. No se puede deshacer.${
-            paidWithPaypal(r) ? '\nPagó con PayPal: eliminarla NO le devuelve la plata. Si corresponde, hacé el reembolso en REEMBOLSOS antes de eliminarla.' : ''
+            refundInfo(r)?.refundable ? '\nYa pagó: eliminarla NO le devuelve la plata, y después no se puede registrar el reembolso. Si corresponde, hacelo primero en REEMBOLSOS.' : ''
         }`,
         confirmLabel: 'ELIMINAR',
         danger: true
@@ -861,7 +877,7 @@ async function cancelReservation(r, button) {
     const answer = await confirmDialog({
         title: '¿CANCELAR RESERVA?',
         message: `${r.code || ''} · ${r.customer?.name || 'Cliente'} · ${fdate(r.date)} ${ftime(r.time)}. Queda cancelada y se libera el horario.${
-            paidWithPaypal(r) ? '\nPagó con PayPal: cancelarla NO le devuelve la plata. Avisale a un admin si corresponde un reembolso.' : ''
+            refundInfo(r)?.refundable ? '\nYa pagó: cancelarla NO le devuelve la plata. Avisale a un admin si corresponde un reembolso.' : ''
         }`,
         confirmLabel: 'CANCELAR RESERVA',
         danger: true
@@ -913,7 +929,7 @@ async function reject(r, button, { keepDrawer = false } = {}) {
     if (!keepDrawer) closeDrawerPanel();
 }
 
-function openMarkPaid(r) {
+export function openMarkPaid(r) {
     const method = paymentMethodOf(r);
     modal(`
         <span class="eyebrow">${esc(r.code || 'RESERVA')}</span>
@@ -1249,6 +1265,7 @@ export function openEditReservation(r, { prefill = null, onSaved = null } = {}) 
         if (ok) {
             const before = Number(r.pricing?.total ?? 0);
             logAction('edit', reservationTarget(r), kept ? 'Mismo precio' : `Total ${money(before)} → ${money(pricing.total)}`);
+            await hooks.onReservationEdited(r.id, selectedRigs);
             closeModal();
             closeDrawerPanel();
             if (typeof onSaved === 'function') await onSaved();

@@ -4,6 +4,7 @@
  * avisos. Cada vista vive en su archivo:
  *
  *   js/resumen-view.js      RESUMEN (hoy, pendientes, plata del mes)
+ *   js/use-view.js          UTILIZACIÓN DE RIGS (contadores, en RESUMEN y RIGS)
  *   js/reservas-view.js     RESERVAS (calendario, búsqueda, detalle, formularios)
  *   js/solicitudes-view.js  SOLICITUDES
  *   js/rigs-view.js         RIGS
@@ -12,7 +13,7 @@
  *   js/inventario-view.js   INVENTARIO (equipo, repuestos, limpieza, para vender)
  *   js/usuarios-view.js     USUARIOS (perfil, historial, membresías)
  *   js/promos-view.js       PROMOS
- *   js/refunds-view.js      REEMBOLSOS
+ *   js/refunds-view.js      REEMBOLSOS (PayPal, efectivo, transferencia)
  *   js/config-view.js       CONFIGURACIÓN (precios, horario, bot, bloqueos)
  *   js/actividad-view.js    ACTIVIDAD
  *
@@ -57,6 +58,7 @@ import {
     calendarStart,
     hideSearch,
     openEditReservation,
+    openMarkPaid,
     openNewReservation,
     openPendingList,
     openReservation,
@@ -69,9 +71,10 @@ import {
     setupCalendar,
     shiftCalendar
 } from './reservas-view.js';
-import { renderRefunds, setupRefunds } from './refunds-view.js';
+import { renderRefunds, selectRefund, setupRefunds } from './refunds-view.js';
 import { forgetInventory, renderInventory, setupInventory } from './inventario-view.js';
 import { renderSummary, setupSummary } from './resumen-view.js';
+import { followReservation, openStart, renderUse, setupUse } from './use-view.js';
 import { readPrices } from './settings-logic.js';
 import { renderRigs, setupRigs } from './rigs-view.js';
 import { renderChangeRequests, setupChangeRequests } from './solicitudes-view.js';
@@ -97,6 +100,13 @@ Object.assign(hooks, {
     openReservation,
     openNewReservation,
     openEditReservation,
+    openMarkPaid,
+    openStart,
+    onReservationEdited: followReservation,
+    openRefund: (id) => {
+        showView('reembolsos');
+        selectRefund(id);
+    },
     openPending: openPendingList,
     openUserHistory,
     onLogged: () => {
@@ -127,6 +137,7 @@ setupSales();
 setupExpenses();
 setupInventory();
 setupSummary();
+setupUse();
 setupPhoneTables();
 setupUsers();
 setupConfig();
@@ -373,6 +384,8 @@ function stopListening() {
     state.inventoryLoaded = false;
     state.inventoryError = '';
     state.changeRequests = [];
+    state.sessions = [];
+    state.sessionsError = '';
 }
 
 const yearStartDate = () => `${today().slice(0, 4)}-01-01`;
@@ -396,6 +409,7 @@ function renderReservationData() {
     renderExpenses();
     renderInventory();
     renderSummary();
+    renderUse();
     renderRefunds(state.reservations);
     renderPendingBadge();
     renderPendingList();
@@ -528,9 +542,31 @@ function listen() {
             renderRigs();
             renderCalendar();
             renderSummary();
+            renderUse();
         },
         'RIGS'
     );
+    // UTILIZACIÓN DE RIGS: los contadores abiertos (aunque sean de ayer) y los de hoy.
+    const sessions = { open: [], day: [] };
+    for (const [key, filter] of [['open', fs.where('endedAt', '==', null)], ['day', fs.where('date', '>=', today())]]) {
+        on(
+            fs.query(fs.collection(fs.db, 'sessions'), filter),
+            (s) => {
+                sessions[key] = docsOf(s);
+                // Uno que se acaba de terminar puede llegar antes por un lado que por el otro.
+                const ended = new Set(sessions.day.filter((x) => x.endedAt).map((x) => x.id));
+                state.sessions = mergeById(sessions.open.filter((x) => !ended.has(x.id)), sessions.day);
+                renderUse();
+                renderSummary();
+            },
+            'CONTADORES',
+            (error) => {
+                console.error('[CONTADORES]', error);
+                state.sessionsError = error?.code || 'error';
+                renderUse();
+            }
+        );
+    }
     // VENTAS, PRODUCTOS y el bot: solo admin (las reglas tampoco dejan).
     const admin = isAdminRole(state.role);
     if (admin) on(

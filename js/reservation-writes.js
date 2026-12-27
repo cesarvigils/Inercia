@@ -81,7 +81,9 @@ export async function createManualReservation(deps, input) {
         pricing,
         // Cuenta del cliente elegida en NUEVA RESERVA (null = sin cuenta).
         customerUid = null,
-        membershipTier = null
+        membershipTier = null,
+        // Campos de más: { walkIn, paid } de un contador sin reserva.
+        extra = {}
     } = input;
 
     const { lockIds, reservationRigs } = planManualReservation({
@@ -148,6 +150,8 @@ export async function createManualReservation(deps, input) {
                 approvedByEmail: status === 'approved' ? adminEmail : null
             },
 
+            ...extra,
+
             createdBy: uid,
             createdAt: serverTimestamp(),
             updatedAt: serverTimestamp()
@@ -180,7 +184,7 @@ export async function saveReservationEdit(deps, input) {
         customerUpdate = null
     } = input;
 
-    const { idsToRelease, idsToCheck, reservationRigs } = planReservationEdit({
+    const { idsToRelease, idsToCheck, reservationRigs, keepsFreed } = planReservationEdit({
         reservation,
         currentRigIds,
         date,
@@ -237,6 +241,7 @@ export async function saveReservationEdit(deps, input) {
                 ...(savedPayment && typeof savedPayment === 'object' ? savedPayment : {}),
                 method: paymentMethod
             },
+            ...(reservation.freedFrom && !keepsFreed && { freedFrom: deps.deleteField() }),
             ...customerFields,
             updatedAt: serverTimestamp()
         });

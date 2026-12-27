@@ -169,6 +169,35 @@ export function seed(today, Timestamp) {
         };
     });
 
+    // Tres devoluciones ya registradas.
+    ['efectivo', 'transferencia', 'paypal'].forEach((method, i) => {
+        const id = Object.keys(reservations).reverse().find((key) => {
+            const r = reservations[key];
+            return r.date < today && r.payment.method === method && !r.payment.refunds && (r.status === 'cancelled' || r.paid || method === 'transferencia');
+        });
+        if (!id) return;
+        const r = reservations[id];
+        const date = addDays(today, -1 - i);
+        const amount = i === 2 ? r.pricing.total : r.pricing.total / 2;
+        Object.assign(r.payment, {
+            refundedHNL: amount,
+            refunds: [{ id: `devuelto-${i}`, method: i === 2 ? undefined : method, date, status: 'COMPLETED', amountHNL: amount, createdAt: at(date).toDate().toISOString(), byEmail: 'admin@inercia.test' }],
+            ...(i === 0 && { cashRefundDays: [date] }), ...(i === 2 && { status: 'refunded' })
+        });
+    });
+
+    // Contadores ya terminados de las reservas de hoy que pasaron.
+    const sessions = {};
+    Object.entries(reservations)
+        .filter(([id, r]) => r.date === today && r.status === 'approved' && !id.startsWith('en-pista'))
+        .forEach(([id, r], i) => {
+            const [y, m, d] = today.split('-').map(Number);
+            const start = Date.UTC(y, m - 1, d, Number(r.time.slice(0, 2)) + 6, 3 + i * 2);
+            const end = start + (r.duration * 60 + 4 - i * 3) * 60000;
+            if (end > Date.now()) return;
+            sessions[`uso-de-${id}`] = { rigs: r.rigs.map(({ id: rig, name, type }) => ({ id: rig, name, type })), date: today, startedAt: Timestamp.fromMillis(start), endedAt: Timestamp.fromMillis(end), minutes: r.duration * 60, customerName: r.customer.name, reservationId: id, reservationCode: r.code, walkIn: false, startedBy: 'demo-admin', startedByEmail: 'admin@inercia.test' };
+        });
+
     const adminLog = {};
     Object.entries(reservations)
         .filter(([, r]) => r.confirmation.approvedByEmail && r.date <= today)
@@ -187,6 +216,6 @@ export function seed(today, Timestamp) {
         rigs, users, reservations, reservationLocks: locks, products, sales, expenses, fixedExpenses, changeRequests,
         promotions: { 'jueves-40': { name: 'Jueves 40%', kind: 'percent', value: 40, daysOfWeek: [4], active: true, createdAt: at(addDays(today, -60)) } },
         availabilityLockdowns: { 'evento': { date: addDays(today, 6), start: '14:00', end: '17:00', reason: 'Evento privado', active: true, createdAt: at(today) } },
-        memberships: {}, inventory, adminLog, botCommands: {}
+        memberships: {}, sessions, rigUse: {}, inventory, adminLog, botCommands: {}
     };
 }

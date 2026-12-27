@@ -62,6 +62,22 @@ service cloud.firestore {
       allow read, create, update, delete: if isStaff();
     }
 
+    // UTILIZACIÓN DE RIGS: los contadores. Terminado, ya no se cambia.
+    match /sessions/{id} {
+      allow read: if isStaff();
+      allow create: if isStaff()
+        && request.resource.data.startedBy == request.auth.uid
+        && request.resource.data.startedAt is timestamp
+        && request.resource.data.endedAt == null
+        && request.resource.data.rigs is list;
+      allow update: if isStaff() && resource.data.endedAt == null;
+    }
+
+    // Qué contador tiene cada simulador ahora.
+    match /rigUse/{rigId} {
+      allow read, create, update, delete: if isStaff();
+    }
+
     match /availabilityLockdowns/{id} {
       allow read: if isStaff();
       allow create, delete: if isAdmin();

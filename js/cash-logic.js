@@ -8,8 +8,8 @@
  */
 
 import { paidFromCash } from "./expense-logic.js";
-import { TIME_ZONE, paymentMethodOf, toDate, todayIn } from "./format.js";
-import { netTotal } from "./refund-logic.js";
+import { TIME_ZONE, paymentMethodOf, reservationTotal, toDate, todayIn } from "./format.js";
+import { cashRefunds, netTotal } from "./refund-logic.js";
 import { countsAsSale, isLocalPayment } from "./sales-logic.js";
 
 export const isMarkedPaid = (r) => Boolean(r?.paid && r.paid.at);
@@ -29,7 +29,7 @@ export function paidBadge(r, todayStr) {
 
 /* Si EDITAR subió el total después de cobrar: lo que falta (0 si nada). */
 export const stillOwed = (r) =>
-    isMarkedPaid(r) ? Math.max(0, Math.round((netTotal(r) - Number(r.paid.amount || 0)) * 100) / 100) : 0;
+    isMarkedPaid(r) ? Math.max(0, Math.round((reservationTotal(r) - Number(r.paid.amount || 0)) * 100) / 100) : 0;
 
 const dayOf = (value) => {
     const date = toDate(value);
@@ -40,12 +40,13 @@ const add = (list, key) => Math.round(list.reduce((sum, x) => sum + (Number(x[ke
 /*
  * Lo que tendría que haber en la caja: reservas cobradas ESE DÍA en efectivo
  * (por la fecha en que se marcaron, no la de la reserva) + ventas manuales
- * en efectivo - gastos pagados con plata de la caja. `unpaid`: reservas de
- * ese día sin marcar.
+ * en efectivo - gastos pagados con plata de la caja - reembolsos dados en
+ * efectivo. Una cancelada que ya pagó cuenta: esa plata está en la caja hasta
+ * que se registre su reembolso. `unpaid`: reservas de ese día sin marcar.
  */
 export function cashClosing({ reservations = [], sales = [], expenses = [], date }) {
     const collected = reservations
-        .filter((r) => r.status === "approved" && isMarkedPaid(r) && dayOf(r.paid.at) === date)
+        .filter((r) => isMarkedPaid(r) && dayOf(r.paid.at) === date)
         .map((r) => ({
             id: r.id,
             label: `${r.code || r.id} · ${r.customer?.name || "Cliente"}`,
@@ -60,11 +61,15 @@ export function cashClosing({ reservations = [], sales = [], expenses = [], date
     const reservationsCash = add(cashOf(collected), "total");
     const salesCash = add(cashOf(sold), "total");
     const expensesCash = add(expenses.filter((x) => paidFromCash(x) && x.date === date), "amount");
-    const balance = Math.round((reservationsCash + salesCash - expensesCash) * 100) / 100;
+    const refunds = cashRefunds(reservations, date);
+    const refundsCash = add(refunds, "amount");
+    const balance = Math.round((reservationsCash + salesCash - expensesCash - refundsCash) * 100) / 100;
     return {
         reservationsCash,
         salesCash,
         expensesCash,
+        refundsCash,
+        refunds,
         // Si se pagó más de lo que entró, la diferencia salió del fondo de caja.
         expected: Math.max(0, balance),
         fromFund: Math.max(0, -balance),

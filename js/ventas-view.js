@@ -16,7 +16,7 @@ import { cashClosing, cashDifference } from './cash-logic.js';
 import { fdate, ftime, money, plural, toDate } from './format.js';
 import { esc } from './html-safety.js';
 import { addWithStock, itemOfProduct, voidWithStock } from './inventory-writes.js';
-import { $, $$, activeRigs, closeModal, downloadCsv, fs, hooks, logAction, modal, state, today } from './panel.js';
+import { $, $$, activeRigs, closeModal, downloadCsv, fs, hooks, logAction, mergeById, modal, state, today } from './panel.js';
 import { DAY_SHORT } from './promo-logic.js';
 import {
     PAYMENT_LABELS,
@@ -267,8 +267,18 @@ async function voidSale(id, button) {
  * (ACTIVIDAD), que nadie puede editar ni borrar. Se puede cerrar de nuevo:
  * quedan los dos cierres.
  */
-function openCashClosing(date = today()) {
-    const data = cashClosing({ reservations: state.reservations, sales: state.sales, expenses: state.expenses, date });
+async function openCashClosing(date = today()) {
+    // Un reembolso de hoy puede ser de una reserva de hace meses, que no está en memoria.
+    let older = [];
+    let missing = false;
+    try {
+        const found = await fs.getDocs(fs.query(fs.collection(fs.db, 'reservations'), fs.where('payment.cashRefundDays', 'array-contains', date)));
+        older = found.docs.map((d) => ({ id: d.id, ...d.data() }));
+    } catch (error) {
+        console.error('[CIERRE] Reembolsos:', error);
+        missing = true;
+    }
+    const data = cashClosing({ reservations: mergeById(state.reservations, older), sales: state.sales, expenses: state.expenses, date });
     modal(`
         <span class="eyebrow">VENTAS</span>
         <h2>CIERRE DE CAJA</h2>
@@ -278,9 +288,11 @@ function openCashClosing(date = today()) {
                 <div><dt>Reservas cobradas en efectivo</dt><dd>${money(data.reservationsCash)}</dd></div>
                 <div><dt>Ventas en efectivo</dt><dd>${money(data.salesCash)}</dd></div>
                 ${data.expensesCash ? `<div><dt>Gastos pagados de la caja</dt><dd>− ${money(data.expensesCash)}</dd></div>` : ''}
+                ${data.refundsCash ? `<div><dt>Reembolsos en efectivo</dt><dd>− ${money(data.refundsCash)}</dd></div>` : ''}
                 <div class="cash-total"><dt>TIENE QUE HABER</dt><dd>${money(data.expected)}</dd></div>
                 ${data.fromFund ? `<div><dt>Salió del fondo de caja, hay que reponerlo</dt><dd>${money(data.fromFund)}</dd></div>` : ''}
             </dl>
+            ${missing ? '<p class="form-warn">No se pudieron revisar los reembolsos de reservas viejas. Cerrá y abrí de nuevo antes de guardar.</p>' : ''}
             ${
                 data.unpaid.length
                     ? `<div class="cash-unpaid"><strong>${plural(data.unpaid.length, 'RESERVA SIN MARCAR COMO PAGADA', 'RESERVAS SIN MARCAR COMO PAGADAS')}</strong>
@@ -323,6 +335,7 @@ function openCashClosing(date = today()) {
             `contado ${money(counted)}`,
             diff === 0 ? 'cuadra' : diff > 0 ? `sobran ${money(diff)}` : `faltan ${money(-diff)}`,
             data.expensesCash ? `gastos de la caja ${money(data.expensesCash)}` : '',
+            data.refundsCash ? `reembolsos ${money(data.refundsCash)}` : '',
             data.fromFund ? `del fondo ${money(data.fromFund)}` : '',
             data.unpaid.length ? plural(data.unpaid.length, 'reserva sin marcar', 'reservas sin marcar') : '',
             note

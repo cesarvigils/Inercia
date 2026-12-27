@@ -14,7 +14,7 @@ import { mustBuy } from './inventory-logic.js';
 import { $, hooks, reservationRigs, state, today } from './panel.js';
 import { netTotal } from './refund-logic.js';
 import { hm } from './reservation-logic.js';
-import { wheelHtml } from './rigs-view.js';
+import { isRunning, sessionOf } from './use-logic.js';
 
 /* Minutos desde medianoche en Honduras. */
 function minutesNow() {
@@ -31,12 +31,14 @@ function agendaHtml(list, now) {
         .map((r) => {
             const start = hm(r.time);
             const end = start + (Number(r.duration) || 1) * 60;
+            const use = sessionOf(state.sessions, r.id);
             const when = r.noShow || r.status === 'pending' ? '' : now >= end ? 'past' : now >= start ? 'now' : '';
             const [tag, tone] =
                 r.status === 'pending' ? ['APROBAR', 'do']
                 : r.noShow ? ['NO VINO', '']
                 : owesPayment(r) ? [`COBRAR ${money(netTotal(r))}`, 'do']
-                : when === 'now' ? ['EN PISTA', 'now']
+                : use ? (isRunning(use) ? ['EN USO', 'now'] : ['TERMINÓ', ''])
+                : when === 'now' ? ['SIN EMPEZAR', 'do']
                 : when === 'past' ? ['LISTO', ''] : ['PAGADO', ''];
             return `<button type="button" class="lap ${when}" data-open="${esc(r.id)}">
                 <b>${esc(ftime(r.time))}</b>
@@ -98,34 +100,6 @@ function showDay(date) {
         <span>${date === today() ? 'Hoy' : 'Ese día'} entró <b>${money(d.income)}</b></span>`;
 }
 
-/* Quién está en cada simulador en este momento. El volante gira si está ocupado. */
-function renderTrack(todays, now) {
-    const rigs = state.rigs.filter((rig) => rig.status !== 'disabled');
-    const playing = todays.filter((r) => r.status === 'approved' && !r.noShow && now >= hm(r.time) && now < hm(r.time) + (Number(r.duration) || 1) * 60);
-    const uses = (r, rig) => reservationRigs(r).some((x) => (typeof x === 'string' ? x : x.id) === rig.id);
-    let busy = 0;
-    const html = rigs
-        .map((rig) => {
-            const r = rig.status === 'maintenance' ? null : playing.find((x) => uses(x, rig));
-            if (r) busy += 1;
-            const text = r ? `${String(r.customer?.name || 'Ocupado').split(' ')[0]}, hasta ${ftime(endTime(r))}` : rig.status === 'maintenance' ? 'Mantenimiento' : 'Libre';
-            return `<button type="button" class="track-rig ${r ? 'busy' : rig.status === 'maintenance' ? 'off' : ''}" ${r ? `data-open="${esc(r.id)}"` : 'data-go="reservas"'}>
-                ${wheelHtml(rig)}<strong>${esc(rig.name)}</strong><small>${esc(text)}</small></button>`;
-        })
-        .join('');
-    // Solo si cambió: si no, los volantes empezarían de nuevo a cada rato.
-    if (html !== lastTrack || !$('#trackRigs').childElementCount) $('#trackRigs').innerHTML = html;
-    lastTrack = html;
-    const next = todays.find((r) => r.status === 'approved' && !r.noShow && hm(r.time) > now);
-    $('#trackText').textContent = [busy ? `${busy} de ${rigs.length} en uso` : 'Nadie en pista', next ? `Próxima: ${ftime(next.time)}, ${next.customer?.name || 'sin nombre'}` : ''].filter(Boolean).join('. ');
-}
-
-let lastTrack = '';
-const endTime = (r) => {
-    const end = hm(r.time) + (Number(r.duration) || 1) * 60;
-    return `${String(Math.floor(end / 60)).padStart(2, '0')}:${String(end % 60).padStart(2, '0')}`;
-};
-
 export function renderSummary() {
     if (!state.currentUser || state.role !== 'admin' || hooks.activeView() !== 'resumen') return;
     if (!state.reservationsLoaded) {
@@ -144,7 +118,6 @@ export function renderSummary() {
     const spent = expensesTotal(expenses);
 
     $('#summaryMetrics').innerHTML = metric('RESERVAS HOY', todays.length) + balanceHtml(income, spent);
-    renderTrack(todays, now);
     $('#todayList').innerHTML = agendaHtml(todays, now);
     const todo = todoItems();
     $('#todoList').innerHTML = todo.length
@@ -180,6 +153,6 @@ export function setupSummary() {
         event.preventDefault();
         next.focus();
     });
-    // Para que EN PISTA y POR COBRAR cambien con la hora.
+    // Para que SIN EMPEZAR y POR COBRAR cambien con la hora.
     setInterval(() => { if (!document.hidden) renderSummary(); }, 60_000);
 }
