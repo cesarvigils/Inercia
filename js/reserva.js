@@ -20,7 +20,6 @@ const WHATSAPP = 'https://api.whatsapp.com/send?phone=50493266075';
 const code = (new URLSearchParams(window.location.search).get('codigo') || '').trim();
 let booking = null;     // what's on screen
 let request = 0;
-let drawnRigs = '';
 
 /* ---------- what it says ---------- */
 
@@ -36,36 +35,42 @@ function startOf(raw) {
 
 function words(raw) {
     const method = methodOf(raw);
-    const phone = raw.customer?.phoneNumber;
+    // The number stays on one line: no break at its spaces or dashes.
+    const phone = raw.customer?.phoneNumber?.replaceAll(' ', '\u00a0').replaceAll('-', '\u2060-\u2060');
     const write = `Te escribimos por WhatsApp${phone ? ` al ${phone}` : ''}`;
     const ended = startOf(raw) + raw.duration * 3_600_000 <= Date.now();
 
     switch (raw.status) {
         case 'approved':
-            if (ended) return ['ESTA SESIÓN YA PASÓ', 'Gracias por venir.'];
-            return ['TU RESERVA ESTÁ CONFIRMADA', raw.isNew && method === 'paypal'
+            if (ended) return ['Esta sesión ya pasó', 'Gracias por venir.'];
+            return ['Tu reserva está confirmada', raw.isNew && method === 'paypal'
                 ? `Recibimos tu pago. ${write} con la confirmación y el recibo.`
                 : 'Te esperamos.'];
         case 'pending':
-            if (ended) return ['ESTA SESIÓN YA PASÓ', 'La reserva no llegó a confirmarse.'];
-            if (method === 'transferencia') return ['RECIBIMOS TU RESERVA', `Todavía no está confirmada: falta que revisemos tu comprobante. ${write} cuando esté aprobada.`];
-            return ['RECIBIMOS TU RESERVA', `Todavía no está confirmada: falta que la aprobemos. ${write} cuando esté lista.`];
+            if (ended) return ['Esta sesión ya pasó', 'La reserva no llegó a confirmarse.'];
+            if (method === 'transferencia') return ['Recibimos tu reserva', `Todavía no está confirmada: falta que revisemos tu comprobante. ${write} cuando esté aprobada.`];
+            return ['Recibimos tu reserva', `Todavía no está confirmada: falta que la aprobemos. ${write} cuando esté lista.`];
         case 'payment_pending':
-            return ['FALTA TU PAGO', 'El pago con PayPal no se completó, así que esta reserva no está confirmada.'];
+            return ['Falta tu pago', 'El pago con PayPal no se completó, así que esta reserva no está confirmada.'];
         case 'rejected':
-            return ['NO PUDIMOS APROBAR TU RESERVA', 'Escribinos por WhatsApp y lo vemos con vos.'];
+            return ['No pudimos aprobar tu reserva', 'Escribinos por WhatsApp y lo vemos con vos.'];
         case 'cancelled':
-            return ['ESTA RESERVA ESTÁ CANCELADA', 'Esos simuladores ya quedaron libres para otra persona.'];
+            return ['Esta reserva está cancelada', 'Esos simuladores ya quedaron libres para otra persona.'];
         default:
-            return ['TU RESERVA', ''];
+            return ['Tu reserva', ''];
     }
 }
 
-const PAYMENTS = { transferencia: 'Transferencia', paypal: 'PayPal', efectivo: 'Efectivo, al llegar' };
+const PAYMENTS = { transferencia: 'por transferencia', paypal: 'con PayPal', efectivo: 'en efectivo, al llegar' };
 
-function money(value) {
-    return `L ${value.toLocaleString('es-HN', { maximumFractionDigits: 2 })}`;
+function paymentOf(raw) {
+    const total = totalOf(raw);
+    if (total === 0) return 'Sin costo';
+    const amount = Number.isFinite(total) ? `L ${total.toLocaleString('es-HN', { maximumFractionDigits: 2 })}` : '';
+    return `${amount} ${PAYMENTS[methodOf(raw)] || ''}`.trim() || '—';
 }
+
+const rigNames = (raw) => (raw.rigs || []).map((rig) => rig.name || rig.id);
 
 function setText(id, text) {
     const node = $(id);
@@ -76,31 +81,19 @@ function setText(id, text) {
 function setPieces(id, ...pieces) {
     if ($(id).textContent === pieces.join(' ')) return;
     $(id).replaceChildren(...pieces.flatMap((text, index) => {
-        const piece = document.createElement('b');
-        // "p. m." goes smaller than the hour it belongs to.
-        const [, main, half] = text.match(/^(.*?)( [ap]\. m\.)?$/);
-        piece.textContent = main;
-        if (half) piece.append(Object.assign(document.createElement('small'), { textContent: half }));
+        const piece = document.createElement('span');
+        piece.textContent = text;
         return index ? [' ', piece] : [piece];
     }));
 }
 
-function drawRigs(rigs) {
-    $('bookedRigs').replaceChildren(...rigs.map((rig) => {
-        const premium = rig.type === 'premium';
-        const item = document.createElement('li');
-        const wheel = document.createElement('img');
-        wheel.src = premium ? '/media/wheel-fanatec.svg' : '/media/wheel-g29.svg';
-        wheel.alt = '';
-        wheel.width = 92;
-        wheel.height = 92;
-        const name = document.createElement('strong');
-        name.textContent = rig.name || rig.id;
-        const type = document.createElement('span');
-        type.textContent = premium ? 'Premium' : 'Standard';
-        item.append(wheel, name, type);
-        return item;
-    }));
+/* The kind of simulator that was booked; premium when there's one of each. */
+function setPhoto(raw) {
+    const premium = (raw.rigs || []).some((rig) => rig.type === 'premium');
+    const src = `/media/rig-${premium ? 'premium' : 'standard'}.webp`;
+    const photo = $('bookedPhoto');
+    if (photo.getAttribute('src') !== src) photo.src = src;
+    photo.hidden = false;
 }
 
 function show(raw) {
@@ -116,25 +109,16 @@ function show(raw) {
 
     const minutes = Number(booking.time.slice(0, 2)) * 60 + Number(booking.time.slice(3)) + booking.duration * 60;
     const until = `${Math.floor(minutes / 60)}:${String(minutes % 60).padStart(2, '0')}`;
-    // 'jueves 31' + 'de diciembre'; '2:00' + 'a 4:00 p. m.'
     const [day, month] = formatDateLong(booking.date).split(' de ');
     const [from, to] = [formatHour(booking.time), formatHour(until)];
     const sameHalf = from.slice(-5) === to.slice(-5);
-    setPieces('bookedDate', day, `de ${month}`);
-    setPieces('bookedTime', sameHalf ? from.slice(0, -6) : from, `a ${to}`);
+    setPieces('bookedWhen', day[0].toUpperCase() + day.slice(1), `de ${month}`, `a ${from.startsWith('1:') ? 'la' : 'las'} ${from}`);
+    $('bookedWhen').hidden = false;
+    setPhoto(booking);
 
-    const rigs = Array.isArray(booking.rigs) ? booking.rigs : [];
-    // Only when they change: redrawing would cut the wheels' turn short.
-    const key = JSON.stringify(rigs.map(({ name, type }) => [name, type]));
-    if (key !== drawnRigs) {
-        drawnRigs = key;
-        drawRigs(rigs);
-    }
-
-    const total = totalOf(booking);
-    setText('bookedDuration', `${booking.duration} ${booking.duration === 1 ? 'hora' : 'horas'}`);
-    setText('bookedPayment', total === 0 ? 'Sin costo' : PAYMENTS[methodOf(booking)] || '—');
-    setText('bookedTotal', total === 0 ? 'GRATIS' : Number.isFinite(total) ? money(total) : '—');
+    setText('bookedTime', `${sameHalf ? from.slice(0, -6) : from} a ${to}`);
+    setText('bookedRigs', new Intl.ListFormat('es').format(rigNames(booking)) || '—');
+    setText('bookedPayment', paymentOf(booking));
     setText('bookedCode', booking.code);
 
     const open = ['approved', 'pending'].includes(booking.status);
@@ -150,13 +134,13 @@ function show(raw) {
 }
 
 function forCalendar() {
-    return { ...booking, rigs: (booking.rigs || []).map((rig) => rig.name || rig.id).join(', ') };
+    return { ...booking, rigs: rigNames(booking).join(', ') };
 }
 
 /* No booking to show: why, and what to do. */
 function showNothing(title, lead, ...actions) {
     booking = null;
-    $('bookedDetails').hidden = true;
+    ['bookedDetails', 'bookedWhen', 'bookedPhoto'].forEach((id) => { $(id).hidden = true; });
     delete $('booked').dataset.status;
     setText('bookedTitle', title);
     setText('bookedLead', lead);
@@ -203,7 +187,7 @@ async function load(user) {
         const found = reservations.find((item) => item.code === code);
         if (found?.date && found.time) show(found);
         else {
-            showNothing('NO ENCONTRAMOS ESA RESERVA', 'Puede ser de otra cuenta, o el enlace está incompleto.',
+            showNothing('No encontramos esa reserva', 'Puede ser de otra cuenta, o el enlace está incompleto.',
                 button('Ver mis reservas', openAccount), link('Reservar', '/reservas'));
         }
     } catch (error) {
@@ -211,37 +195,29 @@ async function load(user) {
         console.warn('[RESERVA]', error.message);
         // With something on screen there's nothing to fix: it was just booked.
         if (booking) return;
-        showNothing('NO PUDIMOS CARGAR TU RESERVA', 'Tu reserva sigue guardada. Revisá tu conexión y probá de nuevo.',
+        showNothing('No pudimos cargar tu reserva', 'Tu reserva sigue guardada. Revisá tu conexión y probá de nuevo.',
             button('Reintentar', () => {
-                showNothing('TU RESERVA', 'Buscando tu reserva…');
+                showNothing('Tu reserva', 'Buscando tu reserva…');
                 load(user);
             }));
     }
 }
 
 const saved = lastBooking(code);
-if (saved) {
-    show(saved);
-    // The wheels turn once, like when they were picked.
-    if (saved.isNew && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-        document.querySelectorAll('.booked-rigs img').forEach((wheel) => {
-            wheel.animate({ rotate: ['0deg', '360deg'] }, { duration: 900, easing: 'cubic-bezier(.3, 0, .2, 1)' });
-        });
-    }
-}
+if (saved) show(saved);
 
 onAuthStateChanged(auth, (user) => {
     if (!user) {
         request += 1;
         forgetLastBooking();
-        showNothing('INICIÁ SESIÓN PARA VER TU RESERVA', 'Entrá con la cuenta con la que reservaste.', button('Iniciar sesión', openAccount));
+        showNothing('Iniciá sesión para ver tu reserva', 'Entrá con la cuenta con la que reservaste.', button('Iniciar sesión', openAccount));
         return;
     }
     // Someone else's copy, left in this tab.
     if (booking?.uid && booking.uid !== user.uid) {
         forgetLastBooking();
-        showNothing('TU RESERVA', 'Buscando tu reserva…');
-    } else if (!booking) showNothing('TU RESERVA', 'Buscando tu reserva…');
+        showNothing('Tu reserva', 'Buscando tu reserva…');
+    } else if (!booking) showNothing('Tu reserva', 'Buscando tu reserva…');
     load(user);
 });
 
