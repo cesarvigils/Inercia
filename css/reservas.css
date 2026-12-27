@@ -2550,6 +2550,14 @@ body {
     opacity: 0.6;
 }
 
+#cashPaymentOption {
+    grid-column: 1 / -1;
+}
+
+.payment-option:not(.payment-option-disabled) .payment-lock {
+    display: none;
+}
+
 .payment-lock svg {
     width: 18px;
     height: 18px;
