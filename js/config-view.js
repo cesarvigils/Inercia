@@ -7,6 +7,7 @@
  * → después), y el horario avisa si deja reservas ya hechas afuera.
  */
 
+import { setupBotMessages, showBotMessages } from './bot-messages-view.js';
 import { buildBotConfigPayload, readBotConfig } from './bot-panel-logic.js';
 import { bookingsOutsideHours, lockdownDates, reservationsInLockdown } from './calendar-logic.js';
 import { dayName, fdate, ftime, plural } from './format.js';
@@ -162,6 +163,7 @@ async function loadBotConfig() {
         }
     }
     renderBotConfigForm(readBotConfig(raw));
+    showBotMessages(raw.messages);
 }
 
 const BOT_SECTIONS = {
@@ -331,6 +333,7 @@ export function setupConfig() {
     $('#pricingForm').onsubmit = savePrices;
     $('#scheduleForm').onsubmit = saveHours;
     $('#botConfigForm').onsubmit = saveBotConfig;
+    setupBotMessages();
     $('#lockdownForm').onsubmit = createLockdown;
     $('#lockdownAllDay').onchange = syncAllDay;
     $('#lockdownDate').value = today();

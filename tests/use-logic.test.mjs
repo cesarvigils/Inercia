@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { bookingTimes, clock, finishedSessions, isRunning, minutesOf, rigMinutes, sameRigTypes, sessionOf, sessionOnRig, spanLabel, timeOf, timeToday } from "../js/use-logic.js";
+import { bookingTimes, clock, finishedSessions, isRunning, liveSessions, minutesOf, rigMinutes, sameRigTypes, sessionOf, sessionOnRig, spanLabel, timeOf, timeToday } from "../js/use-logic.js";
 import { endSession, moveSession, startSession } from "../js/use-writes.js";
 import { takenRigIds } from "../js/reservation-logic.js";
 import { createManualReservation, saveReservationEdit } from "../js/reservation-writes.js";
@@ -115,4 +115,25 @@ test("terminar antes libera lo que sobra de la reserva, y editarla después no p
     assert.deepEqual(get("reservations", id).freedFrom, deps.deleteField());
     assert.ok(get("reservationLocks", "2026-12-26_1330_s1"));
     assert.equal(get("reservationLocks", "2026-12-26_1700_s1").reservationId, second.id);
+});
+
+test("borrar o cancelar la reserva saca su contador", () => {
+    const s = (id, reservationId, date = "2026-12-26") => ({ id, reservationId, date });
+    const list = [s("viva", "r1"), s("borrada", "r2"), s("cancelada", "r3"), s("vieja", "r4", "2026-11-30"), s("suelta", null)];
+    const reservations = [{ id: "r1", status: "approved" }, { id: "r3", status: "cancelled" }];
+    assert.deepEqual(liveSessions(list, reservations, "2026-12-01").map((x) => x.id), ["viva", "vieja", "suelta"]);
+});
+
+test("un contador colgado de una reserva borrada no impide empezar otro", async () => {
+    for (const reservations of [{}, { r1: { status: "cancelled" } }]) {
+        const { deps, get: read } = createFakeFirestore({ reservations });
+        const old = await start(deps, { reservation: { id: "r1", code: "A" } });
+        const id = await start(deps);
+        assert.equal(read("rigUse", "s1").sessionId, id);
+        assert.equal(isRunning(read("sessions", old)), false);
+        assert.equal(read("sessions", old).voided, true);
+    }
+    const { deps } = createFakeFirestore({ reservations: { r1: { status: "approved" } } });
+    await start(deps, { reservation: { id: "r1", code: "A" } });
+    await assert.rejects(start(deps), { code: "rig-busy" });
 });

@@ -6,6 +6,7 @@
  */
 
 import { earnedIncome } from "./sales-logic.js";
+import { paidBadge } from "./cash-logic.js";
 import { reservationTotal } from "./format.js";
 import { EDITABLE_STATUSES, bookedWindow, hm } from "./reservation-logic.js";
 
@@ -37,6 +38,22 @@ export function calendarHourRange(hours = {}, reservations = []) {
 
 export const calendarRowTimes = ({ first = CALENDAR_FIRST_HOUR, last = CALENDAR_LAST_HOUR } = {}) =>
     Array.from({ length: last - first + 1 }, (_, i) => `${String(first + i).padStart(2, "0")}:00`);
+
+/*
+ * El color de una reserva en el calendario (la leyenda está en index.html):
+ * pending, due (aprobada, falta pago), paid, done (ya terminó) o noshow. Una
+ * que terminó sin pagar es done y además `owes`. `use` es su contador: si lo
+ * terminaron antes ya está libre, y si sigue corriendo todavía no terminó.
+ */
+export function bookingLook(reservation, { today, now, use = null }) {
+    if (reservation.noShow === true) return { look: "noshow", owes: false };
+    const owes = paidBadge(reservation, today) === "POR COBRAR";
+    if (reservation.status !== "approved") return { look: "pending", owes: false };
+    const [, end] = bookedWindow(reservation);
+    const over = reservation.date < today || (reservation.date === today && now >= end);
+    const done = use ? Boolean(use.endedAt) : over;
+    return { look: done ? "done" : owes ? "due" : "paid", owes };
+}
 
 // [inicio, fin) en minutos del día. Siempre algo de alto, para que se vea.
 export function reservationWindow(reservation) {

@@ -22,6 +22,20 @@ export const isRunning = (session) => Boolean(session) && !session.endedAt && se
 export const startMs = (session) => toDate(session.startedAt)?.getTime() || 0;
 export const endMs = (session) => toDate(session.endedAt)?.getTime() || 0;
 
+const CLOSED = ["cancelled", "rejected"];
+
+/* La reserva ya no va: la borraron, la cancelaron o la rechazaron. */
+export const reservationGone = (reservation) => !reservation || CLOSED.includes(reservation.status);
+
+/*
+ * Los contadores que cuentan: sin los de reservas borradas o canceladas. Una
+ * reserva anterior a `from` no está cargada, así que de esas no se sabe.
+ */
+export function liveSessions(sessions, reservations, from) {
+    const byId = new Map(reservations.map((r) => [r.id, r]));
+    return sessions.filter((s) => !s.reservationId || !(s.date > from) || !reservationGone(byId.get(s.reservationId)));
+}
+
 /* El contador de una reserva (los borrados no cuentan). */
 export const sessionOf = (sessions, reservationId) =>
     sessions.find((s) => s.reservationId === reservationId && isRunning(s)) ||

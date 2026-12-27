@@ -429,6 +429,30 @@ export async function followReservation(reservationId, selectedRigs) {
     }
 }
 
+const runningOf = (reservationId) => state.allSessions.filter((s) => s.reservationId === reservationId && isRunning(s));
+
+/* Para el aviso antes de borrar o cancelar una reserva. */
+export const runningNote = (reservationId) => (runningOf(reservationId).length ? '\nTiene un contador corriendo: también se borra.' : '');
+
+/*
+ * `write` borra, cancela o rechaza la reserva; después se borra su contador y
+ * el simulador queda libre. Si eso último falla no se deshace nada: un
+ * contador sin reserva no se muestra y no impide empezar otro.
+ */
+export async function closeWithSession(reservationId, write) {
+    const running = runningOf(reservationId);
+    const result = await write();
+    for (const session of running) {
+        try {
+            await endSession(fs, { session, endedAt: new Date(), voided: true, user: state.currentUser });
+            logAction('useVoid', sessionTarget(session), 'Se borró con su reserva');
+        } catch (error) {
+            console.error('[CONTADORES]', error);
+        }
+    }
+    return result;
+}
+
 /* Lo que dice el detalle de una reserva: { label, canStart }. */
 export function useOfReservation(r) {
     const s = sessionOf(state.sessions, r.id);

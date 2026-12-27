@@ -56,6 +56,7 @@ import {
 } from './panel.js';
 import { renderPromos, setPromotions, setupPromos } from './promos-view.js';
 import {
+    refreshLooks,
     calendarStart,
     hideSearch,
     openEditReservation,
@@ -75,6 +76,9 @@ import {
 import { renderRefunds, selectRefund, setupRefunds } from './refunds-view.js';
 import { forgetInventory, renderInventory, setupInventory } from './inventario-view.js';
 import { renderSummary, setupSummary } from './resumen-view.js';
+import { noteBotVersion } from './bot-messages-view.js';
+import { splitInventory } from './pc-logic.js';
+import { liveSessions } from './use-logic.js';
 import { followReservation, openStart, renderUse, setupUse } from './use-view.js';
 import { readPrices } from './settings-logic.js';
 import { renderRigs, setupRigs } from './rigs-view.js';
@@ -131,6 +135,8 @@ Object.assign(hooks, {
 });
 
 setupModal();
+// Una reserva que termina cambia de color sola.
+setInterval(() => { if (state.currentUser && !document.hidden) refreshLooks(); }, 30_000);
 setupCalendar();
 setupChangeRequests();
 setupRigs();
@@ -384,10 +390,13 @@ function stopListening() {
     state.expensesLoaded = false;
     state.expensesError = '';
     state.inventory = [];
+    state.pcs = [];
+    state.pcPlan = null;
     state.inventoryLoaded = false;
     state.inventoryError = '';
     state.changeRequests = [];
     state.sessions = [];
+    state.allSessions = [];
     state.sessionsError = '';
 }
 
@@ -403,6 +412,11 @@ function computeLiveStart() {
 function rebuildData() {
     state.reservations = mergeById(yearArchive?.reservations || [], liveReservations);
     state.sales = mergeById(yearArchive?.sales || [], liveSales);
+    rebuildSessions();
+}
+
+function rebuildSessions() {
+    state.sessions = state.reservationsLoaded ? liveSessions(state.allSessions, state.reservations, state.liveStart) : state.allSessions;
 }
 
 function renderReservationData() {
@@ -558,7 +572,9 @@ function listen() {
                 sessions[key] = docsOf(s);
                 // Uno que se acaba de terminar puede llegar antes por un lado que por el otro.
                 const ended = new Set(sessions.day.filter((x) => x.endedAt).map((x) => x.id));
-                state.sessions = mergeById(sessions.open.filter((x) => !ended.has(x.id)), sessions.day);
+                state.allSessions = mergeById(sessions.open.filter((x) => !ended.has(x.id)), sessions.day);
+                rebuildSessions();
+                refreshLooks();
                 renderUse();
                 renderSummary();
             },
@@ -613,7 +629,8 @@ function listen() {
         on(
             fs.collection(fs.db, 'inventory'),
             (s) => {
-                state.inventory = docsOf(s);
+                const { items, pcs, plan } = splitInventory(docsOf(s));
+                Object.assign(state, { inventory: items, pcs, pcPlan: plan });
                 state.inventoryLoaded = true;
                 renderInventory();
                 renderSummary();
@@ -665,7 +682,10 @@ function listen() {
                         onError(error);
                     }
                 ),
-            (data) => botPanel.update(data)
+            (data) => {
+                botPanel.update(data);
+                noteBotVersion(data?.version);
+            }
         )
     );
     loadSettings();

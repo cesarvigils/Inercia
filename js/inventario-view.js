@@ -6,7 +6,27 @@ import { esc } from './html-safety.js';
 import { AREAS, REASONS, applyMove, areaLabel, buildItem, filterItems, inventoryCsv, mustBuy, parseMove, reasonLabel } from './inventory-logic.js';
 import { moveStock } from './inventory-writes.js';
 import { $, $$, closeModal, downloadCsv, fs, logAction, modal, state, today } from './panel.js';
+import { exportPcs, exportPlan, openPc, openUpgrade, renderPcs, renderPlan, setupPcs } from './pcs-view.js';
 import { confirmDialog, toast, withBusy } from './ui.js';
+
+/* ARTÍCULOS, PCS y PLAN DE MEJORAS: cada una con su botón de crear y su CSV. */
+const TABS = {
+    articulos: { add: 'NUEVO ARTÍCULO', open: () => openItem(), save: () => downloadCsv(inventoryCsv(filterItems(state.inventory)), `inventario_inercia_${today()}.csv`), count: () => state.inventory.length },
+    pcs: { add: 'NUEVA PC', open: () => openPc(), save: exportPcs, count: () => state.pcs.length },
+    plan: { add: 'NUEVA COMPRA', open: () => openUpgrade(), save: exportPlan, count: () => state.pcs.length }
+};
+let tab = 'articulos';
+
+function showTab(next) {
+    tab = next;
+    $$('[data-inventory-tab]').forEach((b) => {
+        b.classList.toggle('active', b.dataset.inventoryTab === tab);
+        b.setAttribute('aria-pressed', b.dataset.inventoryTab === tab);
+    });
+    $$('[data-inventory-panel]').forEach((x) => (x.hidden = x.dataset.inventoryPanel !== tab));
+    $('#newItemBtn').textContent = TABS[tab].add;
+    $('#exportInventoryBtn').disabled = !TABS[tab].count();
+}
 
 let area = '';
 let text = '';
@@ -15,6 +35,7 @@ export function forgetInventory() {
     area = '';
     text = '';
     $('#inventorySearch').value = '';
+    showTab('articulos');
 }
 
 const target = (x) => ({ type: 'inventory', id: x.id, label: x.name });
@@ -49,7 +70,9 @@ export function renderInventory() {
             </tr>`)
               .join('')
         : `<tr><td colspan="5">${empty}</td></tr>`;
-    $('#exportInventoryBtn').disabled = !items.length;
+    $('#exportInventoryBtn').disabled = !TABS[tab].count();
+    renderPcs();
+    renderPlan();
 }
 
 /* ---------- mover ---------- */
@@ -191,8 +214,10 @@ async function deleteItem(item) {
 }
 
 export function setupInventory() {
-    $('#newItemBtn').onclick = () => openItem();
-    $('#exportInventoryBtn').onclick = () => downloadCsv(inventoryCsv(filterItems(state.inventory)), `inventario_inercia_${today()}.csv`);
+    $('#newItemBtn').onclick = () => TABS[tab].open();
+    $('#exportInventoryBtn').onclick = () => TABS[tab].save();
+    $$('[data-inventory-tab]').forEach((b) => (b.onclick = () => showTab(b.dataset.inventoryTab)));
+    setupPcs();
     $('#inventorySearch').oninput = (event) => {
         text = event.target.value;
         renderInventory();

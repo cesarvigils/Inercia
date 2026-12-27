@@ -2,6 +2,8 @@
  * Seis meses de un local inventado: clientes, reservas, ventas y gastos.
  * Siempre los mismos para el mismo día. Ningún nombre ni teléfono es real.
  */
+import { PLAN_ID } from '../js/pc-logic.js';
+import { SHEET_PCS, SHEET_PLAN } from '../js/pc-sheet.js';
 import { addDays } from '../js/calendar-logic.js';
 import { weekdayOf } from '../js/format.js';
 import { slotIds } from '../js/reservation-logic.js';
@@ -168,6 +170,12 @@ export function seed(today, Timestamp) {
             recent: moves.reverse().map(([reason, change, ago, note], k) => ({ reason, change, after: quantity + k, note, by: 'admin@inercia.test', at: at(addDays(today, -ago)).toDate().toISOString() }))
         };
     });
+
+    // Las PCs y el plan de mejoras del Sheets.
+    SHEET_PCS.forEach(({ id, ...pc }) => {
+        inventory[id] = { kind: 'pc', quantity: 1, ...pc, recent: [{ what: 'Cargada del Sheets', by: 'admin@inercia.test', at: at(today).toDate().toISOString() }], ...by, createdAt: at(today) };
+    });
+    inventory[PLAN_ID] = { kind: 'plan', quantity: 0, name: 'Plan de mejoras', ...SHEET_PLAN, ...by, createdAt: at(today) };
 
     // Tres devoluciones ya registradas.
     ['efectivo', 'transferencia', 'paypal'].forEach((method, i) => {

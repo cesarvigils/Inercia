@@ -110,6 +110,10 @@
                     </div>
                 </section>
                 <section id="view-inventario" class="view">
+                    <div class="segmented inventory-tabs" role="group" aria-label="Parte del inventario">
+                        <button type="button" class="filter active" data-inventory-tab="articulos" aria-pressed="true">ARTÍCULOS</button><button type="button" class="filter" data-inventory-tab="pcs" aria-pressed="false">PCS</button><button type="button" class="filter" data-inventory-tab="plan" aria-pressed="false">PLAN DE MEJORAS</button>
+                    </div>
+                    <div data-inventory-panel="articulos">
                     <div class="inventory-bar">
                         <div id="inventoryFilters" class="filters"></div>
                         <input id="inventorySearch" type="search" placeholder="Buscar artículo o lugar" aria-label="Buscar en el inventario" />
@@ -120,6 +124,9 @@
                             <tbody id="inventoryTable"></tbody>
                         </table>
                     </div>
+                    </div>
+                    <div data-inventory-panel="pcs" id="pcList" hidden></div>
+                    <div data-inventory-panel="plan" id="pcPlan" hidden></div>
                 </section>
                 <section id="view-reservas" class="view active">
                     <div class="toolbar">
@@ -144,7 +151,7 @@
                     </div>
                     <div id="daySummary" class="metrics day-summary"></div>
                     <div class="legend">
-                        <span><i class="pending"></i>PENDIENTE</span><span><i class="approved"></i>APROBADA</span><span><i class="noshow"></i>NO-SHOW</span><span><i class="clash-key"></i>CHOQUE</span><span><i class="closed-key"></i>CERRADO / BLOQUEADO</span>
+                        <span><i class="k-pending"></i>PENDIENTE</span><span><i class="k-due"></i>APROBADA, FALTA PAGO</span><span><i class="k-paid"></i>PAGADA</span><span><i class="k-done"></i>TERMINADA</span><span><i class="k-noshow"></i>NO VINO</span><span><i class="k-clash"></i>CHOQUE</span><span><i class="k-free"></i>LIBRE</span><span><i class="k-locked"></i>BLOQUEADO</span><span><i class="k-closed"></i>CERRADO</span>
                         <span class="legend-hint">Tocá una celda vacía para reservar · ← → cambian de día · / busca · N nueva reserva</span>
                     </div>
                     <div class="calendar" id="reservationCalendar"></div>
@@ -373,6 +380,14 @@
                             <p class="settings-description">Recordatorio: solo a reservas hechas desde el día anterior. Agradecimiento: nunca a un no-show. Respuestas automáticas: horarios, precios y ubicación, si nadie de Inercia contesta antes. Horas de silencio: sin recordatorios ni agradecimientos (las confirmaciones sí salen). "Mi reserva": el cliente recibe el PDF de su próxima reserva; "cancelar" o "cambiar": cómo pedirlo desde MIS RESERVAS.</p>
                             <button class="primary" type="submit">GUARDAR AJUSTES DEL BOT</button>
                         </form>
+                    </div>
+                    <div class="card bot-messages" id="botMessages">
+                        <span class="eyebrow">BOT DE WHATSAPP</span>
+                        <h3>MENSAJES DEL BOT</h3>
+                        <p class="settings-description">Todo lo que escribe el bot. Tocá uno para cambiarlo; aplica al momento.</p>
+                        <p id="botMessagesOld" class="message-error" hidden></p>
+                        <div id="botMessageGroups" class="filters"></div>
+                        <div id="botMessageList" class="bot-message-list"></div>
                     </div>
                     <div class="card lockdown-card">
                         <span class="eyebrow">DISPONIBILIDAD</span>

@@ -150,7 +150,8 @@
     #view-reservas .toolbar { gap: 10px; margin-bottom: 14px; }
     #view-reservas #exportReservationsBtn { display: none; }
     #view-reservas .day-summary { order: 2; margin: 22px 0 0; }
-    #view-reservas .legend { display: none; }
+    #view-reservas .legend { order: 3; gap: 9px 16px; margin: 20px 0 0; }
+    #view-reservas .legend-hint { display: none; }
 
     .calendar:not(.week) { display: none; }
     .day-list { display: grid; gap: 8px; }
@@ -179,17 +180,13 @@
         text-align: center;
     }
 
-    /* admin.css pinta .pending/.approved/.noshow de color (puntos del calendario). */
-    .day-item,
-    .day-item.pending,
-    .day-item.approved,
-    .day-item.noshow {
-        border: 1px solid var(--border);
-        background: var(--panel);
-        color: var(--text);
-    }
-
-    .day-item.pending { border-color: var(--orange); }
+    .day-item { --c: var(--border); border: 1px solid var(--border); border-left: 4px solid var(--c); background: var(--panel); color: var(--text); }
+    .day-item.look-pending { --c: var(--orange); border-color: var(--orange); }
+    .day-item.look-due { --c: var(--due); }
+    .day-item.look-paid { --c: var(--green); }
+    .day-item.look-done { --c: #6f6f6f; background: #0f0f0f; }
+    .day-item.look-done strong { color: #a3a3a3; }
+    .day-item.look-noshow { --c: var(--red); }
 
     .day-open {
         display: grid;
