@@ -29,7 +29,7 @@
 
   <main class="booked" id="booked">
 
-    <img class="booked-photo" id="bookedPhoto" width="960" height="640" alt="" hidden>
+    <div class="booked-photo" id="bookedPhoto" hidden><img width="960" height="640" alt=""></div>
 
     <div class="booked-text">
 
@@ -44,9 +44,13 @@
 
       <div id="bookedDetails" hidden>
 
+        <ol class="booked-steps" id="bookedSteps" aria-label="En qué va tu reserva"></ol>
+
+        <p class="booked-countdown" id="bookedCountdown" role="timer" aria-live="off"><span></span> <strong></strong></p>
+
         <dl class="booked-facts">
           <div><dt>Horario</dt><dd id="bookedTime"></dd></div>
-          <div><dt>Simuladores</dt><dd id="bookedRigs"></dd></div>
+          <div><dt>Simuladores</dt><dd><ul class="booked-rigs" id="bookedRigs"></ul></dd></div>
           <div><dt>Pago</dt><dd id="bookedPayment"></dd></div>
           <div><dt>Código</dt><dd><span id="bookedCode"></span> <button type="button" id="bookedCopy">Copiar</button></dd></div>
         </dl>
@@ -65,6 +69,18 @@
       </div>
 
     </div>
+
+    <section class="booked-invite" id="bookedInvite" aria-labelledby="bookedInviteTitle" hidden>
+      <canvas id="bookedStory" width="1080" height="1920" role="img" aria-label="Imagen para tus historias, con la foto del simulador, el día y la hora"></canvas>
+      <div>
+        <h2 id="bookedInviteTitle">Invitá a tus amigos</h2>
+        <p>Mandales el día y la hora por WhatsApp, o compartí esta imagen en tus historias. No muestra tu código ni cuánto pagaste.</p>
+        <div class="booked-actions">
+          <a id="bookedWhatsapp" target="_blank" rel="noopener noreferrer">Invitar por WhatsApp</a>
+          <button type="button" id="bookedShare" disabled>Compartir imagen</button>
+        </div>
+      </div>
+    </section>
 
   </main>
 

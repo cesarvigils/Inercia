@@ -3,13 +3,17 @@
  *
  * Shows the copy left by the booking page at once (js/last-booking.js) and
  * then what the server says (GET /api/reservations/mine, only the signed-in
- * customer's own). Asks again on coming back to the tab, so a transfer that
- * was approved meanwhile says so.
+ * customer's own). Asks again on coming back to the tab, and every so often
+ * while it waits for approval, so the page changes by itself once it's
+ * approved. What moves is in js/booking-motion.js.
  */
 
 import { onAuthStateChanged } from 'firebase/auth';
 import { auth } from '../firebase-config.js';
 import { formatDateLong, formatHour } from '../lib/time.js';
+import { countdown, drawCountdown } from './booking-countdown.js';
+import { keepLights, lightUp, riseIn, showCheck, startLights, steer, still, turnWheel } from './booking-motion.js';
+import { drawStory, inviteUrl, shareStory } from './booking-story.js';
 import { MAPS_URL, downloadIcs, googleCalendarUrl } from './booking-links.js';
 import { forgetLastBooking, lastBooking } from './last-booking.js';
 import { getJson } from './profile/api.js';
@@ -20,6 +24,9 @@ const WHATSAPP = 'https://api.whatsapp.com/send?phone=50493266075';
 const code = (new URLSearchParams(window.location.search).get('codigo') || '').trim();
 let booking = null;     // what's on screen
 let request = 0;
+let drawnRigs = '';
+let storyKey = '';
+let storyFile = null;
 
 /* ---------- what it says ---------- */
 
@@ -70,6 +77,66 @@ function paymentOf(raw) {
     return `${amount} ${PAYMENTS[methodOf(raw)] || ''}`.trim() || '—';
 }
 
+const endOf = (raw) => startOf(raw) + raw.duration * 3_600_000;
+
+/* Received, reviewed, confirmed: [name, 'done' | 'now' | 'next']. */
+function stepsOf(raw) {
+    const method = methodOf(raw);
+    const free = totalOf(raw) === 0;
+    if (raw.status === 'approved') {
+        const middle = free ? 'Aprobada' : { paypal: 'Pagada', transferencia: 'Comprobante revisado' }[method] || 'Aprobada';
+        return [['Recibida', 'done'], [middle, 'done'], ['Confirmada', 'done']];
+    }
+    if (raw.status === 'pending') return [['Recibida', 'done'], [method === 'transferencia' ? 'Revisando tu comprobante' : 'En revisión', 'now'], ['Confirmada', 'next']];
+    return [];
+}
+
+function drawSteps(raw) {
+    const steps = endOf(raw) > Date.now() ? stepsOf(raw) : [];
+    const list = $('bookedSteps');
+    list.hidden = !steps.length;
+    list.dataset.at = raw.status;
+    // Kept, not redrawn: the line grows to its new place.
+    while (list.children.length < steps.length) list.append(document.createElement('li'));
+    steps.forEach(([name, state], index) => {
+        const item = list.children[index];
+        if (item.textContent !== name) item.textContent = name;
+        item.className = state;
+        item.toggleAttribute('aria-current', state === 'now');
+    });
+}
+
+function drawRigs(raw) {
+    const rigs = raw.rigs || [];
+    const key = JSON.stringify(rigs.map(({ name, type }) => [name, type]));
+    if (key === drawnRigs) return;
+    drawnRigs = key;
+    $('bookedRigs').replaceChildren(...rigs.map((rig) => {
+        const wheel = document.createElement('img');
+        wheel.src = rig.type === 'premium' ? '/media/wheel-fanatec.svg' : '/media/wheel-g29.svg';
+        wheel.alt = '';
+        wheel.width = 44;
+        wheel.height = 44;
+        const item = document.createElement('li');
+        item.append(wheel, rig.name || rig.id);
+        return item;
+    }));
+}
+
+function tick() {
+    const node = $('bookedCountdown');
+    const open = booking && (booking.status === 'approved' || (booking.status === 'pending' && startOf(booking) > Date.now()));
+    const left = open ? countdown(startOf(booking), endOf(booking), Date.now()) : null;
+    // The session just ended: the rest of the page changes too.
+    if (!left && !node.hidden && booking) {
+        node.hidden = true;
+        show(booking);
+        return;
+    }
+    node.hidden = !left;
+    if (left) drawCountdown(node, left, !still.matches && !document.hidden);
+}
+
 const rigNames = (raw) => (raw.rigs || []).map((rig) => rig.name || rig.id);
 
 function setText(id, text) {
@@ -90,10 +157,33 @@ function setPieces(id, ...pieces) {
 /* The kind of simulator that was booked; premium when there's one of each. */
 function setPhoto(raw) {
     const premium = (raw.rigs || []).some((rig) => rig.type === 'premium');
-    const src = `/media/rig-${premium ? 'premium' : 'standard'}.webp`;
+    const kind = premium ? 'premium' : 'standard';
     const photo = $('bookedPhoto');
-    if (photo.getAttribute('src') !== src) photo.src = src;
+    if (photo.dataset.kind !== kind) {
+        photo.dataset.kind = kind;
+        photo.firstElementChild.src = `/media/rig-${kind}.webp`;
+    }
     photo.hidden = false;
+}
+
+/* The message and the picture for friends. */
+async function drawInvite(lines, hours, when) {
+    $('bookedWhatsapp').href = inviteUrl({ when, hours });
+    const photo = `/media/rig-${$('bookedPhoto').dataset.kind}.webp`;
+    const key = [...lines, hours, photo].join();
+    if (key === storyKey) return;
+    storyKey = key;
+    storyFile = null;
+    $('bookedShare').disabled = true;
+    try {
+        const file = await drawStory($('bookedStory'), { lines, hours, photo });
+        if (key !== storyKey) return;
+        storyFile = file;
+        $('bookedShare').disabled = false;
+    } catch (error) {
+        console.warn('[RESERVA]', error.message);
+        storyKey = '';
+    }
 }
 
 function show(raw) {
@@ -112,12 +202,15 @@ function show(raw) {
     const [day, month] = formatDateLong(booking.date).split(' de ');
     const [from, to] = [formatHour(booking.time), formatHour(until)];
     const sameHalf = from.slice(-5) === to.slice(-5);
-    setPieces('bookedWhen', day[0].toUpperCase() + day.slice(1), `de ${month}`, `a ${from.startsWith('1:') ? 'la' : 'las'} ${from}`);
+    const lines = [day[0].toUpperCase() + day.slice(1), `de ${month}`, `a ${from.startsWith('1:') ? 'la' : 'las'} ${from}`];
+    const hours = `${sameHalf ? from.slice(0, -6) : from} a ${to}`;
+    setPieces('bookedWhen', ...lines);
     $('bookedWhen').hidden = false;
     setPhoto(booking);
 
-    setText('bookedTime', `${sameHalf ? from.slice(0, -6) : from} a ${to}`);
-    setText('bookedRigs', new Intl.ListFormat('es').format(rigNames(booking)) || '—');
+    setText('bookedTime', hours);
+    drawRigs(booking);
+    drawSteps(booking);
     setText('bookedPayment', paymentOf(booking));
     setText('bookedCode', booking.code);
 
@@ -125,12 +218,23 @@ function show(raw) {
     const now = Date.now();
     $('bookedGoogle').href = googleCalendarUrl(forCalendar());
     $('bookedMaps').href = MAPS_URL;
-    $('bookedPlan').hidden = !open || startOf(booking) + booking.duration * 3_600_000 <= now;
+    const ahead = open && endOf(booking) > now;
+    $('bookedPlan').hidden = !ahead;
+    $('bookedInvite').hidden = !ahead;
+    if (ahead) drawInvite(lines, hours, `${day} de ${month}`);
     $('bookedChange').hidden = !open || startOf(booking) <= now;
 
     help(booking.status === 'rejected' ? whatsapp() : null);
     $('booked').dataset.status = booking.status;
     $('bookedDetails').hidden = false;
+    tick();
+
+    // Approved while they were looking.
+    if (before?.status === 'pending' && booking.status === 'approved' && before.code === booking.code) {
+        lightUp();
+        riseIn([$('bookedTitle')]);
+        showCheck($('bookedPhoto'), 'Confirmada');
+    }
 }
 
 function forCalendar() {
@@ -140,7 +244,7 @@ function forCalendar() {
 /* No booking to show: why, and what to do. */
 function showNothing(title, lead, ...actions) {
     booking = null;
-    ['bookedDetails', 'bookedWhen', 'bookedPhoto'].forEach((id) => { $(id).hidden = true; });
+    ['bookedDetails', 'bookedWhen', 'bookedPhoto', 'bookedInvite'].forEach((id) => { $(id).hidden = true; });
     delete $('booked').dataset.status;
     setText('bookedTitle', title);
     setText('bookedLead', lead);
@@ -204,7 +308,16 @@ async function load(user) {
 }
 
 const saved = lastBooking(code);
-if (saved) show(saved);
+if (saved) {
+    show(saved);
+    if (saved.isNew) {
+        riseIn([...$('bookedWhen').children]);
+        startLights($('bookedPhoto'), saved.status === 'approved' ? 'Confirmada' : 'Recibida').then(() => {
+            lightUp();
+            document.querySelectorAll('.booked-rigs img').forEach(turnWheel);
+        });
+    }
+}
 
 onAuthStateChanged(auth, (user) => {
     if (!user) {
@@ -221,9 +334,22 @@ onAuthStateChanged(auth, (user) => {
     load(user);
 });
 
-document.addEventListener('visibilitychange', () => {
+const refresh = () => {
     if (!document.hidden && auth.currentUser) load(auth.currentUser);
-});
+};
+document.addEventListener('visibilitychange', refresh);
+
+// Waiting for approval: ask every 30 seconds, for half an hour at most.
+let asks = 60;
+window.setInterval(() => {
+    if (booking?.status !== 'pending' || document.hidden || asks <= 0) return;
+    asks -= 1;
+    refresh();
+}, 30_000);
+
+window.setInterval(() => { if (booking) tick(); }, 1000);
+keepLights();
+steer($('bookedRigs'));
 
 /* ---------- buttons ---------- */
 
@@ -241,4 +367,17 @@ $('bookedCopy').addEventListener('click', async () => {
     }
     $('bookedCopy').textContent = done ? 'Copiado' : 'Seleccionado';
     window.setTimeout(() => { $('bookedCopy').textContent = 'Copiar'; }, 2000);
+});
+
+$('bookedRigs').addEventListener('click', (event) => {
+    const wheel = event.target.closest('li')?.querySelector('img');
+    if (wheel) turnWheel(wheel);
+});
+
+$('bookedShare').addEventListener('click', async () => {
+    if (!storyFile) return;
+    const done = await shareStory(storyFile);
+    if (done !== 'saved') return;
+    $('bookedShare').textContent = 'Imagen guardada';
+    window.setTimeout(() => { $('bookedShare').textContent = 'Compartir imagen'; }, 2500);
 });
