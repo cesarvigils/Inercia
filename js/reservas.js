@@ -16,9 +16,8 @@
  *                        current payment-access flags, etc.
  *   API                  api() - authenticated fetch() wrapper, same
  *                        pattern as js/paypal-checkout.js's api().
- *   MESSAGE / AVISOS / MODAL DE "INICIÁ SESIÓN"
- *                        Inline status text, the success notice
- *                        (showNotice() from js/notice.js) and the
+ *   MESSAGE / MODAL DE "INICIÁ SESIÓN"
+ *                        Inline status text and the
  *                        "you must log in" modal — used instead of
  *                        window.alert()/confirm() for a consistent UI.
  *   CALENDAR + CLOCK / TIME HELPERS / DURATIONS
@@ -86,9 +85,8 @@ import { formatHour, formatDateLong, formatDateShort, hoursOn } from '../lib/tim
 
 import { setDurationLimits, setDurationStop } from './duration-slider.js';
 import { initDial, showHours } from './hour-dial.js';
-import { showNotice } from './notice.js';
+import { openBooking } from './last-booking.js';
 
-import { bookingLinks } from './booking-links.js';
 
 import { MEMBERSHIPS_OPEN } from '../lib/features.js';
 import { monthOf, perksFor } from '../lib/membership-perks.js';
@@ -415,16 +413,6 @@ function message(
     element.hidden =
         !text;
 }
-
-
-/* =========================================================
-   AVISOS (REEMPLAZA window.alert)
-
-   El modal de aviso vive en js/notice.js (lo comparte con
-   paypal-checkout.js). window.alert() puede ser silenciado
-   por el navegador sin lanzar ninguna excepción, así que
-   nunca dependemos de él para avisar que una reserva salió.
-   ========================================================= */
 
 
 /* =========================================================
@@ -1879,33 +1867,6 @@ function submitNote() {
 }
 
 
-function resetReceipt() {
-
-    const input =
-        $('paymentReceipt');
-
-
-    if (input) {
-
-        input.value =
-            '';
-    }
-
-
-    $('receiptUpload')
-        ?.classList
-        .remove(
-            'has-file'
-        );
-
-
-    setText(
-        'receiptFileName',
-        'SUBÍ TU COMPROBANTE'
-    );
-}
-
-
 /* =========================================================
    AVAILABILITY
    ========================================================= */
@@ -3223,22 +3184,7 @@ form
             );
 
 
-            /*
-             * Guardamos el resultado de la reserva
-             * (si se creó) FUERA del try/catch de
-             * arriba para que un fallo del alert()
-             * jamás pueda pisar el flujo de éxito.
-             */
-
-            let reservationSucceeded =
-                false;
-
-
-            let successMessage =
-                '';
-
-            // Fecha y hora reservadas, para los enlaces del calendario.
-            let bookedSlot =
+            let booked =
                 null;
 
 
@@ -3524,53 +3470,18 @@ form
                    SUCCESS
                    ================================================= */
 
-                const code =
-                    response.code ||
-
-                    response
-                        .reservationCode ||
-
-                    'CREADA';
-
-
-                bookedSlot = {
+                booked = {
+                    uid: currentUser.uid,
+                    code: response.code,
+                    status: response.status || 'pending',
                     date: body.date,
                     time: body.time,
                     duration: body.duration,
-                    code: response.code || response.reservationCode || ''
+                    rigs: [...selected.values()].map(({ id, name, type }) => ({ id, name, type })),
+                    pricing: { total: response.pricing?.total ?? localPrice() },
+                    payment,
+                    customer: { phoneNumber: customer.phoneNumber }
                 };
-
-
-                const total =
-                    response
-                        .pricing
-                        ?.total ??
-
-                    response
-                        .total ??
-
-                    localPrice();
-
-
-                successMessage =
-    payment === 'transferencia'
-        ? (
-            `Reserva ${code} creada correctamente.\n\n` +
-            `Estado: PENDIENTE\n` +
-            `Total: ${totalLabel(total)}\n\n` +
-            `Te notificaremos por WhatsApp cuando sea aprobada.`
-        )
-        : (
-            `Reserva ${code} creada correctamente.\n\n` +
-            `Estado: PENDIENTE\n` +
-            `Total: ${totalLabel(total)}` +
-            `${Number(total) > 0 ? ' (pagás al llegar)' : ''}\n\n` +
-            `Te notificaremos por WhatsApp cuando sea aprobada.`
-        );
-
-
-                reservationSucceeded =
-                    true;
 
                 track('reserva_creada', { metodo: payment });
 
@@ -3603,81 +3514,18 @@ form
             }
 
 
-            if (
-                reservationSucceeded
-            ) {
-
-
+            /*
+             * Ya está reservado: se va a la página de la reserva. El botón
+             * se queda apagado, para que no se pueda enviar dos veces
+             * mientras abre.
+             */
+            if (booked) {
                 message(
-                    successMessage,
+                    'Reserva recibida. Abriendo…',
                     'success'
                 );
-
-
-                showNotice(
-                    successMessage,
-                    {
-                        title:
-                            'RESERVA ENVIADA',
-
-                        success:
-                            true,
-
-                        autoCloseMs:
-                            0,
-
-                        extra:
-                            bookedSlot
-                                ? bookingLinks(bookedSlot)
-                                : null
-                    }
-                );
-
-
-                selected.clear();
-
-
-                /*
-                 * El comprobante ya se subió: lo quitamos
-                 * para que una segunda reserva no reuse
-                 * el mismo archivo sin querer.
-                 */
-
-                resetReceipt();
-
-
-                /*
-                 * Refrescar horas y simuladores
-                 * después de reservar. Antes esto
-                 * solo redibujaba las horas con el
-                 * calendario viejo y marcaba todos
-                 * los simuladores como libres, así
-                 * que el que se acababa de reservar
-                 * se podía volver a elegir y la
-                 * segunda reserva fallaba con
-                 * "Uno de esos simuladores acaba de
-                 * ser reservado". availability()
-                 * consulta los locks en vivo.
-                 */
-                try {
-
-                    await refreshSchedule();
-
-                } catch (
-                    refreshError
-                ) {
-
-                    /*
-                     * Si el refresco post-reserva falla,
-                     * no queremos que parezca que la
-                     * reserva falló: solo lo logueamos.
-                     */
-
-                    console.error(
-                        '[RESERVAS] Error refrescando horarios post-reserva:',
-                        refreshError
-                    );
-                }
+                openBooking(booked);
+                return;
             }
 
 
@@ -3812,6 +3660,15 @@ async function init() {
 
 
 init();
+
+
+/*
+ * Volver atrás desde la página de la reserva: el navegador puede mostrar
+ * esta tal como quedó, con la reserva ya hecha todavía elegida.
+ */
+window.addEventListener('pageshow', (event) => {
+    if (event.persisted) window.location.reload();
+});
 
 /* =========================================================
    COPY BANK ACCOUNT

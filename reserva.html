@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="es-HN">
+<head>
+<!--
+  reserva.html — one booking, on its own page: /reserva?codigo=IN-…
+  Where js/reservas.js and js/paypal-checkout.js send the customer once a
+  booking goes through. Filled in by js/reserva.js; styles in css/reserva.css.
+-->
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Tu reserva</title>
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#000000">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600&family=Alumni+Sans:wght@600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/css/style.css">
+<link rel="stylesheet" href="/css/menu.css">
+<link rel="stylesheet" href="/css/navbar.css">
+<link rel="stylesheet" href="/css/auth.css">
+<link rel="stylesheet" href="/css/reserva.css">
+<link rel="icon" type="image/png" href="/favicon.png">
+<link rel="apple-touch-icon" sizes="180x180" href="/media/apple-touch-icon.png">
+<script type="module" src="/js/auth.js"></script></head>
+
+<body>
+
+  <!-- @partial site-header -->
+
+  <main class="booked" id="booked">
+
+    <div role="status">
+      <h1 id="bookedTitle">TU RESERVA</h1>
+      <p class="booked-lead" id="bookedLead">Buscando tu reserva…</p>
+    </div>
+
+    <p class="booked-actions" id="bookedHelp" hidden></p>
+
+    <div id="bookedDetails" hidden>
+
+      <p class="booked-when">
+        <span id="bookedDate"></span>
+        <span id="bookedTime"></span>
+      </p>
+
+      <ul class="booked-rigs" id="bookedRigs" aria-label="Simuladores"></ul>
+
+      <dl class="booked-facts">
+        <div><dt>Duración</dt><dd id="bookedDuration"></dd></div>
+        <div><dt>Pago</dt><dd id="bookedPayment"></dd></div>
+        <div><dt>Total</dt><dd id="bookedTotal"></dd></div>
+        <div><dt>Código</dt><dd><span id="bookedCode"></span> <button type="button" id="bookedCopy">Copiar</button></dd></div>
+      </dl>
+
+      <div class="booked-actions" id="bookedPlan">
+        <a id="bookedGoogle" target="_blank" rel="noopener noreferrer">Agregar a Google Calendar</a>
+        <button type="button" id="bookedIcs">Agregar a iPhone u Outlook</button>
+        <a id="bookedMaps" target="_blank" rel="noopener noreferrer">Cómo llegar</a>
+      </div>
+
+      <p class="booked-foot">
+        <button type="button" id="bookedChange">Cambiar o cancelar</button>
+        <a href="/reservas">Hacer otra reserva</a>
+      </p>
+
+    </div>
+
+  </main>
+
+  <!-- @partial site-footer -->
+
+<script type="module" src="/js/menu.js"></script>
+<script type="module" src="/js/navbar.js"></script>
+<script type="module" src="/js/reserva.js"></script>
+</body>
+</html>
