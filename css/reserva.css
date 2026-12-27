@@ -1,16 +1,14 @@
 /*
  * css/reserva.css — the page of one booking (reserva.html, js/reserva.js):
  * a photo of the simulator that was booked, the day and hour, and the rest.
- * The colors are the room's own lights, taken from that photo.
+ * Black and the brand's orange, in darker shades for what matters less.
  */
 
 .booked {
   --text: #fff;
-  --soft: #b9a8d3;
-  --button: #ff5226;
+  --soft: #ffb35c;
+  --button: var(--orange);
   --button-text: #000;
-  --panel: #25123c;
-  --panel-hover: #361b56;
 }
 
 /* Negro entero, con las líneas de luz de la pared del local apenas visibles. */
@@ -78,18 +76,18 @@ html body::before { content: none; }
   place-items: center;
   min-height: 48px;
   padding: 0 18px;
-  border: 0;
-  background: var(--panel);
-  color: var(--text);
+  border: 2px solid var(--button);
+  background: #000;
+  color: var(--button);
   font: 500 16px/1.2 Archivo, var(--font-body);
   text-align: center;
   text-decoration: none;
   cursor: pointer;
 }
 
-.booked-actions :is(a, button):hover { background: var(--panel-hover); }
+.booked-actions :is(a, button):hover { background: #2e1600; }
 .booked-actions :first-child { background: var(--button); color: var(--button-text); }
-.booked-actions :first-child:hover { background: #ff7450; }
+.booked-actions :first-child:hover { border-color: #ffa133; background: #ffa133; }
 
 .booked-foot { display: flex; flex-wrap: wrap; gap: 4px 24px; margin: 12px 0 0; }
 
