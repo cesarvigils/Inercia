@@ -130,6 +130,11 @@ export function bulkApprovable(reservations) {
 }
 
 export const LOG_ACTIONS = {
+    rigsOpen: "ENCENDIÓ LOS SIMULADORES",
+    rigsClose: "APAGÓ LOS SIMULADORES",
+    rigsSession: "MANDÓ PILOTOS A PISTA",
+    lapChallenge: "ELIGIÓ EL RETO DEL MES",
+    lapDelete: "BORRÓ UN TIEMPO",
     approve: "APROBÓ",
     approveAll: "APROBÓ EN BLOQUE",
     reject: "RECHAZÓ",

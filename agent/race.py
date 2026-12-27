@@ -72,10 +72,19 @@ def parse_car(data, instance):
     return slot, dict(slot=slot, name=fields[2][:70], model=fields[0][:80], token=token)
 
 
+def text(data, offset, width, encoding):
+    end = offset + 1 + data[offset]*width
+    if end > len(data):
+        raise IndexError
+    return data[offset+1:end].decode(encoding, errors='replace'), end
+
+
 class RaceControl:
     def __init__(self, preset):
         self.preset = preset
         self.instance = uuid.uuid4().hex
+        self.slots = {}  # plaza -> (piloto, auto), para saber de quién es cada vuelta
+        self.laps = []
         self.sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
         self.sock.bind((LOOP, 0))
         self.listener = self.sock.getsockname()[1]
@@ -87,15 +96,39 @@ class RaceControl:
     def close(self):
         self.sock.close()
 
-    def roster(self):
+    def note(self, data):
+        """Los avisos que acServer manda solo: alguien entró, salió o dio una vuelta."""
+        try:
+            if data[0] in (51, 52):  # ACSP_NEW_CONNECTION, ACSP_CONNECTION_CLOSED
+                name, end = text(data, 1, 4, 'utf-32-le')
+                _, end = text(data, end, 4, 'utf-32-le')  # Steam ID: no se guarda
+                slot = data[end]
+                self.slots.pop(slot, None)
+                if data[0] == 51:
+                    self.slots[slot] = (name[:70], text(data, end+1, 1, 'utf-8')[0][:80])
+            elif data[0] == 73 and len(data) >= 7 and data[1] in self.slots:  # ACSP_LAP_COMPLETED
+                name, model = self.slots[data[1]]
+                self.laps.append(dict(name=name, model=model, ms=int.from_bytes(data[2:6], 'little'),
+                                      cuts=data[6], at=time.time()))
+        except IndexError:
+            pass  # paquete cortado
+
+    def drain(self):
         self.sock.setblocking(False)
         for _ in range(512):
             try:
-                self.sock.recv(65535)
+                self.note(self.sock.recv(65535))
             except BlockingIOError:
                 break
             except ConnectionResetError:
                 continue
+
+    def take_laps(self):
+        laps, self.laps = self.laps, []
+        return laps
+
+    def roster(self):
+        self.drain()
         for slot in range(self.preset['clients']):
             self.sock.send(bytes([201,slot]))
         end = time.monotonic()+.4
@@ -103,11 +136,17 @@ class RaceControl:
         while len(replies)<self.preset['clients'] and time.monotonic()<end:
             self.sock.settimeout(max(.001,end-time.monotonic()))
             try:
-                item = parse_car(self.sock.recv(65535),self.instance)
+                data = self.sock.recv(65535)
             except TimeoutError:
                 break
+            self.note(data)
+            item = parse_car(data,self.instance)
             if item and item[0] < self.preset['clients']:
                 replies[item[0]]=item[1]
+                if item[1]:
+                    self.slots[item[0]] = (item[1]['name'], item[1]['model'])
+                else:
+                    self.slots.pop(item[0], None)
         if not replies:
             raise ValueError('El plugin UDP no responde. Reiniciá el servidor.')
         return [driver for driver in replies.values() if driver]

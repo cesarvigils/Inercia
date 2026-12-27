@@ -10,6 +10,7 @@ import subprocess
 import tempfile
 import time
 import zipfile
+import laps
 import names
 import presets
 from race import RaceControl, lan_addresses
@@ -151,6 +152,7 @@ class Host:
         self.processes = {}
         self.controls = {}
         self.errors = {}
+        self.laps = []  # esperando para guardarse en Firestore
         self.reload()
 
     def reload(self):
@@ -166,11 +168,24 @@ class Host:
     def profiles(self):
         return {**self.presets, **self.cm, **{k:c.preset for k,c in self.controls.items()}}
 
+    def collect_laps(self, control):
+        found = [laps.record(lap, control.preset['track']) for lap in control.take_laps() if laps.valid(lap)]
+        self.laps = (self.laps + found)[-500:]
+
+    def finish(self, key):
+        control = self.controls.pop(key)
+        try:
+            control.drain()  # las últimas vueltas
+            self.collect_laps(control)
+        except OSError:
+            pass
+        control.close()
+
     def poll(self):
         for key, child in list(self.processes.items()):
             code = child.poll()
             if code is not None:
-                self.controls.pop(key).close()
+                self.finish(key)
                 del self.processes[key]
                 self.errors[key] = f'acServer terminó ({code}). Revisá server.log.'
 
@@ -208,7 +223,7 @@ class Host:
             child = self.processes[key]
             child.terminate()
             child.wait(timeout=8)
-            self.controls.pop(key).close()
+            self.finish(key)
             del self.processes[key]
             return
         require(key not in self.processes, 'Primero detené el servidor')
@@ -366,10 +381,13 @@ def run():
                         print(job.get('uid'), job.get('action'), result, flush=True)
                 host.poll()
                 details = {key: control.status() for key, control in host.controls.items()}
+                for control in host.controls.values():
+                    host.collect_laps(control)
                 starting = any(not detail['http'] for detail in details.values())
                 status.set(dict(addresses=lan_addresses(), details=details, at=firestore.SERVER_TIMESTAMP, library=host.library,
                     servers=list(host.profiles().values()), cmWarnings=host.warnings, running=list(host.processes), errors=host.errors, result=result),
                     timeout=15, retry=None)
+                laps.save(db, host.laps, firestore.SERVER_TIMESTAMP)
                 if last_report is None or time.monotonic() - last_report >= 60:
                     print(time.strftime('[%H:%M:%S]'), '[OK] Estado enviado a Firestore.',
                           len(host.processes), 'servidores en ejecucion. Deja abierta esta ventana.', flush=True)

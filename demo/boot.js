@@ -20,6 +20,9 @@ window.fetch = async (url, options) => {
 };
 
 state.data.settings.botStatus.lastSeen = Timestamp.now();
+const beat = () => { state.data.acRigs.status.at = Timestamp.now(); };
+beat();
+setInterval(beat, 20_000);
 
 // Siempre hay alguien en pista: tres reservas de hoy pasan a la hora actual.
 {

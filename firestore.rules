@@ -45,6 +45,39 @@ service cloud.firestore {
           'restartServer','restartSession','skip','kick','broadcast'];
     }
 
+    // CONTROL DE LOS PCS (en RIGS): lo mismo, con la PC de control
+    // (repo Inercia-Rigs). Solo ella publica el estado.
+    match /acRigs/status {
+      allow get: if isAdmin();
+    }
+    match /acRigs/request {
+      allow create: if isAdmin()
+        && request.resource.data.keys().hasOnly(['uid','id','at','issued','action','payload'])
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.at == request.time
+        && request.resource.data.id is string
+        && request.resource.data.payload is map
+        && request.resource.data.action in ['wake','power','closeGame','session','openShop','closeShop','discover'];
+    }
+
+    // Vueltas limpias para RESULTADOS. Las guarda el agente de los servidores
+    // (agent/laps.py); el panel solo puede borrar una.
+    match /lapTimes/{id} {
+      allow read, delete: if isAdmin();
+    }
+
+    // El reto de cada mes ("2027-01"): qué pista y qué auto cuentan.
+    match /lapChallenges/{month} {
+      allow read: if isAdmin();
+      allow create, update: if isAdmin()
+        && month.matches('^[0-9]{4}-[0-9]{2}$')
+        && request.resource.data.keys().hasOnly(['track','car','trackName','carName','by','at'])
+        && request.resource.data.track is string
+        && request.resource.data.car is string
+        && request.resource.data.by == request.auth.uid
+        && request.resource.data.at == request.time;
+    }
+
     /* ---------------- CUSTOMER SITE (main) ---------------- */
 
     match /users/{uid} {

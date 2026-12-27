@@ -214,7 +214,28 @@ export function seed(today, Timestamp) {
             adminLog[`log-${i}`] = { action: 'approve', adminUid: 'demo-admin', adminEmail: 'admin@inercia.test', targetType: 'reservation', targetId: id, targetLabel: `${r.code} · ${r.customer.name}`, details: '', at: r.confirmation.approvedAt };
         });
 
+    // CONTROL DE LOS PCS: la PC de control y la del servidor, de mentira.
+    const pcs = Array.from({ length: 10 }, (_, i) => ({ id: `pc-${i + 1}`, name: `SIM-${String(i + 1).padStart(2, '0')}`, online: i < 8, driving: i < 2, steam: i !== 5, wake: i !== 9, error: '' }));
+    pcs[0].driver = { name: 'Valeria Modelo', car: 'bmw_m3_e30' };
+    pcs[1].driver = { name: 'Diego Inventado', car: 'ks_mazda_mx5_cup' };
+    const month = today.slice(0, 7);
+    const lap = (name, ms) => ({ month, track: 'monza', car: 'bmw_m3_e30', name, ms, at: Timestamp.now() });
+    const challenge = { track: 'monza', car: 'bmw_m3_e30', trackName: 'Monza', carName: 'BMW M3 E30', by: 'demo-admin', at: Timestamp.now() };
+
     return {
+        acRigs: { status: { at: Timestamp.now(), build: 0, rigs: pcs, results: [] } },
+        acLan: {
+            status: {
+                at: Timestamp.now(), addresses: ['192.168.1.12'], running: ['noche'],
+                library: {
+                    cars: { bmw_m3_e30: {}, ks_mazda_mx5_cup: {}, ks_porsche_911_gt3_r_2016: {} }, tracks: ['monza', 'spa', 'ks_nurburgring/layout_gp_a'],
+                    names: { cars: { bmw_m3_e30: 'BMW M3 E30', ks_mazda_mx5_cup: 'Mazda MX5 Cup', ks_porsche_911_gt3_r_2016: 'Porsche 911 GT3 R 2016' }, tracks: { monza: 'Monza', spa: 'Spa', 'ks_nurburgring/layout_gp_a': 'Nürburgring - GP' } }
+                },
+                servers: [{ id: 'noche', name: 'Carrera de la noche', clients: 10, track: 'monza', port: 9600, http: 8081, entries: [{ model: 'bmw_m3_e30' }, { model: 'ks_mazda_mx5_cup' }] }]
+            }
+        },
+        lapChallenges: { [month]: challenge },
+        lapTimes: { 'v-1': lap('Camila Ensayo', 118204), 'v-2': lap('Diego Inventado', 117032), 'v-3': lap('Valeria Modelo', 116450) },
         adminUsers: { 'demo-admin': { enabled: true, role: 'admin' }, 'demo-worker': { enabled: true, role: 'worker' } },
         settings: {
             reservations: { prices: { standard: 200, premium: 400 }, hours: { 1: ['14:00', '21:00'] } },

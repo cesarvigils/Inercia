@@ -106,6 +106,7 @@ function write({ op, ref, data }) {
         docs[ref.id] = copy;
     }
     if (ref.name === 'botCommands' && op === 'set') answerBot(ref.id);
+    if (ref.name === 'acRigs' && ref.id === 'request' && op === 'set') answerRigs(docs[ref.id]);
 }
 
 function structuredCloneWithTimes(value) {
@@ -124,6 +125,40 @@ function answerBot(id) {
         Object.assign(command, { status: 'done', result: 'Listo (demo: no se mandó nada).', output: 'Demo: acá se ven los registros del bot.' });
         changed(new Set(['botCommands']));
     }, 1000);
+}
+
+/* La PC de control de mentira (js/rig-control.js). */
+function answerRigs({ id, action, payload }) {
+    setTimeout(() => {
+        const { status } = table('acRigs');
+        delete table('acRigs').request;
+        const change = (ids, work) => status.rigs.filter((r) => ids.includes(r.id)).forEach(work);
+        const all = status.rigs.map((r) => r.id);
+        const off = (r) => { r.online = r.driving = false; };
+        const on = (r) => { if (r.wake) r.online = r.steam = true; };
+        const details = {};
+        let message = 'Listo';
+        if (action === 'openShop' || action === 'wake') change(payload.ids || all, on);
+        if (action === 'closeShop') {
+            change(all.filter((x) => status.rigs.find((r) => r.id === x).online), (r) => { details[r.id] = { ok: true, message: '' }; off(r); });
+            message = 'Apagando todos';
+        }
+        if (action === 'closeGame') change(payload.ids, (r) => { r.driving = false; });
+        if (action === 'power' && payload.action === 'shutdown') change(payload.ids, (r) => { details[r.id] = { ok: true, message: '' }; off(r); });
+        if (action === 'power' && payload.action === 'cancel') change(payload.ids, on);
+        if (action === 'session') {
+            for (const { id: rig, name, car } of payload.drivers) {
+                change([rig], (r) => {
+                    details[rig] = r.steam ? { ok: true, message: '' } : { ok: false, message: 'Steam no abrió; ábrelo e inicia sesión en este simulador' };
+                    if (r.steam) Object.assign(r, { driving: true, driver: { name, car } });
+                });
+            }
+            message = `En camino a la pista: ${Object.values(details).filter((d) => d.ok).length} de ${payload.drivers.length}`;
+        }
+        status.results = [{ id, failed: false, message, details }];
+        status.at = Timestamp.now();
+        changed(new Set(['acRigs']));
+    }, 900);
 }
 
 async function commit(writes) {
