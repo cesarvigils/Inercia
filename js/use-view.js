@@ -4,6 +4,7 @@
  * La lógica está en use-logic.js y las escrituras en use-writes.js.
  */
 
+import { alertsOn, noticeUse } from './alerts.js';
 import { isMarkedPaid, owesPayment, stillOwed } from './cash-logic.js';
 import { ftime, money, plural, todayIn } from './format.js';
 import { esc } from './html-safety.js';
@@ -16,7 +17,7 @@ import { PAYMENT_LABELS } from './sales-logic.js';
 import { readPrices } from './settings-logic.js';
 import { confirmDialog, toast, toastError, withBusy } from './ui.js';
 import {
-    bookingTimes, clock, endMs, finishedSessions, isRunning, minutesOf, rigMinutes, sameRigTypes, sessionOf, sessionOnRig, sessionRigs,
+    bookingTimes, clock, endMs, shouldAlert, stageOf, finishedSessions, isRunning, minutesOf, rigMinutes, sameRigTypes, sessionOf, sessionOnRig, sessionRigs,
     spanLabel, startMs, timeOf, timeToday, usedMinutes
 } from './use-logic.js';
 import { endSession, moveSession, startSession } from './use-writes.js';
@@ -43,7 +44,7 @@ function rigCard(rig, queue, now) {
     const session = sessionOnRig(state.sessions, rig.id);
     if (session) {
         return card('busy', `data-session="${esc(session.id)}"`,
-            `<b class="use-clock" data-until="${finishMs(session)}" data-name="${esc(`${rig.name}: ${session.customerName}`)}"></b>`,
+            `<b class="use-clock" ${clockAttrs(session)}></b>`,
             `${esc(session.customerName)}<br>Desde ${esc(timeLabel(startMs(session)))}`);
     }
     if (rig.status === 'maintenance') return card('off', 'disabled', '', 'Mantenimiento');
@@ -81,10 +82,12 @@ export function renderUse() {
     if (state.sessionsError) {
         boxes.forEach((box) => (box.innerHTML = `<h3>UTILIZACIÓN DE RIGS</h3><p class="settings-description">${state.sessionsError === 'permission-denied' ? 'Falta publicar las reglas nuevas de Firestore (firestore.rules) para usar los contadores.' : 'No se pudieron cargar los contadores. Recargá la página.'}</p>`));
         lastHtml = '';
+        renderRunning([]);
         return;
     }
     const rigs = state.rigs.filter((rig) => rig.status !== 'disabled');
     const running = state.sessions.filter(isRunning);
+    renderRunning(running);
     const busy = rigs.filter((rig) => sessionOnRig(state.sessions, rig.id)).length;
     const queue = waiting();
     const now = minutesNow();
@@ -103,22 +106,105 @@ export function renderUse() {
     tick();
 }
 
-const warned = new Set();
+/* Lo que dice un contador: lo que queda, o lo que lleva de más. */
+const clockText = (left) => (left >= 0 ? clock(left) : `+${clock(-left)}`);
+const clockAttrs = (s) => `data-until="${finishMs(s)}"`;
+
+/* El contador corriendo de una reserva, para el calendario de RESERVAS. */
+export function reservationClock(reservationId) {
+    const s = sessionOf(state.sessions, reservationId);
+    if (!isRunning(s)) return null;
+    const left = finishMs(s) - Date.now();
+    return { id: s.id, until: finishMs(s), html: `<span class="booking-clock${left < 0 ? ' over' : ''}" ${clockAttrs(s)}>${clockText(left)}</span>` };
+}
+
+/* Arriba de RESERVAS: todos los que están corriendo, sin importar el día que se ve. */
+function renderRunning(running) {
+    const html = running
+        .slice()
+        .sort((a, b) => finishMs(a) - finishMs(b))
+        .map((s) => `<button type="button" class="running" data-session="${esc(s.id)}"><b class="use-clock" ${clockAttrs(s)}>${clockText(finishMs(s) - Date.now())}</b><strong>${esc(s.customerName)}</strong><small>${esc(rigsText(s.rigs))}</small></button>`)
+        .join('');
+    const box = $('#runningNow');
+    box.hidden = !html;
+    box.innerHTML = html;
+}
+
+/* ---------------- avisos ---------------- */
+
+const SHOWN = 'admin:useAlerts';
+const stages = new Map(); // contador + hora en que termina -> etapa
+let shown = [];
+try {
+    shown = JSON.parse(sessionStorage.getItem(SHOWN)) || [];
+} catch {
+    // Sin storage: al recargar puede repetirse un aviso.
+}
+
+function alertUse(s, stage, left) {
+    const next = waiting().find((r) => s.rigs.some((rig) => hasRig(r, rig)) && bookedWindow(r)[1] > minutesNow());
+    const title = stage === 'over' ? 'Se terminó el tiempo' : `Quedan ${Math.max(1, Math.ceil(left / 60_000))} minutos`;
+    const body = `${s.customerName}, ${rigsText(s.rigs)}`;
+    let root = $('#useAlerts');
+    if (!root) {
+        root = document.createElement('div');
+        root.id = 'useAlerts';
+        root.setAttribute('role', 'alert');
+        document.body.append(root);
+    }
+    root.querySelector(`[data-alert="${CSS.escape(s.id)}"]`)?.remove();
+    const card = document.createElement('div');
+    card.className = `use-alert ${stage}`;
+    card.dataset.alert = s.id;
+    card.innerHTML = `<b>${esc(title)}</b><p>${esc(body)}${next ? `<br>Después viene ${esc(next.customer?.name || 'otra reserva')} a las ${esc(ftime(next.time))}` : ''}</p>
+        <div><button type="button" class="primary" data-see>VER CONTADOR</button><button type="button" class="ghost" data-close>CERRAR</button>${alertsOn() ? '' : '<button type="button" class="ghost" data-sound>ACTIVAR SONIDO</button>'}</div>`;
+    const see = () => { card.remove(); openSession(s.id); };
+    card.querySelector('[data-see]').onclick = see;
+    card.querySelector('[data-close]').onclick = () => card.remove();
+    card.querySelector('[data-sound]')?.addEventListener('click', (event) => {
+        event.currentTarget.remove();
+        if (!alertsOn()) $('#alertsToggle').click();
+    });
+    root.append(card);
+    noticeUse(`${title}: ${s.customerName}`, rigsText(s.rigs), see);
+}
+
+function checkAlerts(now) {
+    const running = state.sessions.filter(isRunning);
+    for (const s of running) {
+        const key = `${s.id}|${finishMs(s)}`;
+        const left = finishMs(s) - now;
+        const stage = stageOf(left);
+        const before = stages.get(key);
+        if (before === stage) continue;
+        stages.set(key, stage);
+        // Le sumaron tiempo: el aviso anterior ya no va.
+        if (!stage) $(`[data-alert="${CSS.escape(s.id)}"]`)?.remove();
+        const mark = `${key}|${stage}`;
+        if (!shouldAlert(before, stage) || shown.includes(mark)) continue;
+        shown = [...shown, mark].slice(-60);
+        try {
+            sessionStorage.setItem(SHOWN, JSON.stringify(shown));
+        } catch {
+            // Igual que arriba.
+        }
+        alertUse(s, stage, left);
+    }
+    // Lo terminaron (o cerraron sesión): su aviso se va solo.
+    $$('[data-alert]').forEach((card) => { if (!running.some((s) => s.id === card.dataset.alert)) card.remove(); });
+}
 
 function tick() {
     const now = Date.now();
     $$('[data-until]').forEach((el) => {
         const left = Number(el.dataset.until) - now;
-        el.textContent = left >= 0 ? clock(left) : `+${clock(-left)}`;
+        el.textContent = clockText(left);
         el.title = left >= 0 ? 'Tiempo que queda' : 'Tiempo de más';
-        el.closest('.use-rig, .use-now')?.classList.toggle('over', left < 0);
-        const key = `${el.dataset.name}|${el.dataset.until}`;
-        if (left < 0 && el.dataset.name && !warned.has(key)) {
-            warned.add(key);
-            // Al abrir el panel no se avisa de los que ya venían pasados.
-            if (left > -5000) toast(`${el.dataset.name}: se terminó el tiempo.`, 'ok', 8000);
-        }
+        const box = el.closest('.use-rig, .use-now, .running') || el;
+        box.classList.toggle('over', left < 0);
+        box.classList.toggle('soon', stageOf(left) === 'soon');
     });
+    checkAlerts(now);
 }
 
 /* ---------------- empezar ---------------- */
@@ -474,6 +560,10 @@ export function setupUse() {
             else if (at('[data-reservation]')) hooks.openReservation(at('[data-reservation]').dataset.reservation);
         })
     );
+    $('#runningNow').addEventListener('click', (event) => {
+        const button = event.target.closest('[data-session]');
+        if (button) openSession(button.dataset.session);
+    });
     setInterval(tick, 1000);
     // Para que una reserva pase a EMPEZAR cuando llega su hora.
     setInterval(() => { if (!document.hidden) renderUse(); }, 30_000);

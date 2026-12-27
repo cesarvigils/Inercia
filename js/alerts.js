@@ -21,14 +21,23 @@ const seen = { pending: null, requests: null };
 
 const canNotify = () => typeof Notification !== 'undefined';
 
+export const alertsOn = () => enabled;
+
+/* Un contador por terminar (js/use-view.js): suena y notifica si AVISOS está prendido. */
+export function noticeUse(title, body, onClick) {
+    if (!enabled) return;
+    beep();
+    notify(title, body, onClick);
+}
+
 function renderToggle() {
     const button = $('#alertsToggle');
     if (!button) return;
     button.dataset.state = enabled ? 'on' : 'off';
     button.querySelector('span').textContent = enabled ? 'AVISOS: SÍ' : 'AVISOS: NO';
     button.title = enabled
-        ? 'Suena y avisa cuando entra una reserva pendiente o una solicitud. Tocá para apagar.'
-        : 'Tocá para que suene y avise cuando entra una reserva pendiente o una solicitud.';
+        ? 'Suena y avisa cuando entra una reserva pendiente o una solicitud, y cuando a un contador le quedan 10 minutos. Tocá para apagar.'
+        : 'Tocá para que suene y avise cuando entra una reserva pendiente o una solicitud, y cuando a un contador le quedan 10 minutos.';
 }
 
 function beep() {

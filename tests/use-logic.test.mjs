@@ -137,3 +137,14 @@ test("un contador colgado de una reserva borrada no impide empezar otro", async 
     await start(deps, { reservation: { id: "r1", code: "A" } });
     await assert.rejects(start(deps), { code: "rig-busy" });
 });
+
+test("aviso a los 10 minutos: una vez, y otra al terminarse", async () => {
+    const { shouldAlert, stageOf } = await import("../js/use-logic.js");
+    assert.deepEqual([601_000, 600_000, 1, 0, -5].map(stageOf), ["", "soon", "soon", "over", "over"]);
+    assert.equal(shouldAlert("", "soon"), true);
+    assert.equal(shouldAlert("soon", "soon"), false);
+    assert.equal(shouldAlert("soon", "over"), true);
+    assert.equal(shouldAlert(undefined, "soon"), true, "se abrió el panel con 6 minutos");
+    assert.equal(shouldAlert(undefined, "over"), false, "ya venía pasado");
+    assert.equal(shouldAlert("soon", ""), false, "le sumaron tiempo");
+});

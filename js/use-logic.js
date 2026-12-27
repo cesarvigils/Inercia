@@ -47,6 +47,19 @@ export const sessionOnRig = (sessions, rigId) => sessions.find((s) => isRunning(
 /* El tiempo pagado: el de la reserva como esté ahora (si le sumaron horas, cuenta). */
 export const minutesOf = (session, reservation) => (Number(reservation?.duration) || 0) * 60 || Number(session.minutes) || 60;
 
+/* Con cuánto tiempo se avisa que un contador está por terminar. */
+export const SOON_MINUTES = 10;
+
+/* "" (le falta), "soon" (10 minutos o menos) u "over" (se le terminó). */
+export const stageOf = (left) => (left <= 0 ? "over" : left <= SOON_MINUTES * MINUTE ? "soon" : "");
+
+/*
+ * ¿Hay que avisar? Una vez al entrar en cada etapa. Al abrir el panel sí se
+ * avisa de uno al que le quedan minutos, pero no de los que ya venían pasados
+ * (`before` es undefined la primera vez que se ve).
+ */
+export const shouldAlert = (before, stage) => Boolean(stage) && stage !== before && !(before === undefined && stage === "over");
+
 /* 3725000 -> "1:02:05", 65000 -> "1:05". */
 export function clock(ms) {
     const total = Math.max(0, Math.floor(ms / 1000));
