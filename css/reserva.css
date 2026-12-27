@@ -3,9 +3,9 @@
  * a check, what was booked in a card, and two buttons. One narrow column.
  */
 
-/* Negro entero, con las líneas de luz de la pared del local apenas visibles. */
-html:root { background: #000; }
-html body { background: #000 url('/media/wall-lines.svg') 50% 0 / 420px 640px; }
+/* Fondo liso, sin el patrón del sitio. */
+html:root,
+html body { background: #121212; }
 html body::before { content: none; }
 
 .booked {
@@ -37,7 +37,6 @@ html body::before { content: none; }
   margin: 28px 0 0;
   border: 1.5px solid var(--orange);
   border-radius: 16px;
-  background: #000;
   text-align: left;
 }
 
@@ -74,7 +73,7 @@ html body::before { content: none; }
   padding: 0 18px;
   border: 1.5px solid var(--orange);
   border-radius: 16px;
-  background: #000;
+  background: none;
   color: var(--orange);
   font: 600 16px/1.2 var(--font-body);
   text-decoration: none;
