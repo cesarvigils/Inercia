@@ -15,19 +15,13 @@
  * This only handles the "tarjeta"/PayPal payment path; the bank-transfer
  * path is handled separately in js/reservas.js + api/reservations/create.js.
  *
- * The success notice is showNotice() from js/notice.js, never a native
- * window.alert(), so a successful payment is never hidden behind a
- * blocked/ignored dialog: the reservation is already confirmed server-side
- * by the time this shows anything, so the on-screen success message
- * (reservationMessage) is set FIRST, and the notice (with an 8s auto-
- * close fallback) is just a friendlier way to prompt the page reload —
- * it deliberately cannot make a successful payment look like it failed.
+ * Once PayPal has the money the booking is already confirmed server-side, so
+ * the customer goes to the booking's own page (js/last-booking.js, /reserva).
  */
 
 import { auth } from '../firebase-config.js';
 import { track } from './analytics.js';
-import { showNotice } from './notice.js';
-import { bookingLinks } from './booking-links.js';
+import { openBooking } from './last-booking.js';
 
 const $ = (id) => document.getElementById(id);
 
@@ -91,6 +85,15 @@ function selectedRigIds() {
     return [...document.querySelectorAll('.simulator-card.selected[data-id]')]
         .map((button) => button.dataset.id)
         .filter(Boolean);
+}
+
+/* Con nombre y tipo, para la página de la reserva. */
+function selectedRigs() {
+    return [...document.querySelectorAll('.simulator-card.selected[data-id]')].map((card) => ({
+        id: card.dataset.id,
+        name: card.title,
+        type: card.closest('#premiumGrid') ? 'premium' : 'standard'
+    }));
 }
 
 function reservationPayload() {
@@ -262,16 +265,9 @@ async function renderPaypalButtons() {
             },
 
             onApprove: async (data) => {
-                /*
-                 * Igual que en reservas.js: separamos "¿se cobró y
-                 * se creó la reserva?" del resto del flujo (alert +
-                 * reload), para que un alert() bloqueado NUNCA
-                 * pueda hacer parecer que el pago falló cuando en
-                 * realidad sí se procesó.
-                 */
-                let captureSucceeded = false;
-                let successText = '';
-                let bookedSlot = null;
+                let result;
+                // Antes de esperar a PayPal: lo que estaba elegido al pagar.
+                const rigs = selectedRigs();
 
                 try {
                     if (!checkoutReservationId) {
@@ -280,57 +276,38 @@ async function renderPaypalButtons() {
 
                     reservationMessage('Confirmando pago con PayPal…');
 
-                    const result = await api('/api/paypal/capture-order', {
+                    result = await api('/api/paypal/capture-order', {
                         method: 'POST',
                         body: JSON.stringify({
                             reservationId: checkoutReservationId,
                             orderID: data.orderID || checkoutOrderId
                         })
                     });
-
-                    const code = result.code || 'N/D';
-                    bookedSlot = result.date && result.time
-                        ? { date: result.date, time: result.time, duration: result.duration, code: result.code }
-                        : null;
-                    const total = Number(result.pricing?.total || result.totalHNL || 0);
-                    checkoutReservationId = null;
-                    checkoutOrderId = null;
-
-                    successText =
-                        `Pago confirmado. Tu reserva ${code} está APROBADA. ` +
-                        `Total: L ${total.toLocaleString('es-HN', { maximumFractionDigits: 2 })}. ` +
-                        'Revisá tu WhatsApp para recibir la confirmación y el recibo.';
-
-                    captureSucceeded = true;
-                    track('reserva_creada', { metodo: 'paypal' });
                 } catch (error) {
                     reservationMessage(
                         error.message || 'PayPal confirmó la ventana, pero no pudimos validar el pago.',
                         'error'
                     );
+                    return;
                 }
 
-                /*
-                 * Corre SIEMPRE que la captura haya sido exitosa,
-                 * sin importar si el aviso en pantalla falla.
-                 */
-                if (captureSucceeded) {
-                    reservationMessage(successText, 'success');
+                // Desde acá el pago ya está hecho: nada puede decir que falló.
+                checkoutReservationId = null;
+                checkoutOrderId = null;
+                track('reserva_creada', { metodo: 'paypal' });
+                reservationMessage('Pago confirmado. Abriendo tu reserva…', 'success');
 
-                    // El reload corre recién cuando el usuario cierra el modal
-                    // (o al toque de 8s de respaldo), nunca antes.
-                    showNotice(successText, {
-                        title: 'PAGO CONFIRMADO',
-                        success: true,
-                        // Con los enlaces del calendario no se cierra solo.
-                        autoCloseMs: bookedSlot ? 0 : 8000,
-                        extra: bookedSlot ? bookingLinks(bookedSlot) : null,
-                        onClose: () => {
-                            // Recarga limpia: refresca disponibilidad y borra la selección privada de reservas.js.
-                            window.location.reload();
-                        }
-                    });
-                }
+                openBooking({
+                    uid: auth.currentUser?.uid,
+                    code: result.code,
+                    status: result.status,
+                    date: result.date,
+                    time: result.time,
+                    duration: result.duration,
+                    rigs,
+                    pricing: { total: result.totalHNL },
+                    payment: 'paypal'
+                });
             },
 
             onCancel: async () => {

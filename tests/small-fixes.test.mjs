@@ -3,6 +3,7 @@
 // start times of a change request.
 import test, { mock } from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
 import { createFakeFirestore, mockFirebaseAdmin } from './helpers/fake-firestore.mjs';
 
 const PROOF = 'reservation-proofs/a/old.png';
@@ -121,4 +122,12 @@ test('change request: only real dates and times on the grid', () => {
   assert.throws(() => ask('2026-12-26', '16:10'), /horas de inicio/);
   assert.throws(() => ask('2026-12-24', '16:00'), /cerrados/);
   assert.throws(() => ask('2026-12-32', '16:00'), /fecha/);
+});
+
+test('every page Vite builds has its address in vercel.json', () => {
+  const config = fs.readFileSync(new URL('../vite.config.js', import.meta.url), 'utf8');
+  const served = JSON.parse(fs.readFileSync(new URL('../vercel.json', import.meta.url), 'utf8')).rewrites.map((rule) => rule.destination);
+  const pages = [...config.matchAll(/root\('([a-z0-9]+\.html)'\)/g)].map((match) => match[1]).filter((page) => page !== '404.html');
+  assert.ok(pages.includes('reserva.html'));
+  for (const page of pages) assert.ok(served.includes(`/${page}`), page);
 });

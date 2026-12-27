@@ -101,6 +101,8 @@ bar.querySelector('[data-approve-all]').addEventListener('click', () => {
     bar.querySelector('[data-said]').textContent = count
         ? `Aprobadas: ${count}. Volvé a abrir tu perfil para verlo.`
         : 'No hay nada pendiente.';
+    // The page of a booking asks the server again.
+    if (count) document.dispatchEvent(new Event('visibilitychange'));
 });
 bar.querySelector('[data-reset]').addEventListener('click', () => {
     reset();

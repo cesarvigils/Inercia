@@ -2565,14 +2565,6 @@ body.reservation-login-modal-open {
     overflow: hidden;
 }
 
-/* Success notice body (js/notice.js): keep its line breaks. */
-.auth-heading p.notice-text {
-    color: #ddd;
-    font-size: 13px;
-    white-space: pre-line;
-}
-
-
 /* =========================================================
    KEYBOARD FOCUS
    The payment radios and the receipt file input are invisible

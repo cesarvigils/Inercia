@@ -3,7 +3,7 @@
  *
  * Enlaces de una reserva: "Agregar al calendario" (Google Calendar y un
  * archivo .ics para iPhone / Outlook) y "Cómo llegar" (Google Maps). Los usan
- * el aviso de reserva creada (js/reservas.js) y MIS RESERVAS en el perfil.
+ * la página de una reserva (js/reserva.js) y MIS RESERVAS en el perfil.
  *
  * Honduras no tiene horario de verano: siempre UTC-6, así que las horas se
  * pasan a UTC sumando 6 horas.
@@ -78,7 +78,7 @@ export function icsContent(booking, stamp = new Date()) {
     ].join('\r\n');
 }
 
-function downloadIcs(booking) {
+export function downloadIcs(booking) {
     const blob = new Blob([icsContent(booking)], { type: 'text/calendar;charset=utf-8' });
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
