@@ -1,0 +1,98 @@
+/* SERVIDORES (js/servers.js) */
+
+.sv-metrics, #acNumbers { display: grid; gap: 12px; }
+.sv-metrics { grid-template-columns: repeat(4, minmax(0, 1fr)); margin-bottom: 20px; }
+#acNumbers { grid-column: span 3; grid-template-columns: subgrid; }
+.sv-metrics .metric { min-width: 0; }
+#acPc { white-space: nowrap; }
+.sv-metrics .metric small { color: #8d8d8d; font: 400 14px/1.3 var(--display); }
+
+.sv-note, .sv-trouble { margin: 0 0 14px; padding: 10px 14px; border-left: 3px solid var(--orange); background: #1a1a1a; color: #ddd; font-size: 13px; line-height: 1.5; overflow-wrap: anywhere; }
+.sv-note.error { border-color: var(--red); }
+
+.sv-list { display: grid; gap: 14px; margin-bottom: 26px; }
+.sv { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 18px 24px; padding: 22px; border: 1px solid var(--border); background: var(--panel); }
+.sv.live { border-color: var(--green); }
+.sv.wait { border-color: var(--orange); }
+.sv > :not(header, header + .sv-buttons) { grid-column: 1 / -1; }
+.sv p { margin: 0; }
+.sv-state { color: #8d8d8d; font: 400 16px/1 var(--display); }
+.live .sv-state { color: var(--green); }
+.wait .sv-state { color: var(--orange); }
+.sv h3 { margin: 7px 0 4px; color: #fff; font: 400 34px/1 var(--display); overflow-wrap: anywhere; }
+.sv .sv-track { color: #ddd; font-size: 15px; }
+.sv-buttons { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 8px; }
+.sv-buttons button { min-height: 44px; }
+#view-servidores button:disabled, [data-view-actions='servidores'] button:disabled { opacity: .45; cursor: default; }
+
+.sv-facts { display: flex; flex-wrap: wrap; gap: 14px 34px; margin: 0; }
+.sv-facts dt { color: #8d8d8d; font: 400 14px/1.2 var(--display); }
+.sv-facts dd { margin: 2px 0 0; color: #fff; font: 400 27px/1 var(--display); }
+.sv-facts dd small { color: #8d8d8d; font-size: 16px; }
+.sv-cars { display: flex; flex-wrap: wrap; gap: 6px 22px; margin: 0; padding: 0; list-style: none; color: #ddd; font-size: 14px; }
+.sv-cars b { margin-right: 7px; color: var(--orange); font: 400 19px/1 var(--display); }
+
+.sv > details { color: #8d8d8d; font-size: 13px; line-height: 1.7; overflow-wrap: anywhere; }
+.sv > details summary { width: max-content; cursor: pointer; }
+.sv > details summary:hover { color: #fff; }
+
+.sv-race { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px 34px; padding-top: 18px; border-top: 1px solid var(--border); font-size: 13px; line-height: 1.5; }
+.sv-race > p { grid-column: 1 / -1; }
+.sv-race section { display: grid; align-content: start; gap: 12px; min-width: 0; }
+.sv-race section > p { color: #9a9a9a; }
+:is(.sv, .sv-catalog, .sv-forms, .sv-grid-head) h4 { margin: 0; color: #fff; font: 400 20px/1 var(--display); }
+.sv h4 span { margin-left: 6px; color: #8d8d8d; }
+.sv-drivers { margin: 0; padding: 0; list-style: none; }
+.sv-drivers li { display: grid; grid-template-columns: 26px minmax(0, 1fr) auto; align-items: center; gap: 10px; padding: 8px 0; border-top: 1px solid var(--border); }
+.sv-drivers b { color: var(--orange); font: 400 22px/1 var(--display); }
+.sv-drivers strong { display: block; color: #fff; font-weight: 500; }
+.sv-drivers small { color: #8d8d8d; font-size: 12px; }
+.sv-invite { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.sv-invite code { margin-right: 6px; color: #fff; font: 400 24px/1 var(--display); }
+.sv-invite a { display: inline-flex; align-items: center; text-decoration: none; }
+
+#view-servidores details.card { margin-bottom: 12px; }
+#view-servidores details.card:not([open]) { display: block; padding-block: 20px; }
+#view-servidores details.card > summary { margin: 0; color: #fff; font: 400 24px/1.1 var(--display); cursor: pointer; }
+#view-servidores details.card > summary span { margin-left: 8px; color: #8d8d8d; font-size: 18px; }
+#acSearch { width: 100%; max-width: 380px; margin: 18px 0; }
+.sv-catalog { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 30px; }
+.sv-catalog ul { max-height: 420px; margin: 10px 0 0; padding: 0 10px 0 0; overflow-y: auto; list-style: none; font-size: 14px; }
+.sv-catalog li { display: flex; justify-content: space-between; gap: 14px; padding: 9px 0; border-top: 1px solid var(--border); }
+.sv-catalog li[hidden] { display: none; }
+.sv-catalog span { color: #fff; }
+.sv-catalog small { color: #7d7d7d; font-size: 12px; text-align: right; overflow-wrap: anywhere; }
+#acInstall > p { margin: 14px 0 20px; }
+.sv-forms { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 28px; }
+.sv-forms > div { display: grid; align-content: start; gap: 14px; min-width: 0; }
+.sv-forms label { display: grid; gap: 7px; min-width: 0; }
+.sv-forms :is(input, select) { width: 100%; min-width: 0; }
+.sv-forms button { justify-self: start; }
+
+#acForm .form-row { align-items: start; }
+#acForm .form-row label { align-content: start; }
+
+.sv-grid-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding-top: 14px; border-top: 1px solid var(--border); }
+#acEntries { display: grid; gap: 14px; }
+.sv-entry { display: grid; grid-template-columns: minmax(0, 1.7fr) repeat(2, minmax(0, 1fr)) auto; align-items: end; gap: 10px; }
+.sv-entry:has(label[hidden]) { grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) auto; }
+.sv-entry label[hidden], .sv-entry button[hidden] { display: none; }
+.sv-entry button { min-height: 46px; }
+.sv-preview { margin: 0; color: #ddd; font-size: 13px; line-height: 1.5; }
+.sv-ports summary { color: #9a9a9a; font-size: 13px; cursor: pointer; }
+.sv-ports[open] summary { margin-bottom: 12px; }
+
+@media (max-width: 1100px) {
+    .sv-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    #acNumbers { display: contents; }
+    .sv-race, .sv-forms { grid-template-columns: minmax(0, 1fr); }
+}
+
+@media (max-width: 700px) {
+    .sv { grid-template-columns: minmax(0, 1fr); gap: 16px; padding: 18px 16px; }
+    .sv > .sv-buttons button { flex: 1; }
+    .sv-facts { gap: 12px 24px; }
+    #acForm .form-row.three { grid-template-columns: minmax(0, 1fr); }
+    .sv-catalog { grid-template-columns: minmax(0, 1fr); }
+    .sv-entry, .sv-entry:has(label[hidden]) { grid-template-columns: minmax(0, 1fr); padding-bottom: 14px; border-bottom: 1px solid var(--border); }
+}
