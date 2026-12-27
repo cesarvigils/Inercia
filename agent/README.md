@@ -17,9 +17,11 @@ No ejecutes el agente como administrador.
 
     py -3.13 -m venv .venv
     .\.venv\Scripts\python.exe -m pip install -r requirements.txt
-    $env:GOOGLE_APPLICATION_CREDENTIALS = 'C:\Inercia\private\agent.json'
-    $env:AC_STORAGE_BUCKET = 'NOMBRE_DEL_BUCKET_SIN_GS'
-    $env:AC_SERVER_DIR = 'C:\Program Files (x86)\Steam\steamapps\common\assettocorsa\server'
+    if (!(Test-Path .env)) { Copy-Item .env.example .env }
+    notepad .env
+
+Guardá la clave JSON en C:\Inercia\private\agent.json o ajustá GOOGLE_APPLICATION_CREDENTIALS a su ruta. No pegues la clave en .env. Para subir ZIP desde el panel completá AC_STORAGE_BUCKET sin gs://. El agente lee .env junto a lan.py al arrancar. Las variables de Windows tienen prioridad. Reiniciá el agente si cambiás el archivo.
+
     .\.venv\Scripts\python.exe lan.py
 
 Si Steam instaló el servidor por separado, cambiá AC_SERVER_DIR a la carpeta que contiene acServer.exe. Mantené la consola abierta. Para una instalación permanente usá el Programador de tareas de Windows con las mismas variables y cuenta. No inicies dos agentes para el mismo proyecto.

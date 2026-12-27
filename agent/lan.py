@@ -213,6 +213,7 @@ def upload_mod(host, job):
     from firebase_admin import storage
     key = job['payload']['key']
     require(re.fullmatch('[a-f0-9-]{36}', key), 'ID de archivo inválido')
+    require(os.getenv('AC_STORAGE_BUCKET'), 'Configurá AC_STORAGE_BUCKET en .env y reiniciá el agente')
     blob = storage.bucket(os.environ['AC_STORAGE_BUCKET']).blob(f"ac-mods/{job['uid']}/{key}.zip")
     blob.reload()
     local = host.root/'inbox'/(key+'.zip')
@@ -232,7 +233,13 @@ def upload_mod(host, job):
             print('Limpieza de Storage pendiente:', exc)
 
 
+def load_settings():
+    from dotenv import load_dotenv
+    load_dotenv(Path(__file__).resolve().with_name('.env'), override=False, encoding='utf-8-sig')
+
+
 def run():
+    load_settings()
     import msvcrt
     import firebase_admin
     from firebase_admin import firestore
