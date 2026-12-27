@@ -1,27 +1,31 @@
-const NAMES = {
-    1: ['Blanco y negro', 'Sin color. El único naranja es el botón.'],
-    2: ['Hoja', 'La reserva como una hoja impresa sobre el negro.'],
-    3: ['Bloque naranja', 'El naranja es un bloque con letra negra encima.'],
-    4: ['Color del estado', 'Amarillo si falta revisar, verde si está confirmada.'],
-    5: ['Tonos suaves', 'Hueso y cobre, sin blanco ni naranja puros.']
+const IDEAS = {
+    1: ['Pizarra de pits', 'La que el equipo le muestra al piloto desde el muro.'],
+    2: ['Pase de paddock', 'De cartón y con cinta, como los de los años 70.'],
+    3: ['Parrilla de salida', 'Tus simuladores en su lugar de la parrilla.'],
+    4: ['Foto', 'El simulador que reservaste, en grande.'],
+    5: ['Las luces del local', 'Un cartel con las líneas y colores de tu pared.']
 };
 
 const wall = document.getElementById('wall');
 let state = 'pendiente';
 
-for (const [version, [name, text]] of Object.entries(NAMES)) {
-    const card = document.createElement('article');
-    card.innerHTML = `<h2><span>${version}</span> ${name}</h2><p>${text}</p>
-        <a class="phone" aria-label="Ver completa la versión ${version}, ${name}"><iframe tabindex="-1" title="Versión ${version}" loading="lazy"></iframe></a>`;
-    card.dataset.version = version;
-    wall.append(card);
+for (const [version, [name, text]] of Object.entries(IDEAS)) {
+    const row = document.createElement('article');
+    row.dataset.version = version;
+    row.innerHTML = `<div class="name"><h2>${version}. ${name}</h2><p>${text}</p><a class="open">Ver completa</a></div>
+        <div class="frames">
+          <a class="frame wide" tabindex="-1" aria-hidden="true"><iframe tabindex="-1" title="${name}, computadora" loading="lazy"></iframe></a>
+          <a class="frame tall" tabindex="-1" aria-hidden="true"><iframe tabindex="-1" title="${name}, teléfono" loading="lazy"></iframe></a>
+        </div>`;
+    row.querySelector('.open').setAttribute('aria-label', `Ver completa: ${name}`);
+    wall.append(row);
 }
 
 function draw() {
-    for (const card of wall.children) {
-        const url = `/confirmacion.html?v=${card.dataset.version}&estado=${state}`;
-        card.querySelector('a').href = url;
-        card.querySelector('iframe').src = `${url}&marco=1`;
+    for (const row of wall.children) {
+        const url = `/confirmacion.html?v=${row.dataset.version}&estado=${state}`;
+        row.querySelectorAll('a').forEach((link) => { link.href = url; });
+        row.querySelectorAll('iframe').forEach((frame) => { frame.src = `${url}&marco=1`; });
     }
     document.querySelectorAll('[data-state]').forEach((button) => button.setAttribute('aria-pressed', String(button.dataset.state === state)));
 }
