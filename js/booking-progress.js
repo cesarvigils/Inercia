@@ -24,12 +24,14 @@ const steps = [...document.querySelectorAll('#bookingSteps [data-step]')];
 let base = 0;
 let reachable = 0;
 
+/* A step only counts once the ones before it are done, whatever the order they were filled in. */
 function doneSteps() {
-    return [
+    const filled = [
         Boolean($('reservationDate')?.value && $('reservationTime')?.value),
         base > 0,
         Boolean(document.querySelector('input[name="payment"]:checked'))
     ];
+    return filled.map((_, index) => filled.slice(0, index + 1).every(Boolean));
 }
 
 function updateSteps() {
