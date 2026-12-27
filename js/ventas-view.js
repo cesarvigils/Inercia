@@ -15,6 +15,7 @@ import { addDays } from './calendar-logic.js';
 import { cashClosing, cashDifference } from './cash-logic.js';
 import { fdate, ftime, money, plural, toDate } from './format.js';
 import { esc } from './html-safety.js';
+import { addWithStock, itemOfProduct, voidWithStock } from './inventory-writes.js';
 import { $, $$, activeRigs, closeModal, downloadCsv, fs, hooks, logAction, modal, state, today } from './panel.js';
 import { DAY_SHORT } from './promo-logic.js';
 import {
@@ -241,13 +242,13 @@ async function voidSale(id, button) {
         button,
         '...',
         () =>
-            fs.updateDoc(fs.doc(fs.db, 'sales', id), {
+            voidWithStock('sales', sale, {
                 voided: true,
                 voidedAt: fs.serverTimestamp(),
                 voidedBy: state.currentUser.uid,
                 voidedByEmail: state.currentUser.email || null,
                 voidReason: String(answer.reason || '').trim().slice(0, 200) || null
-            }),
+            }, saleDescription(sale)),
         { success: 'Venta anulada.', error: 'No se pudo anular la venta.' }
     );
     if (!ok) return;
@@ -428,6 +429,7 @@ function openNewSale() {
                 </select>
             </label>
             <label>PRODUCTO / CONCEPTO<input id="sd" required autocomplete="off"></label>
+            <p id="saleStock" class="settings-description" role="status"></p>
             <div class="form-row">
                 <label>CANTIDAD<input id="sq" type="number" min="1" step="1" value="1" required></label>
                 <label>PRECIO UNITARIO<input id="sp" type="number" min="0" step="0.01" required></label>
@@ -451,6 +453,8 @@ function openNewSale() {
         const product = state.products.find((p) => p.id === e.target.value);
         $('#sd').value = product ? product.name : '';
         $('#sp').value = product ? Number(product.price || 0) : '';
+        const item = itemOfProduct(product?.id);
+        $('#saleStock').textContent = item ? (item.quantity > 0 ? `En inventario: ${item.quantity}` : 'Según el inventario no hay. Podés venderlo igual.') : '';
         calculate();
     };
     $('#sq').oninput = calculate;
@@ -465,13 +469,14 @@ function openNewSale() {
         const total = Math.round(quantity * unitPrice * 100) / 100;
         const description = $('#sd').value.trim();
         const paymentMethod = $('#sm').value;
+        const productId = $('#saleProduct').value || null;
         const ok = await withBusy(
             e.currentTarget.querySelector('button[type="submit"]'),
             'REGISTRANDO...',
             () =>
-                fs.addDoc(fs.collection(fs.db, 'sales'), {
+                addWithStock('sales', {
                     type: 'manual',
-                    productId: $('#saleProduct').value || null,
+                    productId,
                     description,
                     quantity,
                     unitPrice,
@@ -480,7 +485,7 @@ function openNewSale() {
                     createdBy: state.currentUser.uid,
                     createdByEmail: state.currentUser.email || null,
                     createdAt: fs.serverTimestamp()
-                }),
+                }, itemOfProduct(productId)?.id, { change: -quantity, reason: 'venta' }),
             { success: `Venta registrada: ${money(total)}.`, error: 'No se pudo registrar la venta.' }
         );
         if (!ok) return;

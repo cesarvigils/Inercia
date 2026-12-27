@@ -140,6 +140,25 @@ td.num { font-weight: 500; font-variant-numeric: tabular-nums; white-space: nowr
 .bot-config :is(.check, label) { font-size: 17px; }
 #salesTable .by-cell { font-size: 13px; }
 
+/* ---------- INVENTARIO ---------- */
+
+.inventory-bar { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; }
+.inventory-bar input { width: 260px; flex: none; }
+#inventoryTable .stock { color: #fff; font: 400 30px/1 var(--display); }
+#inventoryTable .low .stock, .buy { color: var(--orange); }
+.buy { font: 400 21px/1 var(--display); }
+#inventoryTable .row-actions { white-space: nowrap; }
+#inventoryTable .row-actions button + button { margin-left: 8px; }
+.stock-now { margin: -8px 0 20px; font: 400 22px/1 var(--display); }
+.stock-now b { color: #fff; font-size: 40px; font-weight: 400; }
+#moveForm .segmented { display: grid; grid-area: auto; width: 100%; margin-left: 0; grid-template-columns: repeat(3, 1fr); margin-bottom: 18px; }
+#itemForm .danger { width: 100%; margin-top: 10px; }
+.moves { margin: 0; padding: 0; list-style: none; }
+.moves li { display: grid; grid-template-columns: 52px minmax(0, 1fr) auto; align-items: center; gap: 12px; padding: 9px 0; border-bottom: 1px solid var(--border); font-size: 14px; }
+.moves :is(b, em) { font: 400 22px/1 var(--display); color: #fff; }
+.moves em { color: var(--muted); }
+.moves small { display: block; color: var(--muted); }
+
 /* ---------- calendario ---------- */
 
 .toolbar { margin-bottom: 20px; }
@@ -317,6 +336,20 @@ tr.voided td { color: var(--muted-dark); }
     .money-day .up { width: calc(100% - 2px); }
     .filters { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .filters .sales-method { min-width: 0; }
+
+    .inventory-bar { display: block; }
+    .inventory-bar input { width: 100%; margin-bottom: 12px; }
+    #inventoryFilters { display: flex; flex-wrap: nowrap; overflow-x: auto; margin-inline: -16px; padding-inline: 16px; scrollbar-width: none; }
+    #inventoryFilters .filter { flex: none; }
+    #inventoryTable tr { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 14px; margin: 0; padding: 12px 0; }
+    #inventoryTable td[data-label] { display: block; padding: 0; }
+    #inventoryTable td[data-label]::before { content: none; }
+    #inventoryTable td[data-label] br { display: block; }
+    #inventoryTable td:nth-child(2) { display: none; }
+    #inventoryTable td:nth-child(3) { grid-area: 1 / 2; text-align: right; }
+    #inventoryTable td:nth-child(4) { grid-area: 2 / 1; align-self: center; }
+    #inventoryTable td.row-actions { display: flex; grid-area: 2 / 2; gap: 8px; }
+    #inventoryTable td.row-actions button { min-height: 40px; margin: 0; }
 
     /* Un gasto por ficha: qué y cuánto arriba, el resto abajo. */
     #expensesTable tr { display: grid; margin: 0; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 14px; padding: 12px 0; }

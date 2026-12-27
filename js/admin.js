@@ -9,6 +9,7 @@
  *   js/rigs-view.js         RIGS
  *   js/ventas-view.js       VENTAS (ventas, ocupación, productos)
  *   js/gastos-view.js       GASTOS (del mes, por categoría, gastos fijos)
+ *   js/inventario-view.js   INVENTARIO (equipo, repuestos, limpieza, para vender)
  *   js/usuarios-view.js     USUARIOS (perfil, historial, membresías)
  *   js/promos-view.js       PROMOS
  *   js/refunds-view.js      REEMBOLSOS
@@ -69,6 +70,7 @@ import {
     shiftCalendar
 } from './reservas-view.js';
 import { renderRefunds, setupRefunds } from './refunds-view.js';
+import { forgetInventory, renderInventory, setupInventory } from './inventario-view.js';
 import { renderSummary, setupSummary } from './resumen-view.js';
 import { readPrices } from './settings-logic.js';
 import { renderRigs, setupRigs } from './rigs-view.js';
@@ -123,6 +125,7 @@ setupChangeRequests();
 setupRigs();
 setupSales();
 setupExpenses();
+setupInventory();
 setupSummary();
 setupPhoneTables();
 setupUsers();
@@ -215,6 +218,7 @@ onAuthStateChanged(auth, async (u) => {
         forgetLog();
         forgetSalesData();
         forgetExpenses();
+        forgetInventory();
         state.extraReservations.clear();
         resetAlerts();
         drawer.close();
@@ -260,6 +264,7 @@ function loadViewData(view) {
 
 function showView(view, { updateHash = true } = {}) {
     if (!VIEWS.includes(view)) view = 'reservas';
+    if (view !== activeView()) window.scrollTo(0, 0);
     if (state.role && !canSeeView(state.role, view)) view = 'reservas';
     const button = $(`.nav[data-view="${view}"]`);
     $$('.nav').forEach((x) => x.classList.toggle('active', x === button));
@@ -363,6 +368,9 @@ function stopListening() {
     state.fixedExpenses = [];
     state.expensesLoaded = false;
     state.expensesError = '';
+    state.inventory = [];
+    state.inventoryLoaded = false;
+    state.inventoryError = '';
     state.changeRequests = [];
 }
 
@@ -385,6 +393,7 @@ function renderReservationData() {
     renderChangeRequests();
     renderSales();
     renderExpenses();
+    renderInventory();
     renderSummary();
     renderRefunds(state.reservations);
     renderPendingBadge();
@@ -560,6 +569,21 @@ function listen() {
             },
             'GASTOS FIJOS',
             failed
+        );
+        on(
+            fs.collection(fs.db, 'inventory'),
+            (s) => {
+                state.inventory = docsOf(s);
+                state.inventoryLoaded = true;
+                renderInventory();
+                renderSummary();
+            },
+            'INVENTARIO',
+            (error) => {
+                console.error('[INVENTARIO]', error);
+                state.inventoryError = error?.code || 'error';
+                renderInventory();
+            }
         );
     }
     // PROMOS: pocas y cambian poco; las usa también el precio de las reservas.

@@ -30,6 +30,8 @@ import {
 } from './expense-logic.js';
 import { fdate, money, plural, todayIn } from './format.js';
 import { esc } from './html-safety.js';
+import { filterItems, parseMove } from './inventory-logic.js';
+import { addWithStock, voidWithStock } from './inventory-writes.js';
 import { $, $$, closeModal, downloadCsv, fs, localMidnight, logAction, mergeById, modal, state, today } from './panel.js';
 import { buildSalesRows, countsAsSale, paymentLabel } from './sales-logic.js';
 import { confirmDialog, toast, toastError, withBusy } from './ui.js';
@@ -213,6 +215,10 @@ export function openNewExpense(preset = {}) {
                 <label>CÓMO SE PAGÓ<select name="paymentMethod">${methodOptions(start.paymentMethod)}</select></label>
             </div>
             <label class="check" id="fromCashRow"><input name="fromCash" type="checkbox" checked>SALIÓ DE LA CAJA DEL LOCAL (SE RESTA EN EL CIERRE)</label>
+            ${start.fixedId || !state.inventory.length ? '' : `<div class="form-row">
+                <label>SUMAR AL INVENTARIO<select name="stockItem"><option value="">NO</option>${options(filterItems(state.inventory).map((x) => [x.id, x.name]), '')}</select></label>
+                <label id="stockRow" hidden>CUÁNTOS<input name="stockAmount" type="number" inputmode="numeric" min="1" step="1"></label>
+            </div>`}
             <label>PROVEEDOR (OPCIONAL)<input name="supplier" maxlength="80" autocomplete="off"></label>
             <label>NOTA (OPCIONAL)<input name="note" maxlength="200" autocomplete="off"></label>
             <button class="primary" type="submit">REGISTRAR GASTO</button>
@@ -221,6 +227,8 @@ export function openNewExpense(preset = {}) {
     const showCash = () => { $('#fromCashRow').hidden = form.elements.paymentMethod.value !== 'efectivo'; };
     form.elements.paymentMethod.onchange = showCash;
     showCash();
+    const stockItem = form.elements.stockItem;
+    if (stockItem) stockItem.onchange = () => { $('#stockRow').hidden = !stockItem.value; };
     form.elements[start.description ? 'amount' : 'description'].focus();
     form.onsubmit = async (event) => {
         event.preventDefault();
@@ -234,16 +242,19 @@ export function openNewExpense(preset = {}) {
             today()
         );
         if (error) return toast(error, 'error');
+        const itemId = f.stockItem?.value || null;
+        const move = itemId ? parseMove({ kind: 'in', amount: f.stockAmount.value, reason: 'compra' }, 0) : {};
+        if (move.error) return toast('Poné cuántos entraron al inventario.', 'error');
         const ok = await withBusy(
             form.querySelector('button[type="submit"]'),
             'REGISTRANDO...',
             () =>
-                fs.addDoc(fs.collection(fs.db, 'expenses'), {
+                addWithStock('expenses', {
                     ...doc,
                     createdBy: state.currentUser.uid,
                     createdByEmail: state.currentUser.email || null,
                     createdAt: fs.serverTimestamp()
-                }),
+                }, itemId, { ...move, note: doc.supplier }),
             { success: `Gasto registrado: ${money(doc.amount)}.`, error: 'No se pudo registrar el gasto.' }
         );
         if (!ok) return;
@@ -290,13 +301,13 @@ async function voidExpense(id, button) {
         button,
         '...',
         () =>
-            fs.updateDoc(fs.doc(fs.db, 'expenses', id), {
+            voidWithStock('expenses', expense, {
                 voided: true,
                 voidedAt: fs.serverTimestamp(),
                 voidedBy: state.currentUser.uid,
                 voidedByEmail: state.currentUser.email || null,
                 voidReason
-            }),
+            }, expense.description),
         { success: 'Gasto anulado.', error: 'No se pudo anular el gasto.' }
     );
     if (!ok) return;

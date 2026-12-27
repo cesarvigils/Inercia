@@ -10,6 +10,7 @@ import { dailyMoney, expensesOfMonth, expensesTotal, fixedForMonth, monthLabel, 
 import { TIME_ZONE, fdate, ftime, money, plural } from './format.js';
 import { balanceHtml, incomeRowsOf } from './gastos-view.js';
 import { esc } from './html-safety.js';
+import { mustBuy } from './inventory-logic.js';
 import { $, hooks, reservationRigs, state, today } from './panel.js';
 import { netTotal } from './refund-logic.js';
 import { hm } from './reservation-logic.js';
@@ -57,6 +58,7 @@ function todoItems() {
         pending && [`Aprobar ${plural(pending, 'reserva', 'reservas')}`, '', 'data-pending'],
         state.changeRequests.length && [`Responder ${plural(state.changeRequests.length, 'solicitud', 'solicitudes')}`, '', 'data-go="solicitudes"'],
         ...due.map((x) => [`Pagar ${x.name}`, money(x.amount), 'data-go="gastos"']),
+        ...state.inventory.filter(mustBuy).map((x) => [`Comprar ${x.name}`, x.quantity ? `quedan ${x.quantity}` : 'no hay', 'data-go="inventario"']),
         broken.length && [`Arreglar ${broken.map((rig) => rig.name).join(', ')}`, '', 'data-go="rigs"']
     ].filter(Boolean);
 }

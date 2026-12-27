@@ -109,6 +109,14 @@ service cloud.firestore {
     }
 
     // update: GUARDAR y ACTIVAR / DESACTIVAR en PRODUCTOS.
+    // INVENTARIO: cada cambio queda también en adminLog.
+    match /inventory/{id} {
+      allow read, delete: if isAdmin();
+      allow create, update: if isAdmin()
+        && request.resource.data.quantity is int
+        && request.resource.data.quantity >= 0;
+    }
+
     match /products/{id} {
       allow read, create, update, delete: if isAdmin();
     }

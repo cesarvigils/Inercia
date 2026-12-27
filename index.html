@@ -38,6 +38,7 @@
                         <button class="nav" type="button" data-view="rigs" data-title="SIMULADORES">SIMULADORES</button>
                         <button class="nav nav-group" type="button" data-view="ventas" data-title="VENTAS">VENTAS</button>
                         <button class="nav" type="button" data-view="gastos" data-title="GASTOS">GASTOS</button>
+                        <button class="nav" type="button" data-view="inventario" data-title="INVENTARIO">INVENTARIO</button>
                         <button class="nav" type="button" data-view="reembolsos" data-title="REEMBOLSOS">REEMBOLSOS</button>
                         <button class="nav" type="button" data-view="promos" data-title="PROMOCIONES">PROMOS</button>
                         <button class="nav nav-group" type="button" data-view="usuarios" data-title="USUARIOS">USUARIOS</button>
@@ -63,6 +64,10 @@
                             <button id="exportExpensesBtn" class="ghost" type="button">EXPORTAR CSV</button>
                             <button id="fixedExpensesBtn" class="ghost" type="button">GASTOS FIJOS</button>
                             <button id="newExpenseBtn" class="primary" type="button">NUEVO GASTO</button>
+                        </div>
+                        <div data-view-actions="inventario" hidden>
+                            <button id="exportInventoryBtn" class="ghost" type="button">EXPORTAR CSV</button>
+                            <button id="newItemBtn" class="primary" type="button">NUEVO ARTÍCULO</button>
                         </div>
                         <div data-view-actions="usuarios" hidden><button id="refreshUsersBtn" class="ghost" type="button">ACTUALIZAR</button></div>
                         <div data-view-actions="promos" hidden><button id="newPromoBtn" class="primary" type="button">NUEVA PROMO</button></div>
@@ -101,6 +106,18 @@
                         <table>
                             <thead><tr><th>FECHA</th><th>CONCEPTO</th><th>CATEGORÍA</th><th>PAGO</th><th>MONTO</th><th></th></tr></thead>
                             <tbody id="expensesTable"></tbody>
+                        </table>
+                    </div>
+                </section>
+                <section id="view-inventario" class="view">
+                    <div class="inventory-bar">
+                        <div id="inventoryFilters" class="filters"></div>
+                        <input id="inventorySearch" type="search" placeholder="Buscar artículo o lugar" aria-label="Buscar en el inventario" />
+                    </div>
+                    <div class="table">
+                        <table>
+                            <thead><tr><th>ARTÍCULO</th><th>ÁREA</th><th>HAY</th><th></th><th></th></tr></thead>
+                            <tbody id="inventoryTable"></tbody>
                         </table>
                     </div>
                 </section>

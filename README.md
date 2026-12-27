@@ -10,6 +10,11 @@ Cuentas: `admin@inercia.test` y `empleado@inercia.test`, clave `demo1234`.
 GASTOS usa dos colecciones, `expenses` y `fixedExpenses`. Antes de usarlo con los datos reales hay que
 publicar `firestore.rules` en la consola de Firebase.
 
+## Inventario
+
+INVENTARIO usa la colección `inventory` (también necesita las reglas nuevas). Una venta de un producto enlazado
+descuenta sola, un gasto puede sumar, y al anularlos se devuelve lo movido.
+
 ## Base
 
 Pensado para vivir en `/admin` dentro del mismo repo que tu web actual. Usa el `firebase-config.js` existente del root.

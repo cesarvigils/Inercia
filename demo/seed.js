@@ -146,6 +146,22 @@ export function seed(today, Timestamp) {
         r.changeRequest = { status: 'pending', id: `solicitud-${i}` };
     });
 
+    const inventory = {};
+    [
+        ['Volante G29', 'equipo', 7, 0, 'Simuladores Standard'], ['Volante Fanatec', 'equipo', 3, 0, 'Simuladores Premium'],
+        ['Audífonos', 'equipo', 10, 0, 'Área de simuladores'], ['Monitor', 'equipo', 13, 0, 'Área de simuladores'],
+        ['Pedal de repuesto', 'repuestos', 1, 1, 'Bodega'], ['Cable HDMI', 'repuestos', 6, 2, 'Bodega'], ['Cable USB', 'repuestos', 9, 3, 'Bodega'],
+        ['Toallas de papel', 'limpieza', 2, 3, 'Baño'], ['Desinfectante', 'limpieza', 5, 2, 'Bodega'],
+        ['Rollo de impresora', 'otros', 8, 3, 'Caja'],
+        ...PRODUCTS.map(([name], i) => [name, 'venta', [34, 41, 5, 18, 4][i], [12, 12, 6, 8, 1][i], i < 3 ? 'Refrigeradora' : 'Mostrador', `producto-${i}`])
+    ].forEach(([name, area, quantity, minimum, place, productId = null], i) => {
+        const moves = [['conteo', 2, 3, ''], ['uso', -1, 1, '']].slice(0, area === 'equipo' ? 1 : 2);
+        inventory[`articulo-${i}`] = {
+            name, area, quantity, minimum, place, productId, ...by, createdAt: at(addDays(today, -60)),
+            recent: moves.reverse().map(([reason, change, ago, note], k) => ({ reason, change, after: quantity + k, note, by: 'admin@inercia.test', at: at(addDays(today, -ago)).toDate().toISOString() }))
+        };
+    });
+
     const adminLog = {};
     Object.entries(reservations)
         .filter(([, r]) => r.confirmation.approvedByEmail && r.date <= today)
@@ -164,6 +180,6 @@ export function seed(today, Timestamp) {
         rigs, users, reservations, reservationLocks: locks, products, sales, expenses, fixedExpenses, changeRequests,
         promotions: { 'jueves-40': { name: 'Jueves 40%', kind: 'percent', value: 40, daysOfWeek: [4], active: true, createdAt: at(addDays(today, -60)) } },
         availabilityLockdowns: { 'evento': { date: addDays(today, 6), start: '14:00', end: '17:00', reason: 'Evento privado', active: true, createdAt: at(today) } },
-        memberships: {}, adminLog, botCommands: {}
+        memberships: {}, inventory, adminLog, botCommands: {}
     };
 }
