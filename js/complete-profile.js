@@ -2,23 +2,24 @@
  * js/complete-profile.js
  *
  * COMPLETÁ TUS DATOS: Google gives us an email and maybe a name, never a
- * phone. Without a name and WhatsApp the server can't take a booking and the
+ * phone. Without a full name and WhatsApp the server can't take a booking and the
  * bot can't write to them, so this asks for both right after signing in. The
  * only ways out are saving or signing out.
  *
  * ensureContact(user) checks users/{uid} and opens the modal if something is
  * missing. js/auth.js calls it for Google accounts on every page (the check
  * is remembered per account, so it costs one read), and js/reservas.js for
- * any account without a phone that tries to book.
+ * any account without a surname or phone that tries to book.
  */
 
 import { signOut, updateProfile } from 'firebase/auth';
 import { auth } from '../firebase-config.js';
+import { hasFullName, splitName, validateNames } from '../lib/person-name.js';
 import { validatePhone } from '../lib/phone.js';
 import { enhancePhoneInput } from './phone-input.js';
 
-const NAME_MAX = 80;
-const okKey = (uid) => `inercia:contactOk:${uid}`;
+// contactOk2: desde que se pide el apellido, las cuentas ya revisadas se revisan otra vez.
+const okKey = (uid) => `inercia:contactOk2:${uid}`;
 
 function remembered(uid) {
     try {
@@ -38,7 +39,7 @@ function remember(uid) {
 
 let pending = null;
 
-/* Resolves true when the account has a name and a phone, false otherwise. */
+/* Resolves true when the account has a full name and a phone, false otherwise. */
 export function ensureContact(user, { force = false } = {}) {
     if (!user) return Promise.resolve(false);
     if (!force && remembered(user.uid)) return Promise.resolve(true);
@@ -54,7 +55,7 @@ async function check(user) {
     const name = String(saved?.name || '').trim();
     const phone = String(saved?.phone || saved?.phoneNumber || '').trim();
 
-    if (name && validatePhone(phone).ok) {
+    if (hasFullName(name) && validatePhone(phone).ok) {
         remember(user.uid);
         return true;
     }
@@ -77,10 +78,16 @@ function ask(user, { name, phone, isNew, ref, store }) {
                         <h2 id="completeTitle">COMPLETÁ TUS DATOS</h2>
                         <p id="completeText">Los usamos para tus reservas: la confirmación te llega por WhatsApp.</p>
                     </div>
-                    <label class="auth-field">
-                        <span>NOMBRE Y APELLIDO</span>
-                        <input type="text" id="completeName" autocomplete="name" maxlength="${NAME_MAX}" required>
-                    </label>
+                    <div class="auth-names">
+                        <label class="auth-field">
+                            <span>NOMBRE</span>
+                            <input type="text" id="completeName" autocomplete="given-name" maxlength="40" required>
+                        </label>
+                        <label class="auth-field">
+                            <span>APELLIDO</span>
+                            <input type="text" id="completeLastName" autocomplete="family-name" maxlength="40" required>
+                        </label>
+                    </div>
                     <div class="auth-field">
                         <span><label for="completePhone">WHATSAPP</label></span>
                         <input type="tel" id="completePhone" autocomplete="tel" required>
@@ -94,10 +101,13 @@ function ask(user, { name, phone, isNew, ref, store }) {
 
         const form = modal.querySelector('form');
         const nameInput = modal.querySelector('#completeName');
+        const lastInput = modal.querySelector('#completeLastName');
         const phoneInput = modal.querySelector('#completePhone');
         const submit = modal.querySelector('.auth-submit');
         const message = modal.querySelector('.auth-message');
-        nameInput.value = name.slice(0, NAME_MAX);
+        const known = splitName(name);
+        nameInput.value = known.first;
+        lastInput.value = known.last;
         const field = enhancePhoneInput(phoneInput, { initial: phone });
 
         const say = (text) => {
@@ -133,12 +143,13 @@ function ask(user, { name, phone, isNew, ref, store }) {
         form.addEventListener('submit', async (event) => {
             event.preventDefault();
             say('');
-            const newName = nameInput.value.trim().replace(/\s+/g, ' ');
-            if (newName.length < 2) {
-                say('Escribí tu nombre.');
-                nameInput.focus();
+            const names = validateNames(nameInput.value, lastInput.value);
+            if (!names.ok) {
+                say(names.error);
+                (names.field === 'first' ? nameInput : lastInput).focus();
                 return;
             }
+            const newName = names.value;
             const result = field.validate();
             if (!result.ok) {
                 field.showError(result.error);
@@ -179,7 +190,7 @@ function ask(user, { name, phone, isNew, ref, store }) {
         requestAnimationFrame(() => {
             document.body.classList.add('auth-modal-open');
             modal.classList.add('open');
-            (nameInput.value ? phoneInput : nameInput).focus();
+            ([nameInput, lastInput].find((input) => !input.value) || phoneInput).focus();
         });
     });
 }

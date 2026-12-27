@@ -178,7 +178,7 @@ test('random bookings never overlap, and one fails only when its slot is taken',
         fake.setDocs('promotions', [{ id: 'free', name: 'Gratis', active: true, kind: 'percent', value: 100, code: 'GRATIS' }]);
         for (let i = 0; i < 25; i += 1) {
             const uid = `u${round}-${i}`;
-            await fake.doc(`users/${uid}`).set({ name: 'Cliente', phoneNumber: '+50499990000', email: `${uid}@example.com` });
+            await fake.doc(`users/${uid}`).set({ name: 'Cliente Prueba', phoneNumber: '+50499990000', email: `${uid}@example.com` });
             const offset = int(0, s.config.bookingWindowDays - 1);
             const date = addDays(s.today, offset);
             const open = s.config.hours[weekday(date)];
@@ -190,7 +190,7 @@ test('random bookings never overlap, and one fails only when its slot is taken',
             const free = expected(s, offset, start, duration);
             const { status, body } = await call(create, {
                 method: 'POST', headers: { authorization: `Bearer ${uid}` },
-                body: { date, time: time(start), duration, rigIds, payment: 'efectivo', promoCode: 'GRATIS', customer: { name: 'Cliente', phoneNumber: '+50499990000' } }
+                body: { date, time: time(start), duration, rigIds, payment: 'efectivo', promoCode: 'GRATIS', customer: { name: 'Cliente Prueba', phoneNumber: '+50499990000' } }
             });
             const can = Boolean(free) && rigIds.every((id) => free.includes(id));
             assert.equal(status < 300, can, `round ${round}.${i} ${date} ${time(start)} ${duration} h: ${status} ${JSON.stringify(body)}`);

@@ -28,6 +28,7 @@
 
 import { FieldValue, Timestamp } from 'firebase-admin/firestore';
 import { adminDb } from './firebase-admin.js';
+import { hasFullName } from '../../lib/person-name.js';
 import { normalizePhone } from '../../lib/phone.js';
 import {
     getConfig,
@@ -86,7 +87,7 @@ export async function buildPaypalReservationData(user, body) {
         phoneNumber: normalizePhone(profile.phone || profile.phoneNumber || '')
     };
 
-    if (!customer.name) throw bad('Tu cuenta no tiene un nombre registrado.');
+    if (!hasFullName(customer.name)) throw bad('Falta tu apellido. Completá tus datos para reservar.');
     if (!customer.email) throw bad('Tu cuenta no tiene un correo registrado.');
     if (!customer.phoneNumber) throw bad('Tu cuenta no tiene un número de teléfono registrado.');
 

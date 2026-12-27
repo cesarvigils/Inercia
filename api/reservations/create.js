@@ -34,6 +34,7 @@
 
 import { FieldValue } from 'firebase-admin/firestore';
 
+import { hasFullName } from '../../lib/person-name.js';
 import { normalizePhone } from '../../lib/phone.js';
 
 import {
@@ -391,10 +392,10 @@ export default async function handler(req, res) {
            VALIDATE CUSTOMER
            ================================================= */
 
-        if (!customer.name) {
+        if (!hasFullName(customer.name)) {
 
             throw bad(
-                'Tu cuenta no tiene un nombre registrado.'
+                'Falta tu apellido. Completá tus datos para reservar.'
             );
         }
 

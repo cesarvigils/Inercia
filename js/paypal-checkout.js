@@ -21,6 +21,7 @@
 
 import { auth } from '../firebase-config.js';
 import { track } from './analytics.js';
+import { ensureContact } from './complete-profile.js';
 import { openBooking } from './last-booking.js';
 
 const $ = (id) => document.getElementById(id);
@@ -105,6 +106,24 @@ function reservationPayload() {
         // Código promocional ya aplicado en el resumen (js/reservas.js).
         promoCode: $('promoCodeInput')?.dataset.applied || ''
     };
+}
+
+/*
+ * Pide el apellido o el teléfono si faltan. true si hubo que pedirlos: la
+ * ventana de PayPal ya no se puede abrir con ese toque (el navegador la
+ * bloquea), hace falta otro.
+ */
+async function askedForContact() {
+    let saved = false;
+    const onSaved = () => { saved = true; };
+    document.addEventListener('inercia:profile-saved', onSaved, { once: true });
+    try {
+        const complete = await ensureContact(auth.currentUser).catch(() => true);
+        if (!complete) throw new Error('Completá tus datos para reservar.');
+        return saved;
+    } finally {
+        document.removeEventListener('inercia:profile-saved', onSaved);
+    }
 }
 
 function validateReservation() {
@@ -221,10 +240,14 @@ async function renderPaypalButtons() {
              * fecha, la hora o el simulador, se dice acá mismo y PayPal no
              * abre (actions.reject), en vez de abrir y cerrarse solo.
              */
-            onClick: (data, actions) => {
+            onClick: async (data, actions) => {
                 lastCheckoutError = '';
                 try {
                     validateReservation();
+                    // Sin apellido o teléfono el servidor rechaza la reserva.
+                    if (await askedForContact()) {
+                        throw new Error('Listo. Tocá el botón de pago otra vez para seguir.');
+                    }
                     reservationMessage('');
                     return actions.resolve();
                 } catch (error) {
