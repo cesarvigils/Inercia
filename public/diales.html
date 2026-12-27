@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<html lang="es-HN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Cinco diales</title>
+<link rel="stylesheet" href="/diales.css">
+</head>
+<body>
+<header>
+  <h1>CINCO DIALES PARA LA HORA</h1>
+  <p>Giralos con el dedo o el mouse, o tocá una hora. Cambiá la duración y el día para ver cómo se mueven. Lo rayado o en rojo ya está ocupado.</p>
+</header>
+<div class="bar">
+  <div class="days" role="group" aria-label="Día">
+    <button type="button" data-day="week" aria-pressed="true">MARTES</button><button type="button" data-day="end" aria-pressed="false">SÁBADO</button>
+  </div>
+  <label>DURACIÓN <output id="hours">2 HORAS</output><input id="duration" type="range" min="1" max="6" value="2"></label>
+</div>
+<main id="dials"></main>
+<script src="/diales.js"></script>
+</body>
+</html>
