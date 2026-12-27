@@ -29,46 +29,31 @@
 
   <main class="booked" id="booked">
 
-    <div class="booked-photo" id="bookedPhoto" hidden><img width="960" height="640" alt=""></div>
+    <div class="booked-mark" id="bookedMark" aria-hidden="true" hidden></div>
 
-    <div class="booked-text">
-
-      <p class="booked-when" id="bookedWhen" hidden></p>
-
-      <div role="status">
-        <h1 id="bookedTitle">Tu reserva</h1>
-        <p class="booked-lead" id="bookedLead">Buscando tu reserva…</p>
-      </div>
-
-      <p class="booked-actions" id="bookedHelp" hidden></p>
-
-      <div id="bookedDetails" hidden>
-
-        <ol class="booked-steps" id="bookedSteps" aria-label="En qué va tu reserva"></ol>
-
-        <p class="booked-countdown" id="bookedCountdown" role="timer" aria-live="off"><span></span> <strong></strong></p>
-
-        <dl class="booked-facts">
-          <div><dt>Horario</dt><dd id="bookedTime"></dd></div>
-          <div><dt>Simuladores</dt><dd><ul class="booked-rigs" id="bookedRigs"></ul></dd></div>
-          <div><dt>Pago</dt><dd id="bookedPayment"></dd></div>
-          <div><dt>Código</dt><dd><span id="bookedCode"></span> <button type="button" id="bookedCopy">Copiar</button></dd></div>
-        </dl>
-
-        <div class="booked-actions" id="bookedPlan">
-          <a id="bookedGoogle" target="_blank" rel="noopener noreferrer">Agregar a Google Calendar</a>
-          <button type="button" id="bookedIcs" aria-label="Agregar a iPhone u Outlook">iPhone u Outlook</button>
-          <a id="bookedMaps" target="_blank" rel="noopener noreferrer">Cómo llegar</a>
-        </div>
-
-        <p class="booked-foot">
-          <button type="button" id="bookedChange">Cambiar o cancelar</button>
-          <a href="/reservas">Hacer otra reserva</a>
-        </p>
-
-      </div>
-
+    <div role="status">
+      <h1 id="bookedTitle">Tu reserva</h1>
+      <p class="booked-lead" id="bookedLead">Buscando tu reserva…</p>
     </div>
+
+    <section class="booked-card" id="bookedDetails" aria-labelledby="bookedDetailsTitle" hidden>
+      <h2 id="bookedDetailsTitle">Detalles de la reserva</h2>
+      <dl>
+        <div><dt>Fecha</dt><dd id="bookedDate"></dd></div>
+        <div><dt>Horario</dt><dd id="bookedTime"></dd></div>
+        <div><dt>Simuladores</dt><dd id="bookedRigs"></dd></div>
+        <div><dt>Pago</dt><dd id="bookedPayment"></dd></div>
+        <div><dt>Total</dt><dd id="bookedTotal"></dd></div>
+        <div><dt>Código</dt><dd><button type="button" id="bookedCopy">Copiar</button> <span id="bookedCode"></span></dd></div>
+      </dl>
+    </section>
+
+    <div class="booked-actions" id="bookedActions"></div>
+
+    <p class="booked-links">
+      <a id="bookedMaps" target="_blank" rel="noopener noreferrer" hidden>Cómo llegar</a>
+      <a href="/inicio">Volver al inicio</a>
+    </p>
 
   </main>
 
