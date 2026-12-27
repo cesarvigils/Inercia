@@ -250,16 +250,28 @@ def load_settings():
 
 
 def run():
+    print("[1/4] Cargando configuracion y Firebase...", flush=True)
     load_settings()
     import msvcrt
     import firebase_admin
     from firebase_admin import firestore
     from threading import Event
     root = Path(os.getenv('AC_SERVER_DIR', r'C:\Program Files (x86)\Steam\steamapps\common\assettocorsa\server'))
-    require((root/'acServer.exe').is_file() and (root/'cfg/server_cfg.ini').is_file(), 'Revisá AC_SERVER_DIR')
+    print('[2/4] Verificando Assetto Corsa en', root, flush=True)
+    for filename in ('acServer.exe', 'cfg/server_cfg.ini'):
+        if not (root/filename).is_file():
+            raise SystemExit(f'[ERROR] Falta {filename}. Revisa AC_SERVER_DIR en .env.')
     lock = (root/'inercia.lock').open('a+b')
-    msvcrt.locking(lock.fileno(), msvcrt.LK_NBLCK, 1)
+    try:
+        msvcrt.locking(lock.fileno(), msvcrt.LK_NBLCK, 1)
+    except OSError:
+        lock.close()
+        raise SystemExit('[ERROR] No se pudo bloquear la carpeta. Revisa si ya hay otro agente abierto.') from None
+    print('[3/4] Buscando autos, circuitos y perfiles...', flush=True)
     host = Host(root)
+    print(len(host.library['cars']), 'autos |', len(host.library['tracks']), 'circuitos y variantes |',
+          len(host.presets), 'perfiles', flush=True)
+    print('[4/4] Conectando con Firestore...', flush=True)
     if os.getenv('FIREBASE_PRIVATE_KEY') and not os.getenv('GOOGLE_APPLICATION_CREDENTIALS'):
         try:
             firebase_admin.initialize_app(firebase_certificate(os.environ))
@@ -271,7 +283,17 @@ def run():
     status = db.document('acLan/status')
     request = db.document('acLan/request')
     pending = Event()
-    watch = request.on_snapshot(lambda docs, *_: pending.set() if docs and docs[0].exists else None)
+    listening = Event()
+
+    def receive(docs, *_):
+        if not listening.is_set():
+            print('[OK] Escucha de comandos activa.', flush=True)
+            listening.set()
+        if docs and docs[0].exists:
+            pending.set()
+
+    watch = request.on_snapshot(receive)
+    last_report = None
     result = {}
     try:
         while True:
@@ -298,10 +320,18 @@ def run():
                             result['failed'] = True
                         print(job.get('uid'), job.get('action'), result, flush=True)
                 status.set(dict(at=firestore.SERVER_TIMESTAMP, library=host.library,
-                    servers=list(host.presets.values()), running=list(host.processes), errors=host.errors, result=result))
+                    servers=list(host.presets.values()), running=list(host.processes), errors=host.errors, result=result),
+                    timeout=15, retry=None)
+                if last_report is None or time.monotonic() - last_report >= 60:
+                    print(time.strftime('[%H:%M:%S]'), '[OK] Estado enviado a Firestore.',
+                          len(host.processes), 'servidores en ejecucion. Deja abierta esta ventana.', flush=True)
+                    last_report = time.monotonic()
+                if not listening.is_set() and not listening.wait(3):
+                    print('[AVISO] Esperando confirmacion de escucha de comandos.', flush=True)
                 pending.wait(15)
             except Exception as exc:
-                print(exc, flush=True)
+                last_report = None
+                print('[ERROR]', type(exc).__name__, '- Revisa la conexion y permisos de Firebase. Reintento en 5 s.', flush=True)
                 time.sleep(5)
                 pending.set()
     finally:
@@ -312,4 +342,7 @@ def run():
 
 
 if __name__ == '__main__':
-    run()
+    try:
+        run()
+    except KeyboardInterrupt:
+        print('Agente detenido por el usuario.')
