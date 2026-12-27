@@ -26,7 +26,6 @@ export function drawCountdown(node, { label, clock }, animate) {
         clockNode.replaceChildren(...[...clock].map((letter) => {
             const cell = document.createElement('i');
             cell.textContent = letter;
-            if (/\d/.test(letter)) cell.className = 'digit';
             return cell;
         }));
         return;
@@ -35,7 +34,6 @@ export function drawCountdown(node, { label, clock }, animate) {
         const cell = clockNode.children[index];
         if (cell.textContent === letter) return;
         cell.textContent = letter;
-        cell.className = /\d/.test(letter) ? 'digit' : '';
         if (animate) cell.animate({ transform: ['translateY(-45%)', 'none'], clipPath: ['inset(45% 0 0 0)', 'inset(0)'] }, { duration: 220, easing: 'cubic-bezier(.2, .8, .2, 1)' });
     });
 }

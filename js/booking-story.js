@@ -23,7 +23,7 @@ function image(src) {
 
 /* lines: the day and hour, one per line. Gives the picture as a file. */
 export async function drawStory(canvas, { lines, hours, photo }) {
-    const [room, logo] = await Promise.all([image(photo), image('/media/logo.webp'), document.fonts.load('400 100px "Kenyan Coffee"'), document.fonts.load('500 40px Archivo')]);
+    const [room, logo] = await Promise.all([image(photo), image('/media/logo.webp'), document.fonts.load('400 100px "Kenyan Coffee"'), document.fonts.load('500 38px Poppins')]);
     const [width, height] = [canvas.width, canvas.height] = [1080, 1920];
     const draw = canvas.getContext('2d');
     draw.fillStyle = '#000';
@@ -55,7 +55,7 @@ export async function drawStory(canvas, { lines, hours, photo }) {
 
     draw.drawImage(logo, 74, 1720, 420, 420 * (logo.naturalHeight / logo.naturalWidth));
     draw.fillStyle = '#fff';
-    draw.font = '500 40px Archivo, sans-serif';
+    draw.font = '500 38px Poppins, sans-serif';
     draw.textAlign = 'right';
     draw.fillText('inerciahn.com', width - 80, 1802);
     draw.textAlign = 'left';
