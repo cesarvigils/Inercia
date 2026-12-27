@@ -233,9 +233,20 @@ def upload_mod(host, job):
             print('Limpieza de Storage pendiente:', exc)
 
 
+def firebase_certificate(values):
+    from firebase_admin import credentials
+    return credentials.Certificate({
+        'type': 'service_account',
+        'project_id': values['FIREBASE_PROJECT_ID'],
+        'client_email': values['FIREBASE_CLIENT_EMAIL'],
+        'private_key': values['FIREBASE_PRIVATE_KEY'].replace('\\n', '\n').strip() + '\n',
+        'token_uri': 'https://oauth2.googleapis.com/token',
+    })
+
+
 def load_settings():
     from dotenv import load_dotenv
-    load_dotenv(Path(__file__).resolve().with_name('.env'), override=False, encoding='utf-8-sig')
+    load_dotenv(Path(__file__).resolve().with_name('.env'), override=False, encoding='utf-8-sig', interpolate=False)
 
 
 def run():
@@ -249,7 +260,13 @@ def run():
     lock = (root/'inercia.lock').open('a+b')
     msvcrt.locking(lock.fileno(), msvcrt.LK_NBLCK, 1)
     host = Host(root)
-    firebase_admin.initialize_app()
+    if os.getenv('FIREBASE_PRIVATE_KEY') and not os.getenv('GOOGLE_APPLICATION_CREDENTIALS'):
+        try:
+            firebase_admin.initialize_app(firebase_certificate(os.environ))
+        except Exception:
+            raise SystemExit('Revisá las credenciales de Firebase en .env') from None
+    else:
+        firebase_admin.initialize_app()
     db = firestore.client()
     status = db.document('acLan/status')
     request = db.document('acLan/request')

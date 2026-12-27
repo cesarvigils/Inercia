@@ -13,7 +13,11 @@ No ejecutes el agente como administrador.
 3. Usá credenciales dedicadas al agente, guardadas fuera del repositorio y accesibles solo a su cuenta Windows. Necesita leer adminUsers, leer y eliminar acLan/request, escribir acLan/status y leer y borrar objetos ac-mods/ del bucket. El SDK Admin no aplica las reglas de clientes. Limitá los permisos IAM. Configurá el borrado automático de archivos abandonados bajo ac-mods/ después de un día.
 4. Instalá Python 3.13 y Assetto Corsa Dedicated Server. Verificá que acServer.exe funcione, que cfg/server_cfg.ini contenga una configuración válida y que content tenga los vehículos y circuitos exportados desde Content Manager. Hacé una copia antes de probar. Cerrá sesiones externas que ocupen los mismos puertos.
 
-## En PowerShell desde esta carpeta
+## Importar desde el bot de WhatsApp
+
+Extraé el ZIP en una carpeta privada nueva y separada del bot. Con Python 3.13 instalado, arrastrá el archivo .env original sobre Configurar.cmd. Se copian únicamente FIREBASE_PROJECT_ID, FIREBASE_CLIENT_EMAIL y FIREBASE_PRIVATE_KEY. La cuenta conserva sus permisos actuales. Protegé el .env generado y no compartas la carpeta. Si usás esta opción, omití la configuración manual con JSON. Iniciar.cmd conecta el agente al proyecto de la cuenta y acepta órdenes de administradores. Antes de iniciarlo revisá el proyecto y las reglas. Agregá AC_STORAGE_BUCKET para cargas web o usá server/inbox.
+
+## Alternativa manual con JSON en PowerShell desde esta carpeta
 
     py -3.13 -m venv .venv
     .\.venv\Scripts\python.exe -m pip install -r requirements.txt
