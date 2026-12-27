@@ -394,7 +394,7 @@ body {
    ========================================================= */
 
 .date-grid--picker {
-    grid-template-columns: 1fr 260px;
+    grid-template-columns: 1fr 300px;
 
     align-items: start;
 }
@@ -757,144 +757,197 @@ body {
 }
 
 
-/* ---- CLOCK ---- */
+/* ---- START TIME: the rev counter (js/tacho.js) ---- */
 
 .clock-widget {
     display: flex;
     justify-content: center;
 }
 
-
 .clock-face {
     position: relative;
 
     width: 100%;
-    max-width: 220px;
+    max-width: 300px;
     aspect-ratio: 1;
 
-    border: 1px solid rgba(255,255,255,.13);
     border-radius: 50%;
+    box-shadow: 0 14px 34px rgba(0,0,0,.6);
 
-    background: #171717;
+    user-select: none;
+    -webkit-user-select: none;
 }
 
+.clock-face svg {
+    display: block;
+    width: 100%;
 
-.clock-ring {
+    transition: filter .5s ease;
+}
+
+/* Sin fecha, el tablero está apagado. */
+.clock-face.is-empty svg {
+    filter: brightness(.32) saturate(.5);
+}
+
+.clock-face:not(.is-empty) {
+    cursor: grab;
+}
+
+.clock-face.is-held,
+.clock-face.is-held * {
+    cursor: grabbing;
+}
+
+.tacho-hour {
     position: absolute;
 
-    inset: 14px;
+    display: grid;
+    place-items: center;
 
-    border: 1px dashed rgba(255,255,255,.13);
+    width: 38px;
+    height: 38px;
+    margin: -19px 0 0 -19px;
+    padding: 0;
+
+    border: 0;
     border-radius: 50%;
+    background: none;
 
-    pointer-events: none;
+    color: #111;
+
+    font-family: var(--display);
+    font-size: 27px;
+    line-height: 1;
+
+    transform: skewX(-9deg);
+
+    transition: color .2s ease, transform .25s cubic-bezier(.2, .9, .3, 1.4);
 }
 
+.tacho-hour small {
+    font-family: var(--body);
+    font-size: 7px;
+    font-weight: 600;
+}
+
+button.tacho-hour {
+    cursor: pointer;
+}
+
+button.tacho-hour:not(:disabled):hover {
+    color: #c40000;
+}
+
+/* Negro sobre la aguja roja, para que se lea. */
+button.tacho-hour.selected:not(:disabled) {
+    color: #000;
+}
+
+button.tacho-hour:not(:disabled):hover,
+button.tacho-hour.selected {
+    transform: skewX(-9deg) scale(1.2);
+}
+
+/* Horas en las que ya no se puede empezar. */
+span.tacho-hour,
+button.tacho-hour:disabled {
+    color: rgba(0,0,0,.4);
+
+    cursor: default;
+}
+
+button.tacho-hour.taken::after {
+    content: '';
+
+    position: absolute;
+    top: 18px;
+    left: 5px;
+
+    width: 28px;
+    height: 2px;
+
+    background: rgba(0,0,0,.6);
+
+    transform: rotate(-24deg);
+}
+
+/* De acá se agarra la aguja con el dedo. */
+.tacho-grip {
+    position: absolute;
+    z-index: 2;
+
+    width: 56px;
+    height: 56px;
+    margin: -28px 0 0 -28px;
+
+    border-radius: 50%;
+
+    touch-action: none;
+}
+
+.tacho-grip::before {
+    content: '';
+
+    position: absolute;
+    inset: 0;
+
+    border-radius: 50%;
+    background: rgba(212,0,0,.2);
+
+    transform: scale(0);
+
+    transition: transform .22s cubic-bezier(.2, .9, .3, 1.3);
+}
+
+.clock-face.is-held .tacho-grip::before {
+    transform: scale(1);
+}
+
+.clock-face.is-empty .tacho-grip {
+    display: none;
+}
 
 .clock-readout {
     position: absolute;
-
-    inset: 0;
+    bottom: 12%;
+    left: 50%;
 
     display: flex;
     flex-direction: column;
     align-items: center;
     justify-content: center;
+    gap: 3px;
+
+    width: 36%;
+    padding: 6px 2px 7px;
+
+    border: 1px solid #333;
+    border-radius: 7px;
+    background: linear-gradient(#050505, #17181a);
 
     text-align: center;
+    white-space: nowrap;
+
+    transform: translateX(-50%);
 
     pointer-events: none;
 }
 
-
 .clock-readout strong {
+    color: #ffd000;
+
     font-family: var(--display);
-    font-size: 30px;
+    font-size: 25px;
     font-weight: 400;
     line-height: 1;
 }
 
-
 .clock-readout small {
-    margin-top: 4px;
-
-    max-width: 110px;
-
-    color: var(--muted);
+    color: #d5d5d5;
 
     font-size: 10px;
-    letter-spacing: .03em;
-    text-transform: uppercase;
-}
-
-
-.clock-hour {
-    position: absolute;
-
-    top: 50%;
-    left: 50%;
-
-    width: 34px;
-    height: 34px;
-    margin: -17px;
-
-    display: grid;
-    place-items: center;
-
-    border: 1px solid rgba(255,255,255,.18);
-    border-radius: 50%;
-
-    background: #111;
-
-    color: #fff;
-
-    font-family: var(--body);
-    font-size: 11px;
-    font-weight: 600;
-
-    cursor: pointer;
-
-    transition:
-        border-color .16s ease,
-        background .16s ease,
-        transform .16s ease;
-}
-
-
-.clock-hour:hover {
-    border-color: var(--orange);
-
-    transform: scale(1.12);
-}
-
-
-.clock-hour.selected {
-    border-color: var(--orange);
-
-    background: var(--orange);
-
-    color: #111;
-}
-
-
-.clock-hour.unavailable {
-    border-color: rgba(255,255,255,.08);
-
-    color: rgba(255,255,255,.28);
-
-    cursor: not-allowed;
-}
-
-
-.clock-hour.unavailable:hover {
-    border-color: rgba(255,255,255,.08);
-
-    transform: none;
-}
-
-
-.clock-face.is-empty .clock-hour {
-    display: none;
+    line-height: 1.1;
 }
 
 
@@ -1449,11 +1502,6 @@ body {
 
     .date-grid--picker {
         grid-template-columns: 1fr;
-    }
-
-
-    .clock-face {
-        max-width: 260px;
     }
 
 
@@ -2514,11 +2562,16 @@ body.reservation-login-modal-open {
 }
 
 .calendar-day:focus-visible,
-.clock-hour:focus-visible,
 .simulator-card:focus-visible,
 .reservation-submit:focus-visible {
     outline: 2px solid var(--orange);
     outline-offset: 2px;
+}
+
+/* Sobre el amarillo, el naranja no se ve. */
+.tacho-hour:focus-visible {
+    outline: 3px solid #111;
+    outline-offset: -2px;
 }
 
 
@@ -2773,29 +2826,6 @@ body.reservation-login-modal-open {
     font-weight: 400;
 }
 
-
-/* Hora del reloj: número arriba, "am"/"pm" chiquito abajo. */
-.clock-hour {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    gap: 0;
-    line-height: 1;
-}
-
-.clock-hour .clock-hour-number {
-    line-height: 1;
-}
-
-.clock-hour .clock-hour-period {
-    margin-top: 1px;
-    font-size: 7px;
-    font-weight: 600;
-    letter-spacing: 0.04em;
-    line-height: 1;
-    opacity: 0.75;
-}
 
 /* Al bajar solo al paso 02, que no quede tapado por la barra de arriba. */
 .reservation-section {

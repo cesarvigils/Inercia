@@ -23,7 +23,7 @@
  *                        window.alert()/confirm() for a consistent UI.
  *   CALENDAR + CLOCK / TIME HELPERS / DURATIONS
  *                        Step 01's date and hour pickers: a calendar grid
- *                        (dateSelect) and a circular clock face
+ *                        (dateSelect) and a rev counter, js/tacho.js,
  *                        (timeSelect) — both are now hidden <input>s that
  *                        these widgets keep in sync (.value + a dispatched
  *                        'change' event), so every other function that
@@ -82,10 +82,11 @@ import { ensureContact } from './complete-profile.js';
 
 import { normalizePhone } from '../lib/phone.js';
 
-import { formatHour, formatDateLong, formatDateShort } from '../lib/time.js';
+import { formatHour, formatDateLong, formatDateShort, hoursOn } from '../lib/time.js';
 
 import { setDurationLimits } from './duration-slider.js';
 import { showNotice } from './notice.js';
+import { initTacho, showHours } from './tacho.js';
 
 import { bookingLinks } from './booking-links.js';
 
@@ -718,22 +719,6 @@ const calendarWidget =
         'calendarWidget'
     );
 
-const clockFace =
-    document.getElementById(
-        'clockFace'
-    );
-
-const clockReadoutTime =
-    document.getElementById(
-        'clockReadoutTime'
-    );
-
-const clockReadoutHint =
-    document.getElementById(
-        'clockReadoutHint'
-    );
-
-
 function setHiddenValue(
     input,
     value
@@ -1146,322 +1131,35 @@ calendarWidget
 
 
 /* =========================================================
-   TIME HELPERS
+   START TIME
+
+   El tacómetro (js/tacho.js) muestra las horas del día elegido, que ya
+   vienen en calendarData: aquí no se pide nada al servidor.
    ========================================================= */
 
-function formatTime(
-    hours,
-    minutes = 0
-) {
-
-    // Mismo formato que los mensajes del servidor (lib/time.js).
-    return formatHour(
-        `${hours}:${minutes}`
-    );
-}
-/* =========================================================
-   CLOCK
-
-   Renders the hour markers on the circular clock face from
-   calendarData (see loadCalendar() above) — no network call here,
-   this is a pure re-render for whichever date is currently selected.
-   Hours the backend marked unavailable (already booked on every rig,
-   or inside an admin lockdown) render disabled/greyed, matching the
-   .simulator-card.unavailable treatment elsewhere on this page.
-   ========================================================= */
-
-function clockPosition(
-    time,
-    inner = false
-) {
-
-    const hour =
-        Number(
-            time.split(':')[0]
-        ) % 12;
-
-    /*
-     * 12 arriba, avanza en sentido horario cada 30°
-     * (como un reloj analógico real).
-     */
-
-    const angleRad =
-        (
-            hour * 30 -
-            90
-        ) *
-        (Math.PI / 180);
-
-    /*
-     * Si el horario pasa de 12 horas, la misma posición del reloj
-     * serviría para dos horas (10 a. m. y 10 p. m.) y una tapaba a la
-     * otra: la segunda va en un anillo interior.
-     */
-    const radius =
-        inner
-            ? 24
-            : 37;
-
-    return {
-        left:
-            50 +
-            radius *
-            Math.cos(
-                angleRad
-            ),
-
-        top:
-            50 +
-            radius *
-            Math.sin(
-                angleRad
-            )
-    };
+function chosenDay() {
+    return calendarData?.days?.find((day) => day.date === dateSelect?.value) || null;
 }
 
+function renderClock() {
+    const day = chosenDay();
+    const toMinutes = (time) => Number(time.slice(0, 2)) * 60 + Number(time.slice(3));
+    const hours = day ? hoursOn(appConfig, day.date) : null;
 
-function updateClockReadout() {
-
-    if (!clockReadoutTime) {
-        return;
-    }
-
-    if (!timeSelect?.value) {
-
-        clockReadoutTime.textContent =
-            '--:--';
-
-        clockReadoutHint.textContent =
-            dateSelect?.value
-                ? 'Elegí una hora'
-                : 'Elegí una fecha';
-
-        return;
-    }
-
-    const [
-        hh,
-        mm
-    ] =
-        timeSelect.value
-            .split(':')
-            .map(Number);
-
-    clockReadoutTime.textContent =
-        formatTime(
-            hh,
-            mm
-        );
-
-    clockReadoutHint.textContent =
-        'Hora seleccionada';
+    showHours(hours ? {
+        open: toMinutes(hours[0]),
+        close: toMinutes(hours[1]),
+        hours: day.hours,
+        time: timeSelect?.value || '',
+        duration: Number(durationSelect?.value) || 1
+    } : null);
 }
 
-
-function renderClock(
-    hours
-) {
-
-    if (!clockFace) {
-        return;
-    }
-
-    clockFace
-        .querySelectorAll(
-            '.clock-hour'
-        )
-        .forEach(
-            (
-                el
-            ) =>
-                el.remove()
-        );
-
-    const usedPositions =
-        new Set();
-
-    hours.forEach(
-        (
-            hour
-        ) => {
-
-            const slot =
-                Number(
-                    hour.time.split(':')[0]
-                ) % 12;
-
-            const position =
-                clockPosition(
-                    hour.time,
-                    usedPositions.has(slot)
-                );
-
-            usedPositions.add(
-                slot
-            );
-
-            const button =
-                document.createElement(
-                    'button'
-                );
-
-            button.type =
-                'button';
-
-            button.className =
-                'clock-hour';
-
-            button.dataset.time =
-                hour.time;
-
-            button.style.left =
-                `${position.left}%`;
-
-            button.style.top =
-                `${position.top}%`;
-
-            button.setAttribute(
-                'role',
-                'option'
-            );
-
-            const [
-                hh
-            ] =
-                hour.time
-                    .split(':')
-                    .map(Number);
-
-            /*
-             * El número solo (2, 3...) se leía como de la mañana:
-             * cada hora lleva su "a. m." / "p. m." debajo.
-             */
-            const hourNumber =
-                document.createElement(
-                    'span'
-                );
-
-            hourNumber.className =
-                'clock-hour-number';
-
-            hourNumber.textContent =
-                String(
-                    hh % 12 ||
-                    12
-                );
-
-            const hourPeriod =
-                document.createElement(
-                    'small'
-                );
-
-            hourPeriod.className =
-                'clock-hour-period';
-
-            hourPeriod.setAttribute(
-                'aria-hidden',
-                'true'
-            );
-
-            hourPeriod.textContent =
-                hh < 12
-                    ? 'am'
-                    : 'pm';
-
-            button.append(
-                hourNumber,
-                hourPeriod
-            );
-
-            if (!hour.available) {
-
-                button.classList.add(
-                    'unavailable'
-                );
-
-                button.disabled =
-                    true;
-
-                button.title =
-                    'Ya reservado';
-            }
-
-            const isSelected =
-                hour.time ===
-                timeSelect?.value;
-
-            if (isSelected) {
-
-                button.classList.add(
-                    'selected'
-                );
-            }
-
-            button.setAttribute(
-                'aria-selected',
-                String(isSelected)
-            );
-
-            button.setAttribute(
-                'aria-label',
-                `${formatHour(hour.time)}${hour.available ? '' : ', ya reservado'}`
-            );
-
-            clockFace.appendChild(
-                button
-            );
-        }
-    );
-
-    updateClockReadout();
-}
-
-
-clockFace
-    ?.addEventListener(
-        'click',
-
-        (
-            event
-        ) => {
-
-            const button =
-                event.target.closest(
-                    '.clock-hour'
-                );
-
-            if (
-                !button ||
-                button.disabled
-            ) {
-                return;
-            }
-
-            setHiddenValue(
-                timeSelect,
-                button.dataset.time
-            );
-
-            const day =
-                calendarData?.days?.find(
-                    (
-                        d
-                    ) =>
-                        d.date ===
-                        dateSelect?.value
-                );
-
-            if (day) {
-
-                renderClock(
-                    day.hours
-                );
-            }
-
-
-            scrollToRigsIfHidden();
-        }
-    );
+initTacho((time) => {
+    setHiddenValue(timeSelect, time);
+    renderClock();
+    scrollToRigsIfHidden();
+});
 
 
 /*
@@ -1529,92 +1227,30 @@ function scrollToRigsIfHidden() {
  */
 
 function makeTimes() {
+    const day = chosenDay();
 
-    if (!clockFace) {
+    if (!day) {
+        if (timeSelect?.value) setHiddenValue(timeSelect, '');
+        renderClock();
         return;
     }
-
-    const day =
-        calendarData?.days?.find(
-            (
-                d
-            ) =>
-                d.date ===
-                dateSelect?.value
-        );
-
-    if (
-        !dateSelect?.value ||
-        !day
-    ) {
-
-        clockFace.classList.add(
-            'is-empty'
-        );
-
-        clockFace
-            .querySelectorAll(
-                '.clock-hour'
-            )
-            .forEach(
-                (
-                    el
-                ) =>
-                    el.remove()
-            );
-
-        setHiddenValue(
-            timeSelect,
-            ''
-        );
-
-        updateClockReadout();
-
-        return;
-    }
-
-    clockFace.classList.remove(
-        'is-empty'
-    );
-
 
     /*
-     * Si la hora ya elegida dejó de estar
-     * disponible (cambió la duración, o alguien
-     * más reservó ese cupo), se limpia.
+     * Si la hora ya elegida dejó de estar disponible (cambió la duración, o
+     * alguien más reservó ese cupo), se limpia y se avisa: sin aviso
+     * desaparecía sola.
      */
+    const stillAvailable = day.hours.some((hour) => hour.time === timeSelect?.value && hour.available);
 
-    const stillAvailable =
-        day.hours.some(
-            (
-                hour
-            ) =>
-                hour.time ===
-                    timeSelect?.value &&
-                hour.available
-        );
-
-    if (
-        timeSelect?.value &&
-        !stillAvailable
-    ) {
-
-        // Sin aviso, la hora desaparecía sola al pedir más horas.
+    if (timeSelect?.value && !stillAvailable) {
         message(
             `A las ${formatHour(timeSelect.value)} no hay lugar para ${durationText(durationSelect?.value)}. Elegí otra hora.`,
             'info'
         );
-
-
-        setHiddenValue(
-            timeSelect,
-            ''
-        );
+        setHiddenValue(timeSelect, '');
     }
 
-    renderClock(
-        day.hours
-    );
+    renderClock();
 }
 
 
