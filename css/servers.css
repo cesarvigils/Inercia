@@ -1,0 +1,138 @@
+#view-servidores {
+    --line-ac: #343434;
+    font-size: 14px;
+}
+.ac-bar,
+.ac-actions,
+.ac-row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    flex-wrap: wrap;
+}
+.ac-bar {
+    justify-content: space-between;
+    margin: 0 0 18px;
+}
+.ac-bar strong {
+    font:
+        26px Kenyan,
+        sans-serif;
+    letter-spacing: 1px;
+}
+.ac-sub {
+    color: #aaa;
+    font-size: 13px;
+    margin: 5px 0;
+}
+.ac-box,
+.ac-server {
+    background: #151515;
+    border: 1px solid var(--line-ac);
+    padding: 20px;
+    border-radius: 12px;
+    margin-bottom: 16px;
+}
+.ac-server {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: 18px;
+    align-items: center;
+}
+.ac-server h3 {
+    font:
+        30px Kenyan,
+        sans-serif;
+    margin: 5px 0;
+    overflow-wrap: anywhere;
+}
+.ac-state {
+    font:
+        bold 11px Poppins,
+        sans-serif;
+    letter-spacing: 1px;
+    color: #bcbcbc;
+}
+.ac-state.live {
+    color: #73db9d;
+}
+.ac-state:before {
+    content: '●';
+    margin-right: 7px;
+}
+.ac-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(165px, 100%), 1fr));
+    gap: 14px;
+    margin: 15px 0;
+}
+#view-servidores :is(input, select) {
+    min-width: 0;
+    width: 100%;
+    color: #fff;
+    background: #0c0c0c;
+    border: 1px solid #414141;
+    border-radius: 7px;
+    padding: 10px;
+}
+#view-servidores label {
+    display: grid;
+    gap: 5px;
+    min-width: 0;
+    font-size: 13px;
+    color: #ccc;
+}
+#view-servidores button {
+    padding: 10px 15px;
+    border-radius: 7px;
+    cursor: pointer;
+    font-weight: bold;
+}
+#view-servidores button:not(.primary) {
+    color: #eee;
+    background: #242424;
+    border: 1px solid #414141;
+}
+#view-servidores button:hover {
+    border-color: var(--orange);
+}
+#view-servidores button:disabled {
+    opacity: 0.45;
+    cursor: default;
+}
+#view-servidores .ac-danger {
+    color: #ffa08a !important;
+}
+#view-servidores input[type='checkbox'] {
+    width: auto;
+    accent-color: var(--orange);
+}
+#view-servidores summary {
+    cursor: pointer;
+    font:
+        24px Kenyan,
+        sans-serif;
+    letter-spacing: 0.5px;
+}
+#ac-msg {
+    color: #ffac4d;
+    margin: 12px 0;
+    overflow-wrap: anywhere;
+}
+#ac-grid .ac-grid {
+    border-top: 1px solid var(--line-ac);
+    padding-top: 14px;
+    align-items: end;
+}
+@media (max-width: 760px) {
+    .ac-server {
+        grid-template-columns: 1fr;
+    }
+    .ac-box,
+    .ac-server {
+        padding: 14px;
+    }
+    .ac-actions {
+        gap: 6px;
+    }
+}

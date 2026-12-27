@@ -13,6 +13,7 @@ const isDemo = (mode) =>
 export default defineConfig(({ mode }) => {
     const demo = isDemo(mode);
     return {
+        define: { __AC_DEMO__: JSON.stringify(demo) },
         build: { outDir: 'dist' },
         resolve: {
             alias: demo

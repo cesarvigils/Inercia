@@ -28,6 +28,22 @@ service cloud.firestore {
       return signedIn() && staffRole() in ['admin', 'worker'];
     }
 
+    // Single pending request. Only the local agent publishes actual state.
+    match /acLan/status {
+      allow get: if isAdmin();
+    }
+    match /acLan/request {
+      allow create: if isAdmin()
+        && request.resource.data.keys().hasOnly(['uid','id','at','issued','action','payload'])
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.at == request.time
+        && request.resource.data.issued > request.time - duration.value(60, "s")
+        && request.resource.data.issued < request.time + duration.value(60, "s")
+        && request.resource.data.id is string
+        && request.resource.data.payload is map
+        && request.resource.data.action in ['save','start','stop','delete','install','setup','scan','upload'];
+    }
+
     /* ---------------- CUSTOMER SITE (main) ---------------- */
 
     match /users/{uid} {

@@ -1,0 +1,9 @@
+// Merge INSIDE match /b/{bucket}/o, keeping the current Storage rules.
+match /ac-mods/{uid}/{filename} {
+  allow create: if request.auth != null && request.auth.uid == uid
+    && firestore.get(/databases/(default)/documents/adminUsers/$(uid)).data.enabled == true
+    && firestore.get(/databases/(default)/documents/adminUsers/$(uid)).data.get('role','admin') == 'admin'
+    && filename.matches('[a-f0-9-]{36}[.]zip')
+    && request.resource.contentType == 'application/zip'
+    && request.resource.size > 0 && request.resource.size <= 512 * 1024 * 1024;
+}
