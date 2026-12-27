@@ -4,6 +4,7 @@
  * misma razón que reservation-logic.js: poder probarla en Node.
  */
 
+import { paymentMethodOf } from "./format.js";
 import { netTotal } from "./refund-logic.js";
 
 const localDate = (d) =>
@@ -100,6 +101,16 @@ const localTime = (d) => `${String(d.getHours()).padStart(2, "0")}:${String(d.ge
 
 const asDate = (value) => (value?.toDate ? value.toDate() : value ? new Date(value) : null);
 
+/* Se cobra en el local (no en el sitio ni por transferencia). */
+export const isLocalPayment = (reservation) => ["efectivo", "tarjeta"].includes(paymentMethodOf(reservation));
+
+/*
+ * ¿La plata de esta reserva entró? Un NO-SHOW que iba a pagar en el local
+ * nunca pagó: no es una venta (salvo que esté marcada PAGADA).
+ */
+export const earnedIncome = (r) =>
+    r?.status === "approved" && !(r.noShow === true && isLocalPayment(r) && !r.paid?.at);
+
 /*
  * Las filas de VENTAS: reservas aprobadas + ventas manuales. `adminEmails`
  * traduce un uid a correo para la columna POR en las ventas viejas, que no
@@ -107,14 +118,15 @@ const asDate = (value) => (value?.toDate ? value.toDate() : value ? new Date(val
  */
 export function buildSalesRows({ reservations = [], sales = [], adminEmails = {} } = {}) {
     const reservationRows = reservations
-        .filter((r) => r.status === "approved")
+        .filter(earnedIncome)
         .map((r) => ({
             id: r.id,
             type: "reservation",
             description: `Reserva ${r.code || r.id}${r.customer?.name ? ` · ${r.customer.name}` : ""}${r.payment?.refundedHNL > 0 ? " · CON REEMBOLSO" : ""}`,
             // Sin lo que ya se devolvió.
             total: netTotal(r),
-            paymentMethod: typeof r.payment === "string" ? r.payment : r.payment?.method,
+            // Con qué pagó de verdad, si se marcó PAGADA con otro método.
+            paymentMethod: r.paid?.method || (typeof r.payment === "string" ? r.payment : r.payment?.method),
             by: r.confirmation?.approvedByEmail || adminEmails[r.confirmation?.approvedBy] || (r.uid ? "SITIO" : ""),
             date: asDate(r.confirmation?.approvedAt) || asDate(r.updatedAt) || asDate(r.createdAt)
         }));

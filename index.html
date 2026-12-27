@@ -12,11 +12,14 @@
         />
         <link rel="stylesheet" href="css/admin.css" />
         <link rel="stylesheet" href="css/admin-ux.css" />
+        <link rel="stylesheet" href="css/admin-phone.css" />
+        <link rel="stylesheet" href="css/admin-extra.css" />
+        <link rel="icon" href="/icon-192.png" />
     </head>
     <body>
         <section id="loginScreen" class="login-screen">
             <div class="login-panel">
-                <span class="eyebrow">SIMULADORES INERCIA</span>
+                <img class="brand-logo" src="/logo.webp" alt="Simuladores Inercia" width="190" height="50" />
                 <h1>PANEL <b>ADMIN</b></h1>
                 <form id="loginForm">
                     <label>Correo electrónico<input id="loginEmail" type="email" required /></label
@@ -28,16 +31,20 @@
         </section>
         <div id="adminShell" class="shell" hidden>
             <aside class="sidebar">
-                <nav>
-                    <button class="nav active" data-view="reservas" data-title="RESERVAS" data-eyebrow="CALENDARIO">RESERVAS<span id="pendingBadge" class="nav-badge" hidden></span></button
-                    ><button class="nav" data-view="rigs" data-title="SIMULADORES" data-eyebrow="INVENTARIO">RIGS</button
-                    ><button class="nav" data-view="ventas" data-title="VENTAS" data-eyebrow="INGRESOS">VENTAS</button
-                    ><button class="nav" data-view="usuarios" data-title="USUARIOS REGISTRADOS" data-eyebrow="CLIENTES">USUARIOS</button
-                    ><button class="nav" data-view="promos" data-title="PROMOCIONES" data-eyebrow="PRECIOS">PROMOS</button
-                    ><button class="nav" data-view="solicitudes" data-title="SOLICITUDES DE CAMBIO" data-eyebrow="DESDE MIS RESERVAS">SOLICITUDES<span id="requestsBadge" class="nav-badge" hidden></span></button
-                    ><button class="nav" data-view="reembolsos" data-title="REEMBOLSOS" data-eyebrow="PAYPAL">REEMBOLSOS</button
-                    ><button class="nav" data-view="configuracion" data-title="CONFIGURACIÓN" data-eyebrow="SISTEMA">CONFIGURACIÓN</button
-                    ><button class="nav" data-view="actividad" data-title="ACTIVIDAD DEL PANEL" data-eyebrow="REGISTRO">ACTIVIDAD</button>
+                <img class="brand-logo" src="/logo.webp" alt="Simuladores Inercia" width="190" height="50" />
+                <nav aria-label="Secciones">
+                    <button class="nav" data-view="resumen" data-title="RESUMEN" data-eyebrow="HOY EN EL LOCAL"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 17a8 8 0 1 1 16 0M12 17l4-6M3 20h18"/></svg>RESUMEN</button>
+                    <button class="nav" data-view="reservas" data-title="RESERVAS" data-eyebrow="CALENDARIO"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16v14H4zM4 10h16M8 3v5M16 3v5"/></svg>RESERVAS<span id="pendingBadge" class="nav-badge" hidden></span></button>
+                    <button class="nav" data-view="solicitudes" data-title="SOLICITUDES DE CAMBIO" data-eyebrow="DESDE MIS RESERVAS"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9h13l-4-4M20 15H7l4 4"/></svg>SOLICITUDES<span id="requestsBadge" class="nav-badge" hidden></span></button>
+                    <button class="nav" data-view="rigs" data-title="SIMULADORES" data-eyebrow="LA PISTA"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="2.4"/><path d="M3.3 10.5 9.7 12M20.7 10.5 14.3 12M12 14.4V21"/></svg>RIGS</button>
+                    <button class="nav" data-view="ventas" data-title="VENTAS" data-eyebrow="INGRESOS"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6"/></svg>VENTAS</button>
+                    <button class="nav" data-view="gastos" data-title="GASTOS" data-eyebrow="EGRESOS"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h15v12H3zM3 7l11-4v4M18 11h3v4h-5a2 2 0 0 1 0-4z"/></svg>GASTOS</button>
+                    <button class="nav" data-view="inventario" data-title="INVENTARIO" data-eyebrow="LO QUE HAY"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9zM4 7.5l8 4.5 8-4.5M12 12v9"/></svg>INVENTARIO</button>
+                    <button class="nav" data-view="usuarios" data-title="USUARIOS REGISTRADOS" data-eyebrow="CLIENTES"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 13a8 8 0 0 1 16 0v5h-8l-2-3H4zM12 15h8"/></svg>USUARIOS</button>
+                    <button class="nav" data-view="promos" data-title="PROMOCIONES" data-eyebrow="PRECIOS"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12V4h8l10 10-8 8zM7.5 8.5h.01"/></svg>PROMOS</button>
+                    <button class="nav" data-view="reembolsos" data-title="REEMBOLSOS" data-eyebrow="PLATA DEVUELTA"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9h11a5 5 0 0 1 0 10H8M8 5 4 9l4 4"/></svg>REEMBOLSOS</button>
+                    <button class="nav" data-view="configuracion" data-title="CONFIGURACIÓN" data-eyebrow="SISTEMA"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg>CONFIGURACIÓN</button>
+                    <button class="nav" data-view="actividad" data-title="ACTIVIDAD DEL PANEL" data-eyebrow="REGISTRO"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="13" r="8"/><path d="M12 13V8M9 2h6"/></svg>ACTIVIDAD</button>
                 </nav>
                 <div class="user"><button id="botStatus" type="button" class="bot-status" data-state="off" hidden><i></i><span class="bot-status-label">BOT</span></button><button id="alertsToggle" type="button" class="alerts-toggle" data-state="off"><i></i><span>AVISOS: NO</span></button><span id="adminEmail"></span><button id="logoutBtn">CERRAR SESIÓN</button></div>
             </aside>
@@ -50,15 +57,69 @@
                     <div class="top-actions">
                         <div data-view-actions="rigs" hidden><button id="newRigBtn" class="primary" type="button" data-admin-only>NUEVO RIG</button></div>
                         <div data-view-actions="ventas" hidden>
+                            <button id="cashCloseBtn" class="ghost" type="button">CIERRE DE CAJA</button>
                             <button id="exportSalesBtn" class="ghost" type="button">EXPORTAR CSV</button>
                             <button id="manageProductsBtn" class="ghost" type="button">PRODUCTOS</button>
                             <button id="newSaleBtn" class="primary" type="button">NUEVA VENTA</button>
+                        </div>
+                        <div data-view-actions="gastos" hidden>
+                            <button id="exportExpensesBtn" class="ghost" type="button">EXPORTAR CSV</button>
+                            <button id="fixedExpensesBtn" class="ghost" type="button">GASTOS FIJOS</button>
+                            <button id="newExpenseBtn" class="primary" type="button">NUEVO GASTO</button>
+                        </div>
+                        <div data-view-actions="inventario" hidden>
+                            <button id="exportInventoryBtn" class="ghost" type="button">EXPORTAR CSV</button>
+                            <button id="newItemBtn" class="primary" type="button">NUEVO ARTÍCULO</button>
                         </div>
                         <div data-view-actions="usuarios" hidden><button id="refreshUsersBtn" class="ghost" type="button">ACTUALIZAR</button></div>
                         <div data-view-actions="promos" hidden><button id="newPromoBtn" class="primary" type="button">NUEVA PROMO</button></div>
                         <div data-view-actions="actividad" hidden><button id="refreshLogBtn" class="ghost" type="button">ACTUALIZAR</button></div>
                     </div>
                 </header>
+                <section id="view-resumen" class="view">
+                    <div class="card rig-use" data-rig-use></div>
+                    <div id="summaryMetrics" class="metrics"></div>
+                    <div class="split split--wide">
+                        <div class="card"><h3>RESERVAS DE HOY</h3><div id="todayList"></div></div>
+                        <div class="card"><h3>POR HACER</h3><div id="todoList"></div></div>
+                    </div>
+                    <div class="card">
+                        <h3 id="moneyTitle">ESTE MES</h3>
+                        <p id="moneyDay" class="money-read"></p>
+                        <div id="moneyChart"></div>
+                    </div>
+                </section>
+                <section id="view-gastos" class="view">
+                    <div class="month-nav">
+                        <button id="expensePrev" class="ghost" type="button" aria-label="Mes anterior">←</button>
+                        <strong id="expenseMonth" aria-live="polite"></strong>
+                        <button id="expenseNext" class="ghost" type="button" aria-label="Mes siguiente">→</button>
+                    </div>
+                    <div id="expenseMetrics" class="metrics"></div>
+                    <div class="split">
+                        <div class="card"><h3>GASTOS FIJOS</h3><div id="fixedList"></div></div>
+                        <div class="card"><h3>EN QUÉ SE FUE</h3><div id="expenseCategories"></div></div>
+                    </div>
+                    <button id="expenseFilter" class="ghost" type="button" hidden></button>
+                    <div class="table">
+                        <table>
+                            <thead><tr><th>FECHA</th><th>CONCEPTO</th><th>CATEGORÍA</th><th>PAGO</th><th>MONTO</th><th></th></tr></thead>
+                            <tbody id="expensesTable"></tbody>
+                        </table>
+                    </div>
+                </section>
+                <section id="view-inventario" class="view">
+                    <div class="inventory-bar">
+                        <div id="inventoryFilters" class="filters"></div>
+                        <input id="inventorySearch" type="search" placeholder="Buscar artículo o lugar" aria-label="Buscar en el inventario" />
+                    </div>
+                    <div class="table">
+                        <table>
+                            <thead><tr><th>ARTÍCULO</th><th>ÁREA</th><th>HAY</th><th></th><th></th></tr></thead>
+                            <tbody id="inventoryTable"></tbody>
+                        </table>
+                    </div>
+                </section>
                 <section id="view-reservas" class="view active">
                     <div class="toolbar">
                         <div class="date-nav">
@@ -86,8 +147,10 @@
                         <span class="legend-hint">Tocá una celda vacía para reservar · ← → cambian de día · / busca · N nueva reserva</span>
                     </div>
                     <div class="calendar" id="reservationCalendar"></div>
+                    <div id="dayList" class="day-list"></div>
                 </section>
                 <section id="view-rigs" class="view">
+                    <div class="card rig-use" data-rig-use></div>
                     <div id="rigMetrics" class="metrics"></div>
                     <div id="rigList" class="rig-list"></div>
                 </section>
@@ -232,11 +295,13 @@
                 </section>
                 <section id="view-reembolsos" class="view">
                     <div class="filters">
-                        <button class="filter active" data-refund-filter="pending" type="button">CON SALDO</button
+                        <button class="filter active" data-refund-filter="pending" type="button">SE PUEDEN DEVOLVER</button
+                        ><button class="filter" data-refund-filter="due" type="button">CANCELADAS SIN DEVOLVER</button
                         ><button class="filter" data-refund-filter="refunded" type="button">REEMBOLSADAS</button
                         ><button class="filter" data-refund-filter="all" type="button">TODAS</button>
                     </div>
                     <div id="refundMetrics" class="metrics"></div>
+                    <input id="refundSearch" class="refund-search" type="search" placeholder="Buscar por nombre, código o teléfono" aria-label="Buscar reserva pagada" autocomplete="off" />
                     <div id="refundPanel" class="card refund-panel" hidden></div>
                     <div class="table">
                         <table>
@@ -297,6 +362,7 @@
                             <p class="settings-description">Aplican al momento en el bot, sin reiniciarlo. Para ver su estado tocá el punto de BOT en el menú.</p>
                             <div class="bot-config-row"><label class="check"><input type="checkbox" data-bot="reminders.enabled">RECORDATORIO</label><label class="bot-config-num"><input type="number" min="15" max="1440" step="1" data-bot="reminders.minutesBefore" aria-label="Minutos antes de la sesión"><span>MIN ANTES</span></label></div>
                             <div class="bot-config-row"><label class="check"><input type="checkbox" data-bot="thanks.enabled">AGRADECIMIENTO</label><label class="bot-config-num"><input type="number" min="5" max="720" step="1" data-bot="thanks.minutesAfter" aria-label="Minutos después de terminar"><span>MIN DESPUÉS</span></label></div>
+                            <label class="bot-review">LINK DE RESEÑA EN GOOGLE<input type="url" maxlength="300" data-bot="thanks.reviewUrl" placeholder="https://g.page/r/..." /><small>Se pide en el agradecimiento. Vacío = no se pide.</small></label>
                             <div class="bot-config-row"><label class="check"><input type="checkbox" data-bot="autoReply.enabled">RESPUESTAS AUTOMÁTICAS</label><label class="bot-config-num"><input type="number" min="1" max="120" step="1" data-bot="autoReply.minutes" aria-label="Minutos sin respuesta"><span>MIN SIN RESPUESTA</span></label></div>
                             <div class="bot-config-row"><label class="check"><input type="checkbox" data-bot="pendingNudge.enabled">AVISO DE PENDIENTES AL GRUPO</label><label class="bot-config-num"><input type="number" min="5" max="720" step="1" data-bot="pendingNudge.minutes" aria-label="Minutos sin aprobar"><span>MIN SIN APROBAR</span></label></div>
                             <div class="bot-config-row"><label class="check"><input type="checkbox" data-bot="tomorrowSummary.enabled">RESUMEN DE MAÑANA AL GRUPO</label><label class="bot-config-num"><input type="time" data-bot="tomorrowSummary.time" aria-label="Hora del resumen"><span>HORA</span></label></div>

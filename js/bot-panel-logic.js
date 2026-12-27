@@ -87,7 +87,9 @@ export const WHATSAPP_STEPS = [
     ['pdfStatus', 'PDF'],
     ['updateStatus', 'ACTUALIZADA'],
     ['reminderStatus', 'RECORDATORIO'],
-    ['thanksStatus', 'GRACIAS']
+    ['thanksStatus', 'GRACIAS'],
+    ['closedStatus', 'CANCELADA / RECHAZADA'],
+    ['requestStatus', 'RESPUESTA A SOLICITUD']
 ];
 
 const STATE_LABEL = {
@@ -184,7 +186,7 @@ export const BOT_CONFIG_LIMITS = {
 
 export const BOT_CONFIG_DEFAULTS = {
     reminders: { enabled: true, minutesBefore: 120 },
-    thanks: { enabled: true, minutesAfter: 30 },
+    thanks: { enabled: true, minutesAfter: 30, reviewUrl: '' },
     autoReply: { enabled: true, minutes: 5 },
     pendingNudge: { enabled: true, minutes: 30 },
     tomorrowSummary: { enabled: true, time: '20:00' },
@@ -195,6 +197,18 @@ export const BOT_CONFIG_DEFAULTS = {
 const TIME_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
 
 const MINUTE_FIELD = { reminders: 'minutesBefore', thanks: 'minutesAfter', autoReply: 'minutes', pendingNudge: 'minutes' };
+
+// Link para la reseña de Google: '' si está vacío, null si no es un https válido.
+function reviewLink(value) {
+    const text = String(value || '').trim();
+    if (!text) return '';
+    try {
+        const url = new URL(text);
+        return url.protocol === 'https:' && text.length <= 300 ? url.href : null;
+    } catch {
+        return null;
+    }
+}
 
 export function readBotConfig(raw) {
     const data = raw && typeof raw === 'object' ? raw : {};
@@ -217,6 +231,7 @@ export function readBotConfig(raw) {
             }
         }
     }
+    out.thanks.reviewUrl = reviewLink(data.thanks?.reviewUrl) || '';
 
     return out;
 }
@@ -249,6 +264,11 @@ export function buildBotConfigPayload(form) {
             }
             payload[key][minuteField] = value;
         }
+    }
+
+    payload.thanks.reviewUrl = reviewLink(form?.thanks?.reviewUrl);
+    if (payload.thanks.reviewUrl === null) {
+        return { error: 'El link de la reseña tiene que empezar con https://' };
     }
 
     const time = String(form?.tomorrowSummary?.time || '');

@@ -30,6 +30,9 @@ const bookingsWarning = (list) => {
     return `\nTiene ${plural(list.length, 'reserva futura', 'reservas futuras')}: ${first}${list.length > 3 ? '…' : ''}. Esas reservas no se mueven solas: reasignalas desde EDITAR.`;
 };
 
+/* El volante de cada tipo, el mismo que ve el cliente en el sitio. */
+export const wheelHtml = (rig) => `<img class="wheel" src="/wheel-${normalizeRigType(rig.type) === 'premium' ? 'fanatec' : 'g29'}.svg" alt="" width="54" height="54">`;
+
 export function renderRigs() {
     const prices = readPrices(state.settings);
     const rigs = state.rigs;
@@ -47,7 +50,7 @@ export function renderRigs() {
               .map((r) => {
                   const type = normalizeRigType(r.type);
                   const upcoming = r.status === 'disabled' ? futureBookings(r).length : 0;
-                  return `<div class="rig"><div class="num">${esc(String(r.order ?? '--').padStart(2, '0'))}</div><div><strong>${esc(r.name)} <span class="status ${esc(r.status)}">${statusText(r.status)}</span></strong><small>${esc(type.toUpperCase())} · ${money(prices[type])}/H${
+                  return `<div class="rig ${esc(r.status || 'active')}">${wheelHtml(r)}<div class="num">${esc(String(r.order ?? '--').padStart(2, '0'))}</div><div><strong>${esc(r.name)} <span class="status ${esc(r.status)}">${statusText(r.status)}</span></strong><small>${esc(type.toUpperCase())} · ${money(prices[type])}/H${
                       upcoming ? ` · <b class="warn-text">${plural(upcoming, 'RESERVA FUTURA', 'RESERVAS FUTURAS')}</b>` : ''
                   }</small></div><button class="mini" data-edit="${esc(r.id)}" data-admin-only>EDITAR</button></div>`;
               })

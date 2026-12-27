@@ -9,7 +9,7 @@
 export const TIME_ZONE = "America/Tegucigalpa";
 
 export const money = (value) =>
-    `L ${Number(value || 0).toLocaleString("es-HN", { maximumFractionDigits: 2 })}`;
+    `L ${Number(value || 0).toLocaleString("es-HN", { minimumFractionDigits: Number.isInteger(Number(value || 0)) ? 0 : 2, maximumFractionDigits: 2 })}`;
 
 /* "2026-12-07" -> "07/12/2026". */
 export const fdate = (value) => (value ? String(value).split("-").reverse().join("/") : "N/D");

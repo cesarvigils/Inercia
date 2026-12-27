@@ -85,10 +85,21 @@ export const state = {
     reservations: [],
     rigs: [],
     sales: [],
+    // GASTOS: los de liveStart en adelante, y los recordatorios de cada mes.
+    expenses: [],
+    fixedExpenses: [],
+    expensesLoaded: false,
+    expensesError: '',
+    inventory: [],
+    inventoryLoaded: false,
+    inventoryError: '',
     products: [],
     lockdowns: [],
     settings: {},
     changeRequests: [],
+    // Contadores de UTILIZACIÓN DE RIGS: los abiertos y los de hoy.
+    sessions: [],
+    sessionsError: '',
     reservationsLoaded: false,
     liveStart: '',
     // Reservas leídas fuera de los listeners (años anteriores, historial):
@@ -106,7 +117,12 @@ export const hooks = {
     activeView: () => '',
     openReservation: () => {},
     openNewReservation: () => {},
+    openPending: () => {},
     openEditReservation: () => {},
+    openMarkPaid: () => {},
+    openRefund: () => {},
+    openStart: () => {},
+    onReservationEdited: () => {},
     openUserHistory: () => {},
     onLogged: () => {},
     onReputationChanged: () => {},
@@ -158,6 +174,8 @@ export function modal(html, { onClose = null } = {}) {
     modalOnClose = onClose;
     $('#modalContent').innerHTML = html;
     $('#modalBackdrop').hidden = false;
+    // La misma ventana sirve para todos: el siguiente no abre ya bajado.
+    for (let box = $('#modalContent'); box && box !== document.body; box = box.parentElement) box.scrollTop = 0;
 }
 
 export const modalOpen = () => !$('#modalBackdrop').hidden;

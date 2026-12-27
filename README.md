@@ -1,5 +1,22 @@
 # Inercia Admin
 
+## Demo
+
+La rama `admin-demo` se publica con datos inventados (`demo/`): no usa la base real. Local: `npm run demo`.
+Cuentas: `admin@inercia.test` y `empleado@inercia.test`, clave `demo1234`.
+
+## Gastos
+
+GASTOS usa dos colecciones, `expenses` y `fixedExpenses`. Antes de usarlo con los datos reales hay que
+publicar `firestore.rules` en la consola de Firebase.
+
+## Inventario
+
+INVENTARIO usa la colección `inventory` (también necesita las reglas nuevas). Una venta de un producto enlazado
+descuenta sola, un gasto puede sumar, y al anularlos se devuelve lo movido.
+
+## Base
+
 Pensado para vivir en `/admin` dentro del mismo repo que tu web actual. Usa el `firebase-config.js` existente del root.
 
 ## Autorizar un admin
@@ -48,6 +65,10 @@ match /settings/botStatus {
 ## admin.inerciahn.com
 Si este folder está dentro del proyecto principal, configurá el dominio `admin.inerciahn.com` en Vercel. Para que el subdominio sirva directamente este panel sin `/admin`, lo más limpio es crear un proyecto Vercel separado usando `admin` como Root Directory.
 
+## Utilización de rigs
+
+Los contadores de RESUMEN y RIGS usan dos colecciones: `sessions` (cada uso, con su inicio y fin reales) y `rigUse` (qué contador tiene cada simulador ahora). Antes de usarlos con los datos reales hay que publicar `firestore.rules`. Empezar uno SIN RESERVA crea una reserva aprobada con `walkIn: true`, para que el sitio no venda ese simulador. Al terminar antes de tiempo se borran los `reservationLocks` que sobran y la reserva guarda `freedFrom`.
+
 ## Reembolsos
 
-La vista REEMBOLSOS lista las reservas pagadas con PayPal (del año en curso, igual que el calendario) y reembolsa total o parcialmente. El reembolso lo hace `api/paypal/refund.js` del sitio principal (rama `main`), que tiene las credenciales de PayPal: verifica que quien llama esté en `adminUsers` con `enabled: true`, reembolsa el capture en USD con la tasa guardada en la reserva y registra `payment.refundedHNL` y `payment.refunds[]`. `vercel.json` reescribe `/api/paypal/refund` hacia `https://inerciahn.com`, así que el panel lo llama en su mismo dominio. Si el sitio usa otro dominio principal (por ejemplo `www.`), cambiá ese destino. Reembolsar no cambia el estado de la reserva: rechazala aparte si corresponde.
+La vista REEMBOLSOS lista las reservas pagadas (del año en curso, igual que el calendario) y las devuelve todo o en parte. En efectivo o por transferencia solo registra lo que ya se devolvió (`payment.refunds[]` con `method` y `date`; los de efectivo se restan del cierre de caja). Después de una devolución así, el resto ya no se ofrece por PayPal. El de PayPal lo hace `api/paypal/refund.js` del sitio principal (rama `main`), que tiene las credenciales de PayPal: verifica que quien llama esté en `adminUsers` con `enabled: true`, reembolsa el capture en USD con la tasa guardada en la reserva y registra `payment.refundedHNL` y `payment.refunds[]`. `vercel.json` reescribe `/api/paypal/refund` hacia `https://inerciahn.com`, así que el panel lo llama en su mismo dominio. Si el sitio usa otro dominio principal (por ejemplo `www.`), cambiá ese destino. Reembolsar no cambia el estado de la reserva: rechazala aparte si corresponde.

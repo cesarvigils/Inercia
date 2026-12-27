@@ -10,11 +10,13 @@
  * `.filter` también agarraba los botones de REEMBOLSOS.
  */
 
-import { occupancyHeatmap } from './admin-insights.js';
+import { logEntry, occupancyHeatmap } from './admin-insights.js';
 import { addDays } from './calendar-logic.js';
-import { ftime, money, plural } from './format.js';
+import { cashClosing, cashDifference } from './cash-logic.js';
+import { fdate, ftime, money, plural, toDate } from './format.js';
 import { esc } from './html-safety.js';
-import { $, $$, activeRigs, closeModal, downloadCsv, fs, hooks, logAction, modal, state, today } from './panel.js';
+import { addWithStock, itemOfProduct, voidWithStock } from './inventory-writes.js';
+import { $, $$, activeRigs, closeModal, downloadCsv, fs, hooks, logAction, mergeById, modal, state, today } from './panel.js';
 import { DAY_SHORT } from './promo-logic.js';
 import {
     PAYMENT_LABELS,
@@ -78,8 +80,14 @@ export function setupSales() {
     };
     $('#exportSalesBtn').onclick = exportSales;
     $('#newSaleBtn').onclick = openNewSale;
+    $('#cashCloseBtn').onclick = () => openCashClosing();
     $('#manageProductsBtn').onclick = renderProductsModal;
     $('#salesTable').addEventListener('click', (event) => {
+        if (event.target.closest('[data-all-sales]')) {
+            showAll = true;
+            renderSales();
+            return;
+        }
         const button = event.target.closest('[data-void]');
         if (button) voidSale(button.dataset.void, button);
     });
@@ -171,6 +179,12 @@ function saleRowHtml(s) {
     </tr>`;
 }
 
+// Un mes son cientos de filas: primero las últimas, y el resto si se pide.
+const FIRST_ROWS = 40;
+let showAll = false;
+const moreRowHtml = (count) =>
+    showAll || count <= FIRST_ROWS ? '' : `<tr class="more-row"><td colspan="7"><button type="button" class="ghost" data-all-sales>VER LAS ${count} VENTAS</button></td></tr>`;
+
 export function renderSales() {
     const rows = salesRows();
     const counted = rows.filter(countsAsSale);
@@ -199,7 +213,7 @@ export function renderSales() {
         .join('');
 
     $('#salesTable').innerHTML = rows.length
-        ? rows.map(saleRowHtml).join('')
+        ? rows.slice(0, showAll ? rows.length : FIRST_ROWS).map(saleRowHtml).join('') + moreRowHtml(rows.length)
         : '<tr><td colspan="7">No hay ventas en este período.</td></tr>';
     $('#exportSalesBtn').disabled = !counted.length;
 }
@@ -228,13 +242,13 @@ async function voidSale(id, button) {
         button,
         '...',
         () =>
-            fs.updateDoc(fs.doc(fs.db, 'sales', id), {
+            voidWithStock('sales', sale, {
                 voided: true,
                 voidedAt: fs.serverTimestamp(),
                 voidedBy: state.currentUser.uid,
                 voidedByEmail: state.currentUser.email || null,
                 voidReason: String(answer.reason || '').trim().slice(0, 200) || null
-            }),
+            }, saleDescription(sale)),
         { success: 'Venta anulada.', error: 'No se pudo anular la venta.' }
     );
     if (!ok) return;
@@ -243,6 +257,119 @@ async function voidSale(id, button) {
     if (old) Object.assign(old, { voided: true, voidReason: answer.reason || null, voidedByEmail: state.currentUser.email || null });
     renderSales();
     logAction('saleVoid', { type: 'sale', id, label: saleDescription(sale) }, `${money(sale.total)}${answer.reason ? ` · ${answer.reason}` : ''}`);
+}
+
+/* ---------------- cierre de caja ---------------- */
+
+/*
+ * CIERRE DE CAJA: el efectivo que tendría que haber hoy (reservas marcadas
+ * PAGADA hoy + ventas manuales) contra lo contado. Se guarda en adminLog
+ * (ACTIVIDAD), que nadie puede editar ni borrar. Se puede cerrar de nuevo:
+ * quedan los dos cierres.
+ */
+async function openCashClosing(date = today()) {
+    // Un reembolso de hoy puede ser de una reserva de hace meses, que no está en memoria.
+    let older = [];
+    let missing = false;
+    try {
+        const found = await fs.getDocs(fs.query(fs.collection(fs.db, 'reservations'), fs.where('payment.cashRefundDays', 'array-contains', date)));
+        older = found.docs.map((d) => ({ id: d.id, ...d.data() }));
+    } catch (error) {
+        console.error('[CIERRE] Reembolsos:', error);
+        missing = true;
+    }
+    const data = cashClosing({ reservations: mergeById(state.reservations, older), sales: state.sales, expenses: state.expenses, date });
+    modal(`
+        <span class="eyebrow">VENTAS</span>
+        <h2>CIERRE DE CAJA</h2>
+        <form id="cashForm">
+            <label>DÍA<input id="cashDate" type="date" value="${esc(date)}" max="${esc(today())}" min="${esc(state.liveStart || '')}" required></label>
+            <dl class="cash-lines">
+                <div><dt>Reservas cobradas en efectivo</dt><dd>${money(data.reservationsCash)}</dd></div>
+                <div><dt>Ventas en efectivo</dt><dd>${money(data.salesCash)}</dd></div>
+                ${data.expensesCash ? `<div><dt>Gastos pagados de la caja</dt><dd>− ${money(data.expensesCash)}</dd></div>` : ''}
+                ${data.refundsCash ? `<div><dt>Reembolsos en efectivo</dt><dd>− ${money(data.refundsCash)}</dd></div>` : ''}
+                <div class="cash-total"><dt>TIENE QUE HABER</dt><dd>${money(data.expected)}</dd></div>
+                ${data.fromFund ? `<div><dt>Salió del fondo de caja, hay que reponerlo</dt><dd>${money(data.fromFund)}</dd></div>` : ''}
+            </dl>
+            ${missing ? '<p class="form-warn">No se pudieron revisar los reembolsos de reservas viejas. Cerrá y abrí de nuevo antes de guardar.</p>' : ''}
+            ${
+                data.unpaid.length
+                    ? `<div class="cash-unpaid"><strong>${plural(data.unpaid.length, 'RESERVA SIN MARCAR COMO PAGADA', 'RESERVAS SIN MARCAR COMO PAGADAS')}</strong>
+                        <p>No están sumadas. Si ya pagaron, abrilas y tocá MARCAR PAGADA.</p>
+                        ${data.unpaid.map((r) => `<button type="button" class="cash-unpaid-row" data-cash-open="${esc(r.id)}"><span>${esc(ftime(r.time))} · ${esc(r.label)}</span><b>${money(r.total)}</b></button>`).join('')}</div>`
+                    : ''
+            }
+            <label>EFECTIVO CONTADO (SIN EL FONDO DE CAJA)<input id="cashCounted" type="number" inputmode="decimal" min="0" step="0.01" required></label>
+            <p id="cashDiff" class="cash-diff" role="status"></p>
+            <label>NOTA (OPCIONAL)<input id="cashNote" type="text" maxlength="120" autocomplete="off"></label>
+            <button class="primary" type="submit">GUARDAR CIERRE</button>
+        </form>
+        <div id="cashHistory" class="cash-history"></div>
+    `);
+    loadCashHistory(date);
+
+    const difference = () => cashDifference(data.expected, $('#cashCounted').value);
+    $('#cashDate').onchange = (e) => e.target.value && openCashClosing(e.target.value);
+    $('#cashCounted').oninput = () => {
+        const diff = difference();
+        const box = $('#cashDiff');
+        box.className = `cash-diff ${diff === null ? '' : diff === 0 ? 'ok' : 'off'}`;
+        box.textContent = diff === null ? '' : diff === 0 ? 'CUADRA' : diff > 0 ? `SOBRAN ${money(diff)}` : `FALTAN ${money(-diff)}`;
+    };
+    $$('[data-cash-open]').forEach(
+        (b) =>
+            (b.onclick = () => {
+                closeModal();
+                hooks.openReservation(b.dataset.cashOpen);
+            })
+    );
+    $('#cashForm').onsubmit = async (e) => {
+        e.preventDefault();
+        const diff = difference();
+        if (diff === null) return toast('Poné cuánto efectivo contaste.', 'error');
+        const counted = Number($('#cashCounted').value);
+        const note = $('#cashNote').value.trim();
+        const details = [
+            `Tenía que haber ${money(data.expected)}`,
+            `contado ${money(counted)}`,
+            diff === 0 ? 'cuadra' : diff > 0 ? `sobran ${money(diff)}` : `faltan ${money(-diff)}`,
+            data.expensesCash ? `gastos de la caja ${money(data.expensesCash)}` : '',
+            data.refundsCash ? `reembolsos ${money(data.refundsCash)}` : '',
+            data.fromFund ? `del fondo ${money(data.fromFund)}` : '',
+            data.unpaid.length ? plural(data.unpaid.length, 'reserva sin marcar', 'reservas sin marcar') : '',
+            note
+        ].filter(Boolean).join(' · ');
+        const ok = await withBusy(
+            e.submitter || $('#cashForm button[type="submit"]'),
+            'GUARDANDO...',
+            () =>
+                fs.addDoc(fs.collection(fs.db, 'adminLog'), {
+                    ...logEntry({ action: 'cashClose', admin: state.currentUser, target: { type: 'cash', id: date, label: `Caja del ${fdate(date)}` }, details }),
+                    at: fs.serverTimestamp()
+                }),
+            { success: 'Cierre de caja guardado.', error: 'No se pudo guardar el cierre.' }
+        );
+        if (!ok) return;
+        hooks.onLogged();
+        closeModal();
+    };
+}
+
+// Los cierres ya guardados de ese día (un solo filtro: no necesita índice).
+async function loadCashHistory(date) {
+    try {
+        const snap = await fs.getDocs(fs.query(fs.collection(fs.db, 'adminLog'), fs.where('targetId', '==', date)));
+        const box = $('#cashHistory');
+        const list = snap.docs.map((d) => d.data()).filter((x) => x.action === 'cashClose' && x.targetId === date);
+        if (!box || $('#cashDate')?.value !== date || !list.length) return;
+        box.innerHTML = `<strong>YA SE CERRÓ</strong>${list
+            .sort((a, b) => (toDate(a.at) || 0) - (toDate(b.at) || 0))
+            .map((x) => `<p>${esc(toDate(x.at) ? timeOf(toDate(x.at)) : '')} · ${esc(x.adminEmail || '')}<br>${esc(x.details)}</p>`)
+            .join('')}`;
+    } catch (error) {
+        console.warn('[CAJA] No se pudieron leer los cierres anteriores:', error?.code || error);
+    }
 }
 
 /* ---------------- ocupación ---------------- */
@@ -317,6 +444,7 @@ function openNewSale() {
                 </select>
             </label>
             <label>PRODUCTO / CONCEPTO<input id="sd" required autocomplete="off"></label>
+            <p id="saleStock" class="settings-description" role="status"></p>
             <div class="form-row">
                 <label>CANTIDAD<input id="sq" type="number" min="1" step="1" value="1" required></label>
                 <label>PRECIO UNITARIO<input id="sp" type="number" min="0" step="0.01" required></label>
@@ -340,6 +468,8 @@ function openNewSale() {
         const product = state.products.find((p) => p.id === e.target.value);
         $('#sd').value = product ? product.name : '';
         $('#sp').value = product ? Number(product.price || 0) : '';
+        const item = itemOfProduct(product?.id);
+        $('#saleStock').textContent = item ? (item.quantity > 0 ? `En inventario: ${item.quantity}` : 'Según el inventario no hay. Podés venderlo igual.') : '';
         calculate();
     };
     $('#sq').oninput = calculate;
@@ -354,13 +484,14 @@ function openNewSale() {
         const total = Math.round(quantity * unitPrice * 100) / 100;
         const description = $('#sd').value.trim();
         const paymentMethod = $('#sm').value;
+        const productId = $('#saleProduct').value || null;
         const ok = await withBusy(
             e.currentTarget.querySelector('button[type="submit"]'),
             'REGISTRANDO...',
             () =>
-                fs.addDoc(fs.collection(fs.db, 'sales'), {
+                addWithStock('sales', {
                     type: 'manual',
-                    productId: $('#saleProduct').value || null,
+                    productId,
                     description,
                     quantity,
                     unitPrice,
@@ -369,7 +500,7 @@ function openNewSale() {
                     createdBy: state.currentUser.uid,
                     createdByEmail: state.currentUser.email || null,
                     createdAt: fs.serverTimestamp()
-                }),
+                }, itemOfProduct(productId)?.id, { change: -quantity, reason: 'venta' }),
             { success: `Venta registrada: ${money(total)}.`, error: 'No se pudo registrar la venta.' }
         );
         if (!ok) return;

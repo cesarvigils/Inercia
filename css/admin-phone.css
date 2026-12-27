@@ -1,0 +1,260 @@
+/* =========================================================
+   MARCA PAGADA Y CIERRE DE CAJA
+   ========================================================= */
+
+.is-paid { color: var(--green); }
+.is-due { color: var(--orange); }
+
+.cash-lines { margin: 0 0 18px; }
+
+.cash-lines > div {
+    display: flex;
+    justify-content: space-between;
+    gap: 16px;
+    padding: 10px 0;
+    border-bottom: 1px solid var(--border);
+}
+
+.cash-lines dt { color: var(--muted); }
+.cash-lines dd { margin: 0; font-weight: 600; font-variant-numeric: tabular-nums; }
+
+.cash-lines .cash-total dt,
+.cash-lines .cash-total dd {
+    color: var(--text);
+    font: 400 24px var(--display);
+}
+
+.cash-unpaid {
+    margin-bottom: 18px;
+    padding: 12px 14px;
+    border: 1px solid var(--orange);
+}
+
+.cash-unpaid p {
+    margin: 4px 0 8px;
+    color: var(--muted);
+    font-size: 13px;
+}
+
+.cash-unpaid-row {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+    width: 100%;
+    padding: 9px 0;
+    border: 0;
+    border-top: 1px solid var(--border);
+    background: none;
+    color: var(--text);
+    font: inherit;
+    font-size: 14px;
+    text-align: left;
+    cursor: pointer;
+}
+
+.cash-unpaid-row:hover { color: var(--orange); }
+.cash-unpaid-row b { white-space: nowrap; }
+
+.cash-diff {
+    min-height: 24px;
+    margin: -4px 0 12px;
+    font: 400 20px var(--display);
+}
+
+.cash-diff.ok { color: var(--green); }
+.cash-diff.off { color: var(--red); }
+
+.cash-history:not(:empty) {
+    margin-top: 20px;
+    padding-top: 14px;
+    border-top: 1px solid var(--border);
+    font-size: 13px;
+}
+
+.cash-history p { margin: 8px 0 0; color: var(--muted); }
+
+.bot-review { display: block; margin: 4px 0 14px; }
+.bot-review small { display: block; margin-top: 6px; color: var(--muted); }
+
+
+/* =========================================================
+   TELÉFONO
+   Encabezado compacto, la lista del día en vez del calendario
+   de 1200 px, y las tablas como fichas.
+   ========================================================= */
+
+.day-list { display: none; }
+
+@media (max-width: 760px) {
+    .sidebar {
+        position: sticky;
+        top: 0;
+        z-index: 20;
+        display: flex;
+        flex-direction: column-reverse;
+        width: 100%;
+        height: auto;
+        padding: 10px 16px 0;
+        border-right: 0;
+        border-bottom: 1px solid var(--border);
+    }
+
+    .sidebar nav {
+        display: flex;
+        margin: 6px -16px 0;
+        padding: 0 8px;
+        overflow-x: auto;
+        scrollbar-width: none;
+    }
+
+    .nav {
+        flex: 0 0 auto;
+        width: auto;
+        min-height: 44px;
+        padding: 10px 12px;
+    }
+
+    .user {
+        display: flex;
+        align-items: center;
+        gap: 18px;
+        margin: 0;
+        padding: 0;
+        border: 0;
+    }
+
+    .user .bot-status,
+    .user .alerts-toggle { margin: 0; min-height: 32px; }
+
+    .user #adminEmail { display: none; }
+    .user #logoutBtn { margin-left: auto; min-height: 32px; white-space: nowrap; }
+
+    .shell main {
+        margin-left: 0;
+        padding: 18px 16px 45px;
+    }
+
+    .top { margin-bottom: 14px; padding-bottom: 14px; }
+    .filters .filter { flex: 1 1 30%; white-space: nowrap; }
+    .users-toolbar { flex-wrap: wrap; }
+    .users-toolbar input[type='search'] { flex: 1 1 100%; }
+    .top .eyebrow { display: none; }
+    .top h1 { font-size: 34px; }
+
+    /* RESERVAS */
+    #view-reservas.active {
+        display: flex;
+        flex-direction: column;
+    }
+
+    #view-reservas .toolbar { gap: 10px; margin-bottom: 14px; }
+    #view-reservas #exportReservationsBtn { display: none; }
+    #view-reservas .day-summary { order: 2; margin: 22px 0 0; }
+    #view-reservas .legend { display: none; }
+
+    .calendar:not(.week) { display: none; }
+    .day-list { display: grid; gap: 8px; }
+
+    .calendar.week .cal-head,
+    .calendar.week .cal-row {
+        min-width: 0;
+        grid-template-columns: 58px repeat(7, minmax(0, 1fr));
+    }
+
+    .calendar.week .cell { padding: 2px; font-size: 11px; white-space: normal; }
+    .calendar.week .week-day { padding: 6px 0; font-size: 12px; line-height: 1.2; white-space: normal; }
+
+    .day-note {
+        margin: 0;
+        padding: 10px 12px;
+        border: 1px solid var(--border);
+        color: var(--muted);
+        font-size: 13px;
+    }
+
+    .day-empty {
+        margin: 0;
+        padding: 28px 0;
+        color: var(--muted);
+        text-align: center;
+    }
+
+    /* admin.css pinta .pending/.approved/.noshow de color (puntos del calendario). */
+    .day-item,
+    .day-item.pending,
+    .day-item.approved,
+    .day-item.noshow {
+        border: 1px solid var(--border);
+        background: var(--panel);
+        color: var(--text);
+    }
+
+    .day-item.pending { border-color: var(--orange); }
+
+    .day-open {
+        display: grid;
+        grid-template-columns: 82px minmax(0, 1fr);
+        gap: 12px;
+        width: 100%;
+        padding: 12px;
+        border: 0;
+        background: none;
+        color: inherit;
+        font: inherit;
+        text-align: left;
+        cursor: pointer;
+    }
+
+    .day-time { font: 400 22px/1.1 var(--display); }
+    .day-time small,
+    .day-who small { display: block; margin-top: 3px; color: var(--muted); font: 400 13px/1.35 var(--body, inherit); }
+    .day-who strong { font-size: 16px; }
+    .day-actions { padding: 0 12px 12px; }
+    .day-actions button { width: 100%; min-height: 44px; }
+
+    /* Tablas como fichas */
+    .table { overflow: visible; border: 0; background: none; }
+
+    .table table,
+    .table tbody,
+    .table tr,
+    .table td { display: block; width: auto; min-width: 0; }
+
+    .table thead { display: none; }
+
+    .table tr {
+        margin-bottom: 10px;
+        padding: 8px 14px;
+        border: 1px solid var(--border);
+        background: var(--panel);
+    }
+
+    .table td {
+        padding: 6px 0;
+        border: 0;
+        text-align: left;
+        white-space: normal;
+        overflow-wrap: anywhere;
+    }
+
+    .table td[data-label] {
+        display: grid;
+        grid-template-columns: 104px minmax(0, 1fr);
+        gap: 0 12px;
+    }
+
+    .table td[data-label]::before {
+        content: attr(data-label);
+        grid-row: 1 / span 6;
+        color: var(--muted);
+        font: 400 14px/1.5 var(--display);
+    }
+
+    .table td[data-label] > * { grid-column: 2; justify-self: start; }
+    .table td[data-label] > br { display: none; }
+    .table td[data-label='']::before { content: none; }
+    .table td.row-actions[data-label] { display: flex; flex-wrap: wrap; gap: 8px; justify-content: stretch; }
+    .table td.row-actions[data-label]:empty { display: none; }
+    .table td.row-actions::before { content: none !important; }
+    .table td.row-actions button { flex: 1 1 auto; min-height: 44px; }
+}

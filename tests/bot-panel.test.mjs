@@ -159,7 +159,7 @@ test('ajustes del bot: guardar valida cada número y la hora', () => {
   };
   assert.deepEqual(buildBotConfigPayload(form).payload, {
     reminders: { enabled: true, minutesBefore: 120 },
-    thanks: { enabled: false, minutesAfter: 30 },
+    thanks: { enabled: false, minutesAfter: 30, reviewUrl: '' },
     autoReply: { enabled: true, minutes: 5 },
     pendingNudge: { enabled: true, minutes: 30 },
     tomorrowSummary: { enabled: true, time: '20:30' },
@@ -210,4 +210,16 @@ test('tarjeta BOT: caídas, la más reciente primero, con la que sigue abierta',
   assert.equal(rows[1].detail, '7 min · 2 mensajes al volver');
   assert.equal(rows[2].detail, '2 h 5 min');
   assert.deepEqual(outageRows(null), []);
+});
+
+test('ajustes del bot: el link de la reseña solo se guarda si es https', () => {
+  assert.equal(readBotConfig({}).thanks.reviewUrl, '');
+  assert.equal(readBotConfig({ thanks: { reviewUrl: 'javascript:alert(1)' } }).thanks.reviewUrl, '');
+  const form = (reviewUrl) => {
+    const base = readBotConfig({});
+    return buildBotConfigPayload({ ...base, thanks: { ...base.thanks, reviewUrl } });
+  };
+  assert.equal(form(' https://g.page/r/abc/review ').payload.thanks.reviewUrl, 'https://g.page/r/abc/review');
+  assert.equal(form('').payload.thanks.reviewUrl, '');
+  assert.match(form('g.page/r/abc').error, /https/);
 });

@@ -75,7 +75,9 @@ async function resolveChangeRequest(request, status, adminNote = '') {
     if (reservation) {
         batch.update(fs.doc(fs.db, 'reservations', request.reservationId), {
             'changeRequest.status': status,
-            'changeRequest.adminNote': note
+            'changeRequest.adminNote': note,
+            // El bot avisa solo si es reciente (y una sola vez).
+            'changeRequest.resolvedAt': fs.serverTimestamp()
         });
     }
     await batch.commit();
@@ -98,7 +100,7 @@ function replyToast(request, outcome, note = '') {
     const box = document.createElement('div');
     box.className = 'request-reply';
     box.setAttribute('role', 'status');
-    box.innerHTML = `<span>¿Le avisás al cliente?</span><a href="${esc(wa)}" target="_blank" rel="noopener noreferrer">ESCRIBIRLE POR WHATSAPP</a><button type="button" aria-label="Cerrar">×</button>`;
+    box.innerHTML = `<span>El bot le avisa por WhatsApp.</span><a href="${esc(wa)}" target="_blank" rel="noopener noreferrer">ESCRIBIRLE YO</a><button type="button" aria-label="Cerrar">×</button>`;
     box.querySelector('button').onclick = () => box.remove();
     box.querySelector('a').addEventListener('click', () => setTimeout(() => box.remove(), 300));
     document.body.append(box);

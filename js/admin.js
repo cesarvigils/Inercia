@@ -3,13 +3,17 @@
  * listeners de Firestore, la navegación entre vistas, el teclado y los
  * avisos. Cada vista vive en su archivo:
  *
+ *   js/resumen-view.js      RESUMEN (hoy, pendientes, plata del mes)
+ *   js/use-view.js          UTILIZACIÓN DE RIGS (contadores, en RESUMEN y RIGS)
  *   js/reservas-view.js     RESERVAS (calendario, búsqueda, detalle, formularios)
  *   js/solicitudes-view.js  SOLICITUDES
  *   js/rigs-view.js         RIGS
  *   js/ventas-view.js       VENTAS (ventas, ocupación, productos)
+ *   js/gastos-view.js       GASTOS (del mes, por categoría, gastos fijos)
+ *   js/inventario-view.js   INVENTARIO (equipo, repuestos, limpieza, para vender)
  *   js/usuarios-view.js     USUARIOS (perfil, historial, membresías)
  *   js/promos-view.js       PROMOS
- *   js/refunds-view.js      REEMBOLSOS
+ *   js/refunds-view.js      REEMBOLSOS (PayPal, efectivo, transferencia)
  *   js/config-view.js       CONFIGURACIÓN (precios, horario, bot, bloqueos)
  *   js/actividad-view.js    ACTIVIDAD
  *
@@ -27,6 +31,7 @@ import { watchBotStatus } from './bot-status.js';
 import { addDays, pendingCount, weekDates } from './calendar-logic.js';
 import { sortRequests } from './change-request-logic.js';
 import { plural } from './format.js';
+import { forgetExpenses, onFixedChanged, openMonth, renderExpenses, setupExpenses } from './gastos-view.js';
 import { loadSettings, renderLockdowns, setupConfig } from './config-view.js';
 import {
     $,
@@ -53,7 +58,9 @@ import {
     calendarStart,
     hideSearch,
     openEditReservation,
+    openMarkPaid,
     openNewReservation,
+    openPendingList,
     openReservation,
     pendingFromToday,
     renderApproveAll,
@@ -64,7 +71,10 @@ import {
     setupCalendar,
     shiftCalendar
 } from './reservas-view.js';
-import { renderRefunds, setupRefunds } from './refunds-view.js';
+import { renderRefunds, selectRefund, setupRefunds } from './refunds-view.js';
+import { forgetInventory, renderInventory, setupInventory } from './inventario-view.js';
+import { renderSummary, setupSummary } from './resumen-view.js';
+import { followReservation, openStart, renderUse, setupUse } from './use-view.js';
 import { readPrices } from './settings-logic.js';
 import { renderRigs, setupRigs } from './rigs-view.js';
 import { renderChangeRequests, setupChangeRequests } from './solicitudes-view.js';
@@ -72,6 +82,7 @@ import { confirmDialog, isConfirmOpen, toast, toastError, withBusy } from './ui.
 import { forgetUserDirectory } from './user-directory.js';
 import { canSeeView, isAdminRole, roleOf } from './roles.js';
 import { forgetUserRows, forgetUsers, loadUsers, openUserHistory, setupUsers, usersLoaded } from './usuarios-view.js';
+import { setupPhoneTables } from './phone-tables.js';
 import { forgetSalesData, loadHeatmap, onProductsChanged, renderSales, salesRange, setupSales } from './ventas-view.js';
 
 const loginScreen = $('#loginScreen');
@@ -89,6 +100,14 @@ Object.assign(hooks, {
     openReservation,
     openNewReservation,
     openEditReservation,
+    openMarkPaid,
+    openStart,
+    onReservationEdited: followReservation,
+    openRefund: (id) => {
+        showView('reembolsos');
+        selectRefund(id);
+    },
+    openPending: openPendingList,
     openUserHistory,
     onLogged: () => {
         // La lista se vuelve a leer al abrir ACTIVIDAD (o ya, si está abierta).
@@ -115,6 +134,11 @@ setupCalendar();
 setupChangeRequests();
 setupRigs();
 setupSales();
+setupExpenses();
+setupInventory();
+setupSummary();
+setupUse();
+setupPhoneTables();
 setupUsers();
 setupConfig();
 setupLog();
@@ -204,6 +228,8 @@ onAuthStateChanged(auth, async (u) => {
         forgetUserDirectory();
         forgetLog();
         forgetSalesData();
+        forgetExpenses();
+        forgetInventory();
         state.extraReservations.clear();
         resetAlerts();
         drawer.close();
@@ -243,13 +269,17 @@ function loadViewData(view) {
     if (view === 'usuarios' && !usersLoaded()) loadUsers();
     if (view === 'actividad' && !logLoaded()) loadLog();
     if (view === 'ventas') loadHeatmap({ ifNeeded: true });
+    if (view === 'gastos') openMonth();
+    if (view === 'resumen') renderSummary();
 }
 
 function showView(view, { updateHash = true } = {}) {
     if (!VIEWS.includes(view)) view = 'reservas';
+    if (view !== activeView()) window.scrollTo(0, 0);
     if (state.role && !canSeeView(state.role, view)) view = 'reservas';
     const button = $(`.nav[data-view="${view}"]`);
     $$('.nav').forEach((x) => x.classList.toggle('active', x === button));
+    button.scrollIntoView({ block: 'nearest', inline: 'center' });
     $$('.view').forEach((x) => x.classList.toggle('active', x.id === `view-${view}`));
     $$('[data-view-actions]').forEach((group) => (group.hidden = group.dataset.viewActions !== view));
     $('#viewTitle').textContent = button.dataset.title;
@@ -264,7 +294,7 @@ const activeView = () => $('.nav.active')?.dataset.view;
 
 $$('.nav').forEach((b) => (b.onclick = () => showView(b.dataset.view)));
 window.addEventListener('hashchange', () => showView(location.hash.slice(1), { updateHash: false }));
-showView(location.hash.slice(1) || readPref('admin:view', 'reservas'));
+showView(location.hash.slice(1) || readPref('admin:view', 'resumen'));
 
 /* =========================================================
    TECLADO
@@ -346,7 +376,16 @@ function stopListening() {
     yearArchiveLoading = null;
     state.reservations = [];
     state.sales = [];
+    state.expenses = [];
+    state.fixedExpenses = [];
+    state.expensesLoaded = false;
+    state.expensesError = '';
+    state.inventory = [];
+    state.inventoryLoaded = false;
+    state.inventoryError = '';
     state.changeRequests = [];
+    state.sessions = [];
+    state.sessionsError = '';
 }
 
 const yearStartDate = () => `${today().slice(0, 4)}-01-01`;
@@ -367,6 +406,10 @@ function renderReservationData() {
     renderCalendar();
     renderChangeRequests();
     renderSales();
+    renderExpenses();
+    renderInventory();
+    renderSummary();
+    renderUse();
     renderRefunds(state.reservations);
     renderPendingBadge();
     renderPendingList();
@@ -486,6 +529,7 @@ function listen() {
         (s) => {
             state.changeRequests = sortRequests(docsOf(s));
             renderChangeRequests();
+            renderSummary();
             updateTitle(pendingCount(state.reservations, today()) + state.changeRequests.length);
             noticeItems('requests', state.changeRequests, { onOpen: () => showView('solicitudes') });
         },
@@ -497,9 +541,32 @@ function listen() {
             state.rigs = docsOf(s).sort((a, b) => (a.order || 99) - (b.order || 99));
             renderRigs();
             renderCalendar();
+            renderSummary();
+            renderUse();
         },
         'RIGS'
     );
+    // UTILIZACIÓN DE RIGS: los contadores abiertos (aunque sean de ayer) y los de hoy.
+    const sessions = { open: [], day: [] };
+    for (const [key, filter] of [['open', fs.where('endedAt', '==', null)], ['day', fs.where('date', '>=', today())]]) {
+        on(
+            fs.query(fs.collection(fs.db, 'sessions'), filter),
+            (s) => {
+                sessions[key] = docsOf(s);
+                // Uno que se acaba de terminar puede llegar antes por un lado que por el otro.
+                const ended = new Set(sessions.day.filter((x) => x.endedAt).map((x) => x.id));
+                state.sessions = mergeById(sessions.open.filter((x) => !ended.has(x.id)), sessions.day);
+                renderUse();
+                renderSummary();
+            },
+            'CONTADORES',
+            (error) => {
+                console.error('[CONTADORES]', error);
+                state.sessionsError = error?.code || 'error';
+                renderUse();
+            }
+        );
+    }
     // VENTAS, PRODUCTOS y el bot: solo admin (las reglas tampoco dejan).
     const admin = isAdminRole(state.role);
     if (admin) on(
@@ -508,9 +575,54 @@ function listen() {
             liveSales = docsOf(s);
             rebuildData();
             renderSales();
+            renderExpenses();
+            renderSummary();
         },
         'VENTAS'
     );
+    if (admin) {
+        const failed = (error) => {
+            console.error('[GASTOS]', error);
+            state.expensesError = error?.code || 'error';
+            renderExpenses();
+        };
+        on(
+            fs.query(fs.collection(fs.db, 'expenses'), fs.where('date', '>=', state.liveStart)),
+            (s) => {
+                state.expenses = docsOf(s);
+                state.expensesLoaded = true;
+                renderExpenses();
+                renderSummary();
+            },
+            'GASTOS',
+            failed
+        );
+        on(
+            fs.collection(fs.db, 'fixedExpenses'),
+            (s) => {
+                state.fixedExpenses = docsOf(s);
+                onFixedChanged();
+                renderSummary();
+            },
+            'GASTOS FIJOS',
+            failed
+        );
+        on(
+            fs.collection(fs.db, 'inventory'),
+            (s) => {
+                state.inventory = docsOf(s);
+                state.inventoryLoaded = true;
+                renderInventory();
+                renderSummary();
+            },
+            'INVENTARIO',
+            (error) => {
+                console.error('[INVENTARIO]', error);
+                state.inventoryError = error?.code || 'error';
+                renderInventory();
+            }
+        );
+    }
     // PROMOS: pocas y cambian poco; las usa también el precio de las reservas.
     on(
         fs.collection(fs.db, 'promotions'),

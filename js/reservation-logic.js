@@ -249,6 +249,21 @@ export function isLockSnapshotActive(snapshot) {
     return true;
 }
 
+/*
+ * [inicio, fin) en minutos que la reserva de verdad ocupa. Si su contador
+ * terminó antes de tiempo, `freedFrom` ("17:30") dice desde cuándo quedó
+ * libre el simulador (ver endSession en use-writes.js).
+ */
+export function bookedWindow(reservation) {
+    const start = hm(reservation.time);
+    const end = start + (Number(reservation.duration) || 1) * 60;
+    return [start, reservation.freedFrom ? Math.max(start, Math.min(end, hm(reservation.freedFrom))) : end];
+}
+
+/* ¿Sigue valiendo lo que se liberó? Sí, mientras no se mueva ni se alargue. */
+const staysFreed = (reservation, date, time, duration) =>
+    Boolean(reservation?.freedFrom) && reservation.date === date && reservation.time === time && (Number(duration) || 1) <= (Number(reservation.duration) || 1);
+
 export function canEditReservation(status) {
     return EDITABLE_STATUSES.includes(status);
 }
@@ -308,10 +323,11 @@ export function planManualReservation({ date, time, duration, selectedRigs = [] 
  */
 export function planReservationEdit({ reservation, currentRigIds = [], date, time, duration, selectedRigs = [] }) {
     const start = hm(time);
-    const end = start + (Number(duration) || 1) * 60;
+    const keepsFreed = staysFreed(reservation, date, time, duration);
+    const fullEnd = start + (Number(duration) || 1) * 60;
+    const end = keepsFreed ? Math.min(fullEnd, bookedWindow(reservation)[1]) : fullEnd;
 
-    const oldStart = hm(reservation.time);
-    const oldEnd = oldStart + (Number(reservation.duration) || 1) * 60;
+    const [oldStart, oldEnd] = bookedWindow(reservation);
 
     const oldLockIds = new Set(
         [...currentRigIds].flatMap(
@@ -330,6 +346,7 @@ export function planReservationEdit({ reservation, currentRigIds = [], date, tim
     return {
         start,
         end,
+        keepsFreed,
         reservationRigs,
         idsToRelease: [...oldLockIds].filter((id) => !newLockIds.has(id)),
         idsToCheck: [...newLockIds].filter((id) => !oldLockIds.has(id))
@@ -370,17 +387,13 @@ export function hourRangeLabel(time) {
  */
 export function takenRigIds({ reservation, currentRigIds = [], reservations = [], date, time, duration, rigs = [], hasRig }) {
     const start = hm(time);
-    const end = start + (Number(duration) || 1) * 60;
-
-    const windowOf = (res) => {
-        const resStart = hm(res.time);
-        return [resStart, resStart + (Number(res.duration) || 1) * 60];
-    };
+    let end = start + (Number(duration) || 1) * 60;
+    if (staysFreed(reservation, date, time, duration)) end = Math.min(end, bookedWindow(reservation)[1]);
 
     // Los tramos de [start, end) que la reserva editada no tenía ya.
     let newRanges = [[start, end]];
     if (reservation?.time && reservation.date === date) {
-        const [oldStart, oldEnd] = windowOf(reservation);
+        const [oldStart, oldEnd] = bookedWindow(reservation);
         newRanges = [[start, Math.min(end, oldStart)], [Math.max(start, oldEnd), end]]
             .filter(([from, to]) => from < to);
     }
@@ -400,8 +413,8 @@ export function takenRigIds({ reservation, currentRigIds = [], reservations = []
                 const ranges = own.has(String(rig.id)) ? newRanges : [[start, end]];
 
                 return others.some((other) => {
-                    const [otherStart, otherEnd] = windowOf(other);
-                    return hasRig(other, rig) &&
+                    const [otherStart, otherEnd] = bookedWindow(other);
+                    return otherStart < otherEnd && hasRig(other, rig) &&
                         ranges.some(([from, to]) => otherStart < to && from < otherEnd);
                 });
             })
