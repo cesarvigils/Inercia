@@ -96,10 +96,13 @@ async function send(action, payload = {}) {
     const id = (pending = crypto.randomUUID());
     refresh();
     el('msg').textContent = 'Esperando respuesta del bot…';
-    timeout = setTimeout(() => {
-        if (pending === id)
-            finish({ failed: true, message: 'Sin confirmación. Verificá el estado antes de repetir.' });
-    }, action === "upload" ? 300000 : 65000);
+    timeout = setTimeout(
+        () => {
+            if (pending === id)
+                finish({ failed: true, message: 'Sin confirmación. Verificá el estado antes de repetir.' });
+        },
+        action === 'upload' ? 300000 : 65000,
+    );
     try {
         if (demo) return finish(simulate(action, payload));
         await setDoc(doc(db, 'acLan', 'request'), {
@@ -121,22 +124,91 @@ async function send(action, payload = {}) {
     }
 }
 
+function raceDetails(s) {
+    if (demo)
+        return {
+            http: true,
+            udp: true,
+            plugin: true,
+            instance: 'demo',
+            drivers: [{ name: 'Piloto 01', slot: 0, token: 'demo' }],
+        };
+    return state.details?.[s.id];
+}
+
+function racePanel(s, info) {
+    if (!info) return '<p class="ac-sub">Actualizá el agente de Windows para verificar la conexión.</p>';
+    const ips = demo ? ['192.168.1.12'] : state.addresses || [];
+    const invites = ips
+        .filter((ip) => /^(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)[\d.]+$/.test(ip))
+        .map((ip) => {
+            const params = new URLSearchParams({ ip, httpPort: String(s.http) });
+            const url = 'https://acstuff.club/s/q:race/online/join?' + params;
+            return `<div class="ac-row"><code>${ip}:${s.http}</code>
+        <a href="acmanager://race/online/join?${esc(params)}">Abrir en Content Manager</a>
+        <button type="button" data-action="invite" data-url="${esc(url)}">Copiar invitación</button></div>`;
+        })
+        .join('');
+    return `<div class="ac-race">
+        <p>HTTP /INFO · ${info.http ? 'OK' : 'sin respuesta o perfil incorrecto'} &nbsp; UDP · ${info.udp ? 'OK' : 'sin respuesta'} &nbsp; Plugin · ${info.plugin ? 'OK' : 'sin respuesta'}</p>
+        ${info.http ? invites || 'No se detectó una IP LAN privada.' : 'Verificá los puertos y el archivo server.log.'}
+        <p class="ac-sub">Prueba local del bot. Para entrar desde un rig usá la misma red privada. Si no aparece, revisá el firewall y la lista de puertos LAN de Content Manager.</p>
+        ${
+            info.plugin
+                ? `<div class="ac-actions">${button('restartSession', 'Reiniciar sesión')}${button('skip', 'Siguiente sesión')}${button('broadcast', 'Enviar mensaje')}</div>
+        <p class="ac-sub">Pilotos conectados · ${info.drivers.length}</p>
+        ${info.drivers
+            .map(
+                (d) => `<div class="ac-row"><b>#${d.slot + 1} · ${esc(d.name)}</b>
+        <button type="button" class="ac-danger" data-action="kick" data-token="${esc(d.token)}">Expulsar</button></div>`,
+            )
+            .join('')}`
+                : ''
+        }
+    </div>`;
+}
+
 function render() {
     if (!state) return refresh();
     const { servers, running, library } = state;
+    el('presets').textContent = state.details
+        ? 'Content Manager · ' +
+          servers.filter((s) => s.cm).length +
+          ' perfiles' +
+          (state.cmWarnings?.length ? ' · Revisá las carpetas: ' + state.cmWarnings.join(', ') : '')
+        : demo
+          ? 'Demostración local'
+          : 'Instalá la actualización del agente para ver perfiles de Content Manager.';
     el('stats').textContent =
         `${running.length} en ejecución · ${Object.keys(library.cars).length} autos · ${library.tracks.length} circuitos y variantes`;
     el('list').innerHTML =
         servers
             .map((s, i) => {
                 const live = running.includes(s.id);
+                const info = live && raceDetails(s);
+                const label = !live
+                    ? 'DETENIDO'
+                    : !info
+                      ? 'SIN VERIFICAR'
+                      : !info.http
+                        ? 'SIN RESPUESTA HTTP'
+                        : info.udp
+                          ? 'ACTIVO · PRUEBA LOCAL OK'
+                          : 'ACTIVO · REVISÁ UDP';
                 return `<article class="ac-server" data-index="${i}"><div>
-            <span class="ac-state ${live ? 'live' : ''}">${live ? 'EN EJECUCIÓN' : 'DETENIDO'}</span>
-            <h3>${esc(s.name)}</h3><b>${esc(s.track)} · ${s.clients} plazas</b>
-            <p class="ac-sub">${s.entries.map((e) => esc(e.model)).join(' / ')} · TCP/UDP ${s.port} · HTTP ${s.http}</p>
+            <span class="ac-state ${info?.http && info.udp ? 'live' : ''}">${label}</span>
+            <h3>${esc(s.title || s.name)}</h3>${s.cm ? `<p class="ac-sub">Content Manager · ${esc(s.folder)} · LAN: ${esc(s.name)}</p>` : ''}<b>${esc(s.track)} · ${s.clients} plazas</b>
+            <p class="ac-sub">${s.entries.map((e) => esc(e.model)).join(' / ')} · TCP ${s.tcp || s.port} · UDP ${s.port} · HTTP ${s.http}</p>
             <p class="ac-sub">Práctica ${s.practice} min · Clasificación ${s.qualify} min · Carrera ${s.laps} vueltas</p>
             ${esc(state.errors?.[s.id])}</div><div class="ac-actions">
-            ${live ? button('stop', 'Detener', 'ac-danger') : button('start', 'Iniciar', 'primary') + button('edit', 'Editar') + button('delete', 'Eliminar', 'ac-danger')}</div></article>`;
+            ${
+                live
+                    ? (info ? button('restartServer', 'Reiniciar servidor') : '') +
+                      button('stop', 'Detener', 'ac-danger')
+                    : button('start', 'Iniciar', 'primary') +
+                      (s.cm ? '' : button('edit', 'Editar') + button('delete', 'Eliminar', 'ac-danger'))
+            }</div>
+            ${live ? racePanel(s, info) : ''}</article>`;
             })
             .join('') || '<p class="ac-box">Creá el primer servidor para la pista.</p>';
     const signature = JSON.stringify(library);
@@ -250,6 +322,42 @@ async function click(event) {
     if (!b || pending) return;
     const action = b.dataset.action;
     const s = state?.servers[b.closest('article')?.dataset.index];
+    if (action === 'invite') {
+        try {
+            await navigator.clipboard.writeText(b.dataset.url);
+            el('msg').textContent = 'Invitación copiada. Abrila en un rig con Content Manager.';
+        } catch {
+            prompt('Copiá la invitación', b.dataset.url);
+        }
+        return;
+    }
+    if (s && ['restartSession', 'skip', 'restartServer', 'kick', 'broadcast'].includes(action)) {
+        const detail = raceDetails(s);
+        const payload = { id: s.id, instance: detail.instance };
+        if (action === 'broadcast') {
+            payload.text = prompt('Mensaje para todos los pilotos (100 caracteres)')?.trim();
+            if (!payload.text) return;
+        } else {
+            let target = s.name;
+            if (action === 'kick') {
+                payload.token = b.dataset.token;
+                target = detail.drivers.find((d) => d.token === payload.token)?.name;
+                if (!target) return;
+            }
+            if (
+                !confirm(
+                    '¿' +
+                        b.textContent +
+                        ' · ' +
+                        target +
+                        '?' +
+                        (action === 'restartServer' ? ' Se desconectarán todos los pilotos.' : ''),
+                )
+            )
+                return;
+        }
+        return send(action, payload);
+    }
     if (action === 'cancel') el('editor').replaceChildren();
     if (action === 'edit' || action === 'new') edit(s);
     if (action === 'scan') send(action);
@@ -278,6 +386,7 @@ export function manageServers(open) {
     if (!open) return;
     view.innerHTML = `<div class="ac-bar"><div><strong>8 Standard · 2 Premium</strong><div id="ac-stats" class="ac-sub"></div></div>
     <div class="ac-actions"><span id="ac-status" class="ac-state"></span>${button('new', '+ Nuevo servidor', 'primary')}</div></div>
+    <div class="ac-bar"><span id="ac-presets" class="ac-sub"></span>${button('scan', 'Actualizar perfiles')}</div>
     <div role="status" id="ac-msg"></div><div id="ac-editor"></div><div id="ac-list"></div>
     <details class="ac-box"><summary>Contenido · Mods y setups</summary><div id="ac-content"></div></details>`;
     view.onclick = click;

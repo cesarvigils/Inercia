@@ -1,7 +1,7 @@
 # Servidores LAN de Inercia • primera versión
 
 El panel administra perfiles propios y procesos de acServer.exe en una PC Windows.
-No importa perfiles de Content Manager ni controla sesiones abiertas por otro programa.
+También carga perfiles de Content Manager. Solo controla sesiones iniciadas por este agente.
 La integración usa conexiones salientes a Firebase. No se abre un puerto de administración.
 La cuenta de Windows necesita permisos de escritura en la carpeta del servidor.
 No ejecutes el agente como administrador.
@@ -33,7 +33,7 @@ Si Steam instaló el servidor por separado, cambiá AC_SERVER_DIR a la carpeta q
 ## Primera prueba en el local
 
 - Abrí #servidores con una cuenta administradora y esperá “Bot conectado”. La hora del navegador y de la PC debe estar sincronizada. El bot actualiza el estado cada 15 segundos. Si pasan 45 segundos sin señal se desactivan las órdenes. El último estado mostrado puede quedar desactualizado, especialmente durante instalaciones grandes.
-- Creá una práctica para una plaza. Elegí un auto y circuito ya instalados en el bot y en un simulador. Conservá los demás parámetros del archivo base, incluida su contraseña. Verificá la invitación LAN desde ese simulador y recién después probá diez plazas. El estado indica que el proceso está vivo, no confirma que se pueda entrar.
+- Creá una práctica para una plaza. Elegí un auto y circuito ya instalados en el bot y en un simulador. Conservá los demás parámetros del archivo base, incluida su contraseña. Verificá la invitación LAN desde ese simulador y recién después probá diez plazas. Las pruebas HTTP y UDP se hacen en el bot. Confirmá el acceso desde un rig.
 - Permití únicamente los puertos elegidos en la red local privada (TCP/UDP del juego y HTTP TCP). No abras puertos del router. Cada servidor en ejecución necesita puertos diferentes. No se asignan PCs individuales. El límite total es 10 plazas, sin garantía de rendimiento para varias carreras simultáneas.
 - Detener termina el proceso y desconecta pilotos. Eliminar borra el perfil de inercia-presets.json, conserva contenido, archivos generados y registros en cfg/inercia-ID/server.log. Tras una caída del agente verificá procesos externos en Windows antes de volver a iniciar.
 - Mods de confianza únicamente. Un ZIP por auto o circuito con content/cars/ID/... o content/tracks/ID/... (content opcional). Máximo 512 MB por web, 4 GiB descomprimidos y 20 000 entradas. Alternativa local: server/inbox y Actualizar. No reemplaza carpetas existentes ni admite plugins, ejecutables o archivos que requieran scripts. Comprobá compatibilidad en un rig. No distribuye contenido a las PCs. Los setups INI de hasta 64 KiB se guardan en server/setups con el modelo como prefijo. El agente lee skins de content/cars/ID/skins o del juego en la carpeta superior.
@@ -43,3 +43,17 @@ Si Steam instaló el servidor por separado, cambiá AC_SERVER_DIR a la carpeta q
 
 Desde la raíz, npm test y python -B -m unittest discover -s agent.
 Para el panel sin Firebase, usá npm run demo con dependencias instaladas para tu sistema. Ingresá como admin@inercia.test con demo1234 y abrí #servidores. Los cambios de la demo son locales y los archivos no se suben.
+
+
+## Actualización de LAN y Content Manager
+
+1. Con la pista vacía, detené los servidores desde el panel, cerrá Iniciar.cmd y copiá los archivos de la actualización junto a lan.py. Conservá .env y .venv. Abrí Iniciar.cmd.
+2. El agente carga server/presets/<perfil>/server_cfg.ini y entry_list.ini. Si CM guarda los perfiles en otro lugar, agregá AC_PRESETS_DIR a .env con la ruta absoluta de la carpeta que contiene los perfiles. Reiniciá el agente. Después de guardar cambios en CM usá Actualizar perfiles.
+3. Iniciá desde la tarjeta Content Manager. El agente ejecuta acServer.exe con una copia privada en cfg/inercia-cm-*. Se mantiene la grilla, se limita a 10 plazas y se desactiva el lobby público. El plugin UDP del agente sustituye el del perfil en esa copia. Los wrappers de CM y sus plugins externos no se inician. Las contraseñas del perfil permanecen en la PC. Evitá lanzar el mismo perfil dos veces.
+4. En una red privada de confianza, si Windows bloquea el acceso, abrí PowerShell como administrador en la carpeta del agente. Para el perfil de prueba usá:
+
+       .\Permitir-LAN.ps1 -UdpPort 9600 -TcpPort 9600 -HttpPort 8085
+
+   Indicá los puertos que muestra la tarjeta del perfil elegido. Para otra instalación agregá -ServerDir con la ruta de acServer.exe sin el nombre de archivo. Solo se permiten esos puertos para ese ejecutable en la subred local privada. No desactives el firewall ni expongas el plugin UDP. Para revertir, quitá las reglas Inercia-AC correspondientes desde el Firewall de Windows.
+5. En el rig abrí http://IP-DEL-BOT:8085/INFO usando el puerto HTTP del perfil. Si no hay respuesta, revisá red, aislamiento de clientes, puertos y firewall. La búsqueda LAN predeterminada de CM usa UDP 9000 a 10000. Copiá la invitación de la IP del bot en la red de los rigs. AC_LAN_IP permite priorizar una IP local. El enlace compartido usa acstuff.club y contiene solo IP privada y puerto HTTP. Abrir en Content Manager usa el protocolo local acmanager://.
+6. Reiniciar sesión y Siguiente sesión usan el plugin. Reiniciar servidor desconecta a todos. Para expulsar se verifica de nuevo la identidad de la plaza. El plugin envía órdenes sin confirmación de ejecución. Verificá en pista. La lista se actualiza con el estado del bot cada 15 segundos.

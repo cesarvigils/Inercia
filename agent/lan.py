@@ -10,6 +10,8 @@ import subprocess
 import tempfile
 import time
 import zipfile
+import presets
+from race import RaceControl, lan_addresses
 
 
 def require(condition, message):
@@ -97,7 +99,7 @@ def validate(p, library):
             safe_name(row['setup'])
 
 
-def write_config(root, p, library):
+def write_config(root, p, library, control=None):
     validate(p, library)
     cfg = configparser.ConfigParser(interpolation=None, strict=False)
     cfg.optionxform = str
@@ -112,6 +114,9 @@ def write_config(root, p, library):
         MAX_CLIENTS=str(p['clients']), TCP_PORT=str(p['port']), UDP_PORT=str(p['port']),
         HTTP_PORT=str(p['http']), REGISTER_TO_LOBBY='0', PICKUP_MODE_ENABLED='1',
         LOOP_MODE='1', UDP_PLUGIN_LOCAL_PORT='0', UDP_PLUGIN_ADDRESS='', AUTH_PLUGIN_ADDRESS='')
+    if control:
+        cfg['SERVER'].update(UDP_PLUGIN_LOCAL_PORT=str(control.port),
+                             UDP_PLUGIN_ADDRESS=f'127.0.0.1:{control.listener}')
     for section, key in [('PRACTICE','practice'),('QUALIFY','qualify'),('RACE','laps')]:
         if p[key]:
             cfg[section] = {'NAME':section, 'LAPS' if key=='laps' else 'TIME':str(p[key]), 'IS_OPEN':'1','WAIT_TIME':'30'}
@@ -144,18 +149,25 @@ class Host:
         self.presets = json.loads(self.file.read_text()) if self.file.exists() else {}
         self.library = catalog(root)
         self.processes = {}
+        self.controls = {}
         self.errors = {}
+        self.cm, self.cm_paths, self.warnings = presets.discover(root)
+
+    def profiles(self):
+        return {**self.presets, **self.cm, **{k:c.preset for k,c in self.controls.items()}}
 
     def poll(self):
         for key, child in list(self.processes.items()):
             code = child.poll()
             if code is not None:
+                self.controls.pop(key).close()
                 del self.processes[key]
                 self.errors[key] = f'acServer terminó ({code}). Revisá server.log.'
 
     def execute(self, action, p):
         self.poll()
         if action == 'scan':
+            self.cm, self.cm_paths, self.warnings = presets.discover(self.root)
             self.library = catalog(self.root)
             return
         if action in ('install','setup'):
@@ -174,15 +186,25 @@ class Host:
             self.library = catalog(self.root)
             return
         key = p['id']
+        if action in ('skip','kick','restartSession','broadcast','restartServer'):
+            require(key in self.processes, 'Servidor detenido')
+            control = self.controls[key]
+            if action != 'restartServer':
+                return control.command(action, p)
+            require(control.instance == p.get('instance'), 'La instancia cambió.')
+            self.execute('stop',p)
+            return self.execute('start',p)
         if action == 'stop':
             require(key in self.processes, 'Servidor detenido')
             child = self.processes[key]
             child.terminate()
             child.wait(timeout=8)
+            self.controls.pop(key).close()
             del self.processes[key]
             return
         require(key not in self.processes, 'Primero detené el servidor')
         if action in ('save','delete'):
+            require(not key.startswith('cm-') and not p.get('cm'), 'Editá este perfil en Content Manager')
             changes = self.presets.copy()
             if action == 'save':
                 validate(p, self.library)
@@ -197,15 +219,28 @@ class Host:
             self.errors.pop(key, None)
             return
         require(action == 'start', 'Acción desconocida')
-        active = [self.presets[i] for i in [*self.processes, key]]
+        if key.startswith('cm-'):
+            self.cm, self.cm_paths, self.warnings = presets.discover(self.root)
+        profiles = self.profiles()
+        require(key in profiles, 'No se encontró el perfil. Actualizá la lista.')
+        active = [profiles[i] for i in [*self.processes, key]]
         require(sum(v['clients'] for v in active) <= 10, 'Máximo 10 rigs simultáneos')
-        ports = [v[k] for v in active for k in ('port','http')]
+        ports = [port for v in active for port in {v['port'], v.get('tcp',v['port']),v['http']}]
         require(len(set(ports)) == len(ports), 'Puerto en uso')
-        folder = write_config(self.root, self.presets[key], self.library)
-        with (self.root/folder/'server.log').open('ab') as log:
-            self.processes[key] = subprocess.Popen([str(self.root/'acServer.exe'),
-                '-c', str(folder/'server_cfg.ini'), '-e', str(folder/'entry_list.ini')],
-                cwd=self.root, stdout=log, stderr=log)
+        control = RaceControl(profiles[key])
+        try:
+            if key in self.cm:
+                folder = presets.prepare(self.root, self.cm_paths[key], key, control)
+            else:
+                folder = write_config(self.root, self.presets[key], self.library, control)
+            with (self.root/folder/'server.log').open('ab') as log:
+                self.processes[key] = subprocess.Popen([str(self.root/'acServer.exe'),
+                    '-c', str(folder/'server_cfg.ini'), '-e', str(folder/'entry_list.ini')],
+                    cwd=self.root, stdout=log, stderr=log)
+            self.controls[key] = control
+        except Exception:
+            control.close()
+            raise
         self.errors.pop(key, None)
 
 
@@ -258,7 +293,7 @@ def run():
     from threading import Event
     root = Path(os.getenv('AC_SERVER_DIR', r'C:\Program Files (x86)\Steam\steamapps\common\assettocorsa\server'))
     print('[2/4] Verificando Assetto Corsa en', root, flush=True)
-    for filename in ('acServer.exe', 'cfg/server_cfg.ini'):
+    for filename in ('acServer.exe',):
         if not (root/filename).is_file():
             raise SystemExit(f'[ERROR] Falta {filename}. Revisa AC_SERVER_DIR en .env.')
     lock = (root/'inercia.lock').open('a+b')
@@ -270,7 +305,8 @@ def run():
     print('[3/4] Buscando autos, circuitos y perfiles...', flush=True)
     host = Host(root)
     print(len(host.library['cars']), 'autos |', len(host.library['tracks']), 'circuitos y variantes |',
-          len(host.presets), 'perfiles', flush=True)
+          len(host.presets), 'perfiles |', len(host.cm), 'de Content Manager', flush=True)
+    print('IP LAN:', ', '.join(lan_addresses()) or 'No detectada')
     print('[4/4] Conectando con Firestore...', flush=True)
     if os.getenv('FIREBASE_PRIVATE_KEY') and not os.getenv('GOOGLE_APPLICATION_CREDENTIALS'):
         try:
@@ -314,13 +350,16 @@ def run():
                             if job['action'] == 'upload':
                                 upload_mod(host, job)
                             else:
-                                host.execute(job['action'], job['payload'])
+                                result['message'] = host.execute(job['action'], job['payload']) or 'Listo'
                         except Exception as exc:
                             result['message'] = str(exc)[:180]
                             result['failed'] = True
                         print(job.get('uid'), job.get('action'), result, flush=True)
-                status.set(dict(at=firestore.SERVER_TIMESTAMP, library=host.library,
-                    servers=list(host.presets.values()), running=list(host.processes), errors=host.errors, result=result),
+                host.poll()
+                details = {key: control.status() for key, control in host.controls.items()}
+                starting = any(not detail['http'] for detail in details.values())
+                status.set(dict(addresses=lan_addresses(), details=details, at=firestore.SERVER_TIMESTAMP, library=host.library,
+                    servers=list(host.profiles().values()), cmWarnings=host.warnings, running=list(host.processes), errors=host.errors, result=result),
                     timeout=15, retry=None)
                 if last_report is None or time.monotonic() - last_report >= 60:
                     print(time.strftime('[%H:%M:%S]'), '[OK] Estado enviado a Firestore.',
@@ -328,7 +367,7 @@ def run():
                     last_report = time.monotonic()
                 if not listening.is_set() and not listening.wait(3):
                     print('[AVISO] Esperando confirmacion de escucha de comandos.', flush=True)
-                pending.wait(15)
+                pending.wait(5 if starting else 15)
             except Exception as exc:
                 last_report = None
                 print('[ERROR]', type(exc).__name__, '- Revisa la conexion y permisos de Firebase. Reintento en 5 s.', flush=True)
@@ -336,6 +375,8 @@ def run():
                 pending.set()
     finally:
         watch.unsubscribe()
+        for control in host.controls.values():
+            control.close()
         for child in host.processes.values():
             child.terminate()
         lock.close()

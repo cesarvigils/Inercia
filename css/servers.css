@@ -136,3 +136,13 @@
         gap: 6px;
     }
 }
+.ac-race {
+    grid-column: 1/-1;
+    border-top: 1px solid var(--line-ac);
+    padding-top: 12px;
+    overflow-wrap: anywhere;
+}
+.ac-race a { color: var(--orange); text-decoration: underline; }
+.ac-race .ac-row, .ac-race .ac-actions { margin: 12px 0; }
+.ac-race code { color: #fff; font-size: 15px; }
+.ac-server > .ac-actions { max-width: 360px; }

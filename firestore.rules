@@ -41,7 +41,8 @@ service cloud.firestore {
         && request.resource.data.issued < request.time + duration.value(60, "s")
         && request.resource.data.id is string
         && request.resource.data.payload is map
-        && request.resource.data.action in ['save','start','stop','delete','install','setup','scan','upload'];
+        && request.resource.data.action in ['save','start','stop','delete','install','setup','scan','upload',
+          'restartServer','restartSession','skip','kick','broadcast'];
     }
 
     /* ---------------- CUSTOMER SITE (main) ---------------- */
