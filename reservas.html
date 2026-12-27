@@ -391,6 +391,7 @@
                                 id="clockFace"
                                 role="listbox"
                                 aria-label="Elegí una hora"
+                                aria-describedby="clockHelp"
                             >
 
                                 <div class="clock-readout">
@@ -398,11 +399,19 @@
                                         --:--
                                     </strong>
                                     <small id="clockReadoutHint">
-                                        Elegí una fecha
+                                        Primero elegí la fecha
                                     </small>
                                 </div>
 
                             </div>
+
+                            <p class="clock-help" id="clockHelp" role="status">Tocá una hora, o arrastrá el punto naranja.</p>
+
+                            <ul class="clock-legend" aria-hidden="true">
+                                <li class="is-free">Libre</li>
+                                <li class="is-yours">Tu reserva</li>
+                                <li class="is-taken">Ocupada</li>
+                            </ul>
 
                         </div>
 

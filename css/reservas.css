@@ -761,7 +761,8 @@ body {
 
 .clock-widget {
     display: flex;
-    justify-content: center;
+    flex-direction: column;
+    align-items: center;
 }
 
 .clock-face {
@@ -771,9 +772,6 @@ body {
     max-width: 300px;
     aspect-ratio: 1;
 
-    border-radius: 50%;
-    box-shadow: 0 14px 34px rgba(0,0,0,.6);
-
     user-select: none;
     -webkit-user-select: none;
 }
@@ -782,12 +780,12 @@ body {
     display: block;
     width: 100%;
 
-    transition: filter .5s ease;
+    transition: opacity .4s ease;
 }
 
 /* Sin fecha, el tablero está apagado. */
 .clock-face.is-empty svg {
-    filter: brightness(.32) saturate(.5);
+    opacity: .35;
 }
 
 .clock-face:not(.is-empty) {
@@ -799,30 +797,35 @@ body {
     cursor: grabbing;
 }
 
+/* Las horas libres son botones que se notan; las demás, solo números. */
 .tacho-hour {
     position: absolute;
 
     display: grid;
     place-items: center;
 
-    width: 38px;
-    height: 38px;
-    margin: -19px 0 0 -19px;
+    width: 36px;
+    height: 36px;
+    margin: -18px 0 0 -18px;
     padding: 0;
 
-    border: 0;
+    border: 1.5px solid transparent;
     border-radius: 50%;
     background: none;
 
-    color: #111;
+    color: rgba(255,255,255,.42);
 
     font-family: var(--display);
-    font-size: 27px;
+    font-size: 22px;
     line-height: 1;
 
-    transform: skewX(-9deg);
+    cursor: not-allowed;
 
-    transition: color .2s ease, transform .25s cubic-bezier(.2, .9, .3, 1.4);
+    transition:
+        color .18s ease,
+        background-color .18s ease,
+        border-color .18s ease,
+        transform .25s cubic-bezier(.2, .9, .3, 1.4);
 }
 
 .tacho-hour small {
@@ -831,77 +834,84 @@ body {
     font-weight: 600;
 }
 
-button.tacho-hour {
+.tacho-hour.free {
+    border-color: rgba(255,255,255,.5);
+    background: #1d1d1d;
+
+    color: #fff;
+
     cursor: pointer;
 }
 
-button.tacho-hour:not(:disabled):hover {
-    color: #c40000;
+.tacho-hour.free:hover {
+    border-color: var(--orange);
+
+    transform: scale(1.1);
 }
 
-/* Negro sobre la aguja roja, para que se lea. */
-button.tacho-hour.selected:not(:disabled) {
-    color: #000;
+.tacho-hour.free.selected {
+    border-color: var(--orange);
+    background: var(--orange);
+
+    color: #111;
+
+    transform: scale(1.14);
 }
 
-button.tacho-hour:not(:disabled):hover,
-button.tacho-hour.selected {
-    transform: skewX(-9deg) scale(1.2);
+.tacho-hour.taken {
+    text-decoration: line-through;
 }
 
-/* Horas en las que ya no se puede empezar. */
-span.tacho-hour,
-button.tacho-hour:disabled {
-    color: rgba(0,0,0,.4);
-
-    cursor: default;
-}
-
-button.tacho-hour.taken::after {
-    content: '';
-
-    position: absolute;
-    top: 18px;
-    left: 5px;
-
-    width: 28px;
-    height: 2px;
-
-    background: rgba(0,0,0,.6);
-
-    transform: rotate(-24deg);
-}
-
-/* De acá se agarra la aguja con el dedo. */
+/* El mismo punto que el control de la duración. */
 .tacho-grip {
     position: absolute;
     z-index: 2;
 
-    width: 56px;
-    height: 56px;
-    margin: -28px 0 0 -28px;
+    width: 52px;
+    height: 52px;
+    margin: -26px 0 0 -26px;
 
     border-radius: 50%;
+
+    cursor: grab;
 
     touch-action: none;
 }
 
-.tacho-grip::before {
+.tacho-grip::before,
+.tacho-grip::after {
     content: '';
 
     position: absolute;
-    inset: 0;
+    inset: 12px;
 
     border-radius: 50%;
-    background: rgba(212,0,0,.2);
+}
 
-    transform: scale(0);
+.tacho-grip::before {
+    background: rgba(255,139,0,.3);
 
     transition: transform .22s cubic-bezier(.2, .9, .3, 1.3);
 }
 
+.tacho-grip::after {
+    border: 5px solid var(--orange);
+    background: #111;
+    box-shadow: 0 0 0 2px #0e0e0e;
+}
+
 .clock-face.is-held .tacho-grip::before {
-    transform: scale(1);
+    transform: scale(1.8);
+}
+
+/* Mientras no hay hora elegida, el punto late: es lo que hay que mover. */
+.clock-face.is-waiting:not(.is-held) .tacho-grip::before {
+    animation: tacho-call 1.6s ease-out infinite;
+}
+
+@keyframes tacho-call {
+    from { transform: scale(1); opacity: 1; }
+    to { transform: scale(2); opacity: 0; }
 }
 
 .clock-face.is-empty .tacho-grip {
@@ -910,21 +920,13 @@ button.tacho-hour.taken::after {
 
 .clock-readout {
     position: absolute;
-    bottom: 12%;
+    top: 74%;
     left: 50%;
 
     display: flex;
     flex-direction: column;
     align-items: center;
-    justify-content: center;
-    gap: 3px;
-
-    width: 36%;
-    padding: 6px 2px 7px;
-
-    border: 1px solid #333;
-    border-radius: 7px;
-    background: linear-gradient(#050505, #17181a);
+    gap: 4px;
 
     text-align: center;
     white-space: nowrap;
@@ -935,19 +937,87 @@ button.tacho-hour.taken::after {
 }
 
 .clock-readout strong {
-    color: #ffd000;
+    color: var(--orange);
 
     font-family: var(--display);
-    font-size: 25px;
+    font-size: 36px;
     font-weight: 400;
     line-height: 1;
 }
 
 .clock-readout small {
-    color: #d5d5d5;
+    color: #cfcfcf;
 
-    font-size: 10px;
-    line-height: 1.1;
+    font-family: var(--display);
+    font-size: 17px;
+    line-height: 1;
+    text-transform: uppercase;
+}
+
+/* Dos líneas siempre reservadas: el aviso no mueve la página. */
+.clock-help {
+    display: grid;
+    place-items: center;
+
+    max-width: 300px;
+    min-height: 40px;
+    margin: 4px 0 8px;
+
+    color: #ddd;
+
+    font-size: 13px;
+    line-height: 1.45;
+    text-align: center;
+}
+
+.clock-help.is-wrong {
+    color: #ffb35c;
+}
+
+.clock-legend {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 6px 16px;
+
+    margin: 0;
+    padding: 0;
+
+    list-style: none;
+
+    color: #b5b5b5;
+
+    font-size: 12px;
+}
+
+.clock-legend li {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.clock-legend li::before {
+    content: '';
+
+    width: 13px;
+    height: 13px;
+
+    border: 1.5px solid rgba(255,255,255,.5);
+    border-radius: 50%;
+}
+
+.clock-legend .is-yours::before {
+    border-color: var(--orange);
+    background: var(--orange);
+}
+
+.clock-legend .is-taken::before {
+    border-color: #565656;
+    background: repeating-linear-gradient(45deg, #1c1c1c 0 2px, #6a6a6a 2px 4px);
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .clock-face.is-waiting .tacho-grip::before { animation: none; }
 }
 
 
@@ -2568,10 +2638,9 @@ body.reservation-login-modal-open {
     outline-offset: 2px;
 }
 
-/* Sobre el amarillo, el naranja no se ve. */
 .tacho-hour:focus-visible {
-    outline: 3px solid #111;
-    outline-offset: -2px;
+    outline: 2px solid #fff;
+    outline-offset: 2px;
 }
 
 

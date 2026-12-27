@@ -746,6 +746,7 @@ function setHiddenValue(
  */
 const CALENDAR_FRESH_MS = 20_000;
 const calendars = new Map();
+let hourlyDays = [];
 let calendarLoadedAt = 0;
 
 async function fetchCalendar(duration, fresh) {
@@ -754,8 +755,9 @@ async function fetchCalendar(duration, fresh) {
     const saved = calendars.get(duration);
     if (saved && Date.now() - saved.at < CALENDAR_FRESH_MS) return saved.data;
 
-    const data = await api(`/api/reservations/calendar?duration=${encodeURIComponent(duration)}`, { auth: false });
+    const data = api(`/api/reservations/calendar?duration=${encodeURIComponent(duration)}`, { auth: false });
     calendars.set(duration, { at: Date.now(), data });
+    data.catch(() => calendars.delete(duration));
     return data;
 }
 
@@ -784,6 +786,11 @@ async function loadCalendar({ fresh = false } = {}) {
 
         data =
             await fetchCalendar(String(duration), fresh);
+
+        // Las de 1 hora dicen qué horas están llenas: el rayado del dial.
+        // Sin ellas el dial funciona igual.
+        hourlyDays =
+            (await fetchCalendar('1').catch(() => null))?.days || [];
 
     } catch (
         error
@@ -1150,6 +1157,9 @@ function renderClock() {
         open: toMinutes(hours[0]),
         close: toMinutes(hours[1]),
         hours: day.hours,
+        taken: (hourlyDays.find((item) => item.date === day.date)?.hours || [])
+            .filter((hour) => !hour.available)
+            .map((hour) => hour.time),
         time: timeSelect?.value || '',
         duration: Number(durationSelect?.value) || 1
     } : null);
