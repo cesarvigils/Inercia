@@ -19,7 +19,9 @@ Nada de esto está publicado todavía. El sitio y el bot están en la rama `clau
 **Sitio**
 - Reservar: barra de pasos (vertical en la computadora, arriba en el teléfono) que avanza al bajar y espera en el paso que falta y el volante da una vuelta al elegir el simulador. Sin movimiento si el teléfono lo tiene desactivado.
 - La fecha va primero, después la duración (control deslizante de 1 a 8 horas que sigue al dedo) y la hora.
-- La hora se elige en un tacómetro (`js/tacho.js`): se toca el número o se arrastra el punto naranja; el arco es lo que dura la reserva y lo rayado está ocupado. Tocar una hora que no se puede dice por qué.
+- La hora se elige en un reloj (`js/hour-dial.js`): se toca el número o se arrastra el arco naranja, que es lo que dura la reserva; lo rayado está ocupado. Tocar una hora que no se puede dice por qué, y sin fecha señala el calendario.
+- La página ya no baja sola al elegir la hora.
+- Los pasos se marcan en orden aunque se llenen al revés; si un simulador elegido está ocupado a esa hora, lo dice ahí mismo, y bajo el botón final dice qué falta.
 - Las horas se actualizan solas si una reserva falla o si la página quedó abierta un rato, y avisa cuando la hora elegida ya no alcanza.
 - Cada simulador muestra su volante: G29 en Standard, Fanatec en Premium.
 - Títulos de las pestañas cortos: Simuladores Inercia, Reservar, Resultados, Contacto.

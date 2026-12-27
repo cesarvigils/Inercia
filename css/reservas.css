@@ -757,7 +757,7 @@ body {
 }
 
 
-/* ---- START TIME: the rev counter (js/tacho.js) ---- */
+/* ---- START TIME: the clock dial (js/hour-dial.js) ---- */
 
 .clock-widget {
     display: flex;
@@ -779,13 +779,28 @@ body {
 .clock-face svg {
     display: block;
     width: 100%;
-
-    transition: opacity .4s ease;
 }
 
-/* Sin fecha, el tablero está apagado. */
-.clock-face.is-empty svg {
-    opacity: .35;
+/* Al elegir la fecha, el horario del día se dibuja alrededor. */
+.dial-track {
+    stroke-dasharray: 1;
+    stroke-dashoffset: 0;
+
+    transition: stroke-dashoffset .7s cubic-bezier(.3, 0, .2, 1);
+}
+
+.clock-face.is-empty .dial-track {
+    stroke-dashoffset: 1;
+
+    transition: none;
+}
+
+.dial-hatches {
+    transition: opacity .3s ease .4s;
+}
+
+.clock-face.is-empty .dial-hatches {
+    opacity: 0;
 }
 
 .clock-face:not(.is-empty) {
@@ -797,8 +812,7 @@ body {
     cursor: grabbing;
 }
 
-/* Las horas libres son botones que se notan; las demás, solo números. */
-.tacho-hour {
+.dial-hour {
     position: absolute;
 
     display: grid;
@@ -809,61 +823,53 @@ body {
     margin: -18px 0 0 -18px;
     padding: 0;
 
-    border: 1.5px solid transparent;
+    border: 0;
     border-radius: 50%;
     background: none;
 
-    color: rgba(255,255,255,.42);
+    color: rgba(255,255,255,.3);
 
     font-family: var(--display);
     font-size: 22px;
     line-height: 1;
 
-    cursor: not-allowed;
+    cursor: pointer;
 
     transition:
         color .18s ease,
         background-color .18s ease,
-        border-color .18s ease,
         transform .25s cubic-bezier(.2, .9, .3, 1.4);
 }
 
-.tacho-hour small {
+.dial-hour small {
     font-family: var(--body);
     font-size: 7px;
     font-weight: 600;
 }
 
-.tacho-hour.free {
-    border-color: rgba(255,255,255,.5);
-    background: #1d1d1d;
+.dial-hour.free {
+    background: rgba(255,255,255,.09);
 
     color: #fff;
-
-    cursor: pointer;
 }
 
-.tacho-hour.free:hover {
-    border-color: var(--orange);
-
-    transform: scale(1.1);
+.dial-hour.free:hover {
+    background: rgba(255,139,0,.3);
 }
 
-.tacho-hour.free.selected {
-    border-color: var(--orange);
+.dial-hour.free.selected {
     background: var(--orange);
 
     color: #111;
 
-    transform: scale(1.14);
+    transform: scale(1.08);
 }
 
-.tacho-hour.taken {
+.dial-hour.taken {
     text-decoration: line-through;
 }
 
-/* El mismo punto que el control de la duración. */
-.tacho-grip {
+.dial-grip {
     position: absolute;
     z-index: 2;
 
@@ -878,49 +884,48 @@ body {
     touch-action: none;
 }
 
-.tacho-grip::before,
-.tacho-grip::after {
+.dial-grip::before,
+.dial-grip::after {
     content: '';
 
     position: absolute;
-    inset: 12px;
+    inset: 14px;
 
     border-radius: 50%;
 }
 
-.tacho-grip::before {
-    background: rgba(255,139,0,.3);
+.dial-grip::before {
+    background: rgba(255,255,255,.3);
 
     transition: transform .22s cubic-bezier(.2, .9, .3, 1.3);
 }
 
-.tacho-grip::after {
-    border: 5px solid var(--orange);
+.dial-grip::after {
+    border: 3px solid #fff;
     background: #111;
-    box-shadow: 0 0 0 2px #0e0e0e;
 }
 
-.clock-face.is-held .tacho-grip::before {
+.clock-face.is-held .dial-grip::before {
     transform: scale(1.8);
 }
 
 /* Mientras no hay hora elegida, el punto late: es lo que hay que mover. */
-.clock-face.is-waiting:not(.is-held) .tacho-grip::before {
-    animation: tacho-call 1.6s ease-out infinite;
+.clock-face.is-waiting:not(.is-held) .dial-grip::before {
+    animation: dial-call 1.6s ease-out infinite;
 }
 
-@keyframes tacho-call {
+@keyframes dial-call {
     from { transform: scale(1); opacity: 1; }
-    to { transform: scale(2); opacity: 0; }
+    to { transform: scale(2.1); opacity: 0; }
 }
 
-.clock-face.is-empty .tacho-grip {
+.clock-face.is-empty .dial-grip {
     display: none;
 }
 
 .clock-readout {
     position: absolute;
-    top: 74%;
+    top: 50%;
     left: 50%;
 
     display: flex;
@@ -931,7 +936,7 @@ body {
     text-align: center;
     white-space: nowrap;
 
-    transform: translateX(-50%);
+    transform: translate(-50%, -50%);
 
     pointer-events: none;
 }
@@ -940,7 +945,7 @@ body {
     color: var(--orange);
 
     font-family: var(--display);
-    font-size: 36px;
+    font-size: 32px;
     font-weight: 400;
     line-height: 1;
 }
@@ -949,75 +954,42 @@ body {
     color: #cfcfcf;
 
     font-family: var(--display);
-    font-size: 17px;
+    font-size: 16px;
     line-height: 1;
     text-transform: uppercase;
 }
 
 /* Dos líneas siempre reservadas: el aviso no mueve la página. */
 .clock-help {
-    display: grid;
-    place-items: center;
-
     max-width: 300px;
     min-height: 40px;
-    margin: 4px 0 8px;
+    margin: 6px 0 0;
 
-    color: #ddd;
+    color: #ccc;
 
     font-size: 13px;
     line-height: 1.45;
     text-align: center;
 }
 
+#rigsNote.is-wrong,
 .clock-help.is-wrong {
     color: #ffb35c;
 }
 
-.clock-legend {
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: center;
-    gap: 6px 16px;
-
-    margin: 0;
-    padding: 0;
-
-    list-style: none;
-
-    color: #b5b5b5;
-
-    font-size: 12px;
+/* Tocaron la hora sin tener fecha. */
+.calendar-widget.is-called .calendar-day:not(.unavailable) {
+    animation: calendar-call .55s ease-in-out 2;
 }
 
-.clock-legend li {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-}
-
-.clock-legend li::before {
-    content: '';
-
-    width: 13px;
-    height: 13px;
-
-    border: 1.5px solid rgba(255,255,255,.5);
-    border-radius: 50%;
-}
-
-.clock-legend .is-yours::before {
-    border-color: var(--orange);
-    background: var(--orange);
-}
-
-.clock-legend .is-taken::before {
-    border-color: #565656;
-    background: repeating-linear-gradient(45deg, #1c1c1c 0 2px, #6a6a6a 2px 4px);
+@keyframes calendar-call {
+    50% { border-color: var(--orange); box-shadow: 0 0 0 2px rgba(255,139,0,.55); }
 }
 
 @media (prefers-reduced-motion: reduce) {
-    .clock-face.is-waiting .tacho-grip::before { animation: none; }
+    .dial-track { transition: none; }
+
+    .clock-face.is-waiting .dial-grip::before { animation: none; }
 }
 
 
@@ -2638,7 +2610,7 @@ body.reservation-login-modal-open {
     outline-offset: 2px;
 }
 
-.tacho-hour:focus-visible {
+.dial-hour:focus-visible {
     outline: 2px solid #fff;
     outline-offset: 2px;
 }

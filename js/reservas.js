@@ -23,7 +23,7 @@
  *                        window.alert()/confirm() for a consistent UI.
  *   CALENDAR + CLOCK / TIME HELPERS / DURATIONS
  *                        Step 01's date and hour pickers: a calendar grid
- *                        (dateSelect) and a rev counter, js/tacho.js,
+ *                        (dateSelect) and a clock dial, js/hour-dial.js,
  *                        (timeSelect) — both are now hidden <input>s that
  *                        these widgets keep in sync (.value + a dispatched
  *                        'change' event), so every other function that
@@ -85,8 +85,8 @@ import { normalizePhone } from '../lib/phone.js';
 import { formatHour, formatDateLong, formatDateShort, hoursOn } from '../lib/time.js';
 
 import { setDurationLimits } from './duration-slider.js';
+import { initDial, showHours } from './hour-dial.js';
 import { showNotice } from './notice.js';
-import { initTacho, showHours } from './tacho.js';
 
 import { bookingLinks } from './booking-links.js';
 
@@ -1140,7 +1140,7 @@ calendarWidget
 /* =========================================================
    START TIME
 
-   El tacómetro (js/tacho.js) muestra las horas del día elegido, que ya
+   El dial (js/hour-dial.js) muestra las horas del día elegido, que ya
    vienen en calendarData: aquí no se pide nada al servidor.
    ========================================================= */
 
@@ -1165,68 +1165,18 @@ function renderClock() {
     } : null);
 }
 
-initTacho((time) => {
-    setHiddenValue(timeSelect, time);
-    renderClock();
-    scrollToRigsIfHidden();
-});
-
-
-/*
- * En pantallas chicas el paso 02 queda fuera de la vista
- * después de escoger la hora: lo traemos a la vista para
- * que el usuario no tenga que buscarlo. Si ya se ve, no
- * movemos nada.
- */
-
-function scrollToRigsIfHidden() {
-
-    const section =
-        grids.standard
-            ?.closest(
-                '.reservation-section'
-            );
-
-
-    if (!section) {
-        return;
+initDial(
+    (time) => {
+        setHiddenValue(timeSelect, time);
+        renderClock();
+    },
+    // Empezaron por la hora: el calendario se ilumina para mostrar qué falta.
+    () => {
+        calendarWidget?.classList.remove('is-called');
+        void calendarWidget?.offsetWidth;
+        calendarWidget?.classList.add('is-called');
     }
-
-
-    const top =
-        section
-            .getBoundingClientRect()
-            .top;
-
-
-    /*
-     * Si el paso 02 ya está arriba en la pantalla, no se mueve nada;
-     * si no, se sube para que se vean los simuladores.
-     */
-    if (
-        top <
-        window.innerHeight * 0.25
-    ) {
-        return;
-    }
-
-
-    const reduceMotion =
-        window.matchMedia?.(
-            '(prefers-reduced-motion: reduce)'
-        ).matches;
-
-
-    section.scrollIntoView({
-        behavior:
-            reduceMotion
-                ? 'auto'
-                : 'smooth',
-
-        block:
-            'start'
-    });
-}
+);
 
 
 /*
@@ -1606,6 +1556,8 @@ function card(
                     rig.id,
                     rig
                 );
+
+                rigsNote();
             }
 
 
@@ -1855,6 +1807,39 @@ function renderAllOpen() {
 }
 
 
+/*
+ * Junto a los simuladores, no solo al final de la página: al elegir la
+ * hora después de los simuladores, uno ocupado se desmarcaba sin explicación.
+ */
+function rigsNote(dropped = []) {
+    const note = $('rigsNote');
+    if (!note) return;
+    note.classList.toggle('is-wrong', dropped.length > 0);
+    note.textContent = dropped.length === 0
+        ? 'Tocá cada simulador que querés reservar.'
+        : dropped.length === 1
+            ? `${dropped[0]} está ocupado a esa hora. Elegí otro.`
+            : `${dropped.join(', ')} están ocupados a esa hora. Elegí otros.`;
+}
+
+
+/* Debajo del botón: qué falta para poder reservar. */
+function submitNote() {
+    const missing = [
+        !dateSelect?.value && 'la fecha',
+        !timeSelect?.value && 'la hora',
+        selected.size === 0 && !loadingAvailability && 'los simuladores'
+    ].filter(Boolean);
+
+    setText(
+        'submitNote',
+        missing.length
+            ? `Te falta elegir ${missing.join(', ').replace(/, ([^,]*)$/, ' y $1')}.`
+            : 'Revisá bien tu fecha, hora y simuladores antes de continuar.'
+    );
+}
+
+
 function resetReceipt() {
 
     const input =
@@ -1914,7 +1899,7 @@ async function refreshRigs() {
     holdSelection();
 
     renderAllOpen();
-
+    rigsNote();
     summary();
 }
 
@@ -2011,6 +1996,10 @@ async function availability() {
             restoreHeldSelection(
                 list
             );
+
+        rigsNote(
+            dropped
+        );
 
 
         render(
@@ -2406,6 +2395,7 @@ function summary() {
     );
 
     updatePaymentAccess();
+    submitNote();
 
     /*
      * js/paypal-checkout.js muestra el mismo total junto al botón de
