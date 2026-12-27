@@ -149,7 +149,10 @@ function setPieces(id, ...pieces) {
     if ($(id).textContent === pieces.join(' ')) return;
     $(id).replaceChildren(...pieces.flatMap((text, index) => {
         const piece = document.createElement('span');
-        piece.textContent = text;
+        // "p. m." keeps its two letters together.
+        const [, main, half] = text.match(/^(.*?)( [ap]\. m\.)?$/);
+        piece.textContent = main;
+        if (half) piece.append(Object.assign(document.createElement('small'), { textContent: half }));
         return index ? [' ', piece] : [piece];
     }));
 }
