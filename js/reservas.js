@@ -2979,11 +2979,6 @@ function updatePaymentAccess() {
         cashInput.dispatchEvent(new Event('change', { bubbles: true }));
     }
 
-    // Con las membresías en pausa, solo la ven quienes ya son miembros.
-    cashOption.hidden =
-        !cashEnabled && !MEMBERSHIPS_OPEN;
-
-
     cashOption.classList.toggle(
         'payment-option-disabled',
         !cashEnabled
@@ -3035,7 +3030,9 @@ function updatePaymentAccess() {
         if (description) {
 
             description.textContent =
-                'Disponible con membresía';
+                MEMBERSHIPS_OPEN
+                    ? 'Disponible con membresía'
+                    : 'No disponible por ahora';
         }
     }
 
