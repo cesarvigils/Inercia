@@ -167,14 +167,6 @@ html body::before { content: none; }
 .booked:is([data-status="cancelled"], [data-status="rejected"]) .booked-when { color: var(--soft); text-decoration: line-through; text-decoration-thickness: .05em; }
 .booked:is([data-status="cancelled"], [data-status="rejected"]) .booked-photo { filter: grayscale(1) brightness(.6); }
 
-/* Invitar: la imagen para historias, chica, y cómo mandarla. */
-.booked-invite { display: flex; align-items: center; gap: 36px; margin-top: 16px; }
-.booked-invite canvas { flex: none; width: 190px; height: auto; border: 2px solid var(--button); transition: rotate .3s ease-out; }
-.booked-invite h2 { margin: 0; font: 400 48px/.95 var(--font-display); text-wrap: balance; }
-.booked-invite p { max-width: 46ch; margin: 10px 0 0; color: var(--soft); }
-.booked-invite .booked-actions { margin-top: 22px; }
-@media (hover: hover) { .booked-invite canvas:hover { rotate: -2deg; } }
-
 .booked [hidden] { display: none; }
 
 @media (prefers-reduced-motion: reduce) {
@@ -186,20 +178,11 @@ html body::before { content: none; }
   .booked-photo { order: 2; height: 100%; min-height: 600px; max-height: 760px; }
   .booked-photo img { object-position: 60% 50%; }
   .booked-photo[data-kind="standard"] img { object-position: 88% 50%; }
-  .booked-invite { grid-column: 1 / -1; order: 3; }
 }
 
 @media (max-width: 900px) {
   .booked { align-items: start; align-content: start; width: 100%; padding: 14px 0 40px; }
   .booked-photo { width: 100%; aspect-ratio: 3 / 2; max-height: 420px; }
-  .booked-invite { width: min(620px, 100% - 40px); margin: 48px auto 0; display: grid; grid-template-columns: 112px 1fr; gap: 0 20px; align-items: center; }
-  .booked-invite > div { display: contents; }
-  .booked-invite h2 { align-self: end; }
-  .booked-invite p { align-self: start; font-size: 14px; }
-  .booked-invite canvas { grid-row: span 2; }
-  .booked-invite .booked-actions { grid-column: 1 / -1; }
-  .booked-invite canvas { width: 112px; }
-  .booked-invite h2 { font-size: 40px; }
   .booked-countdown strong { font-size: 48px; }
   .booked-text { width: min(620px, 100% - 40px); margin: 28px auto 0; }
   .booked-when { margin-bottom: 22px; font-size: clamp(50px, 15.4vw, 76px); }
