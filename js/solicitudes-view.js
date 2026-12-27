@@ -12,6 +12,7 @@ import { paymentMethodOf, plural, toDate } from './format.js';
 import { esc } from './html-safety.js';
 import { $, findReservation, fs, hooks, logAction, releaseRigIds, state, today } from './panel.js';
 import { deleteReservation } from './reservation-writes.js';
+import { closeWithSession, runningNote } from './use-view.js';
 import { confirmDialog, toast, toastError, withBusy } from './ui.js';
 
 async function fetchReservation(id) {
@@ -134,7 +135,7 @@ async function approveChangeRequest(request, button) {
 
     const answer = await confirmDialog({
         title: '¿APROBAR CANCELACIÓN?',
-        message: `${request.reservationCode || ''} · ${request.customer?.name || 'Cliente'} · ${currentLabel(request, reservation)}. Se cancela y se liberan sus horarios.${
+        message: `${request.reservationCode || ''} · ${request.customer?.name || 'Cliente'} · ${currentLabel(request, reservation)}. Se cancela y se liberan sus horarios.${runningNote(reservation.id)}${
             paymentMethodOf(reservation) === 'paypal' ? '\nPagó con PayPal: hacé el reembolso en REEMBOLSOS.' : ''
         }`,
         confirmLabel: 'CANCELAR RESERVA',
@@ -146,7 +147,7 @@ async function approveChangeRequest(request, button) {
         button,
         'CANCELANDO...',
         async () => {
-            await deleteReservation(fs, { reservation, rigIds: releaseRigIds(reservation), uid: state.currentUser.uid, mode: 'cancel' });
+            await closeWithSession(reservation.id, () => deleteReservation(fs, { reservation, rigIds: releaseRigIds(reservation), uid: state.currentUser.uid, mode: 'cancel' }));
             await resolveChangeRequest(request, 'approved');
         },
         { success: `Reserva ${request.reservationCode || ''} cancelada.`, error: 'No se pudo cancelar la reserva.' }

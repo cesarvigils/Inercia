@@ -27,7 +27,7 @@ import {
 import { isMarkedPaid, owesPayment, paidBadge, stillOwed } from './cash-logic.js';
 import { requestedLabel } from './change-request-logic.js';
 import { netTotal, refundInfo } from './refund-logic.js';
-import { useOfReservation } from './use-view.js';
+import { closeWithSession, runningNote, useOfReservation } from './use-view.js';
 import { PAYMENT_LABELS, isLocalPayment, paymentLabel } from './sales-logic.js';
 import { dayName, fdate, ftime, minutesToTime, money, paymentMethodOf, plural, statusLabel } from './format.js';
 import { esc, safeUrl } from './html-safety.js';
@@ -840,7 +840,7 @@ async function removeReservation(r, button) {
     if (state.role !== 'admin') return cancelReservation(r, button);
     const answer = await confirmDialog({
         title: '¿ELIMINAR RESERVA?',
-        message: `${r.code || ''} · ${r.customer?.name || 'Cliente'} · ${fdate(r.date)} ${ftime(r.time)}. Se libera el horario para volver a reservarlo. No se puede deshacer.${
+        message: `${r.code || ''} · ${r.customer?.name || 'Cliente'} · ${fdate(r.date)} ${ftime(r.time)}. Se libera el horario para volver a reservarlo. No se puede deshacer.${runningNote(r.id)}${
             refundInfo(r)?.refundable ? '\nYa pagó: eliminarla NO le devuelve la plata, y después no se puede registrar el reembolso. Si corresponde, hacelo primero en REEMBOLSOS.' : ''
         }`,
         confirmLabel: 'ELIMINAR',
@@ -854,12 +854,12 @@ async function removeReservation(r, button) {
         'ELIMINANDO...',
         async () => {
             try {
-                await deleteReservation(fs, { ...input, mode: 'delete' });
+                await closeWithSession(r.id, () => deleteReservation(fs, { ...input, mode: 'delete' }));
                 toast(`Reserva ${r.code || ''} eliminada. El horario quedó libre.`, 'ok');
                 logAction('delete', reservationTarget(r), `${fdate(r.date)} ${ftime(r.time)}`);
             } catch (error) {
                 if (error?.code !== 'permission-denied') throw error;
-                await deleteReservation(fs, { ...input, mode: 'cancel' });
+                await closeWithSession(r.id, () => deleteReservation(fs, { ...input, mode: 'cancel' }));
                 logAction('delete', reservationTarget(r), 'Cancelada (las reglas no dejan borrarla)');
                 toast(`Reserva ${r.code || ''} cancelada y horario liberado. (Las reglas de Firestore no permiten borrarla del todo.)`, 'ok', 6000);
             }
@@ -876,7 +876,7 @@ async function removeReservation(r, button) {
 async function cancelReservation(r, button) {
     const answer = await confirmDialog({
         title: '¿CANCELAR RESERVA?',
-        message: `${r.code || ''} · ${r.customer?.name || 'Cliente'} · ${fdate(r.date)} ${ftime(r.time)}. Queda cancelada y se libera el horario.${
+        message: `${r.code || ''} · ${r.customer?.name || 'Cliente'} · ${fdate(r.date)} ${ftime(r.time)}. Queda cancelada y se libera el horario.${runningNote(r.id)}${
             refundInfo(r)?.refundable ? '\nYa pagó: cancelarla NO le devuelve la plata. Avisale a un admin si corresponde un reembolso.' : ''
         }`,
         confirmLabel: 'CANCELAR RESERVA',
@@ -887,7 +887,7 @@ async function cancelReservation(r, button) {
         button,
         'CANCELANDO...',
         async () => {
-            await deleteReservation(fs, { reservation: r, rigIds: releaseRigIds(r), uid: auth.currentUser.uid, mode: 'cancel' });
+            await closeWithSession(r.id, () => deleteReservation(fs, { reservation: r, rigIds: releaseRigIds(r), uid: auth.currentUser.uid, mode: 'cancel' }));
             logAction('delete', reservationTarget(r), 'Cancelada');
             toast(`Reserva ${r.code || ''} cancelada. El horario quedó libre.`, 'ok');
             closeDrawerPanel();
@@ -920,7 +920,7 @@ async function reject(r, button, { keepDrawer = false } = {}) {
     const ok = await withBusy(
         button,
         'RECHAZANDO...',
-        () => deleteReservation(fs, { reservation: r, rigIds: releaseRigIds(r), uid: state.currentUser.uid, mode: 'reject', reason: answer.reason }),
+        () => closeWithSession(r.id, () => deleteReservation(fs, { reservation: r, rigIds: releaseRigIds(r), uid: state.currentUser.uid, mode: 'reject', reason: answer.reason })),
         { success: `Reserva ${r.code || ''} rechazada.`, error: 'No se pudo rechazar la reserva.' }
     );
     if (!ok) return;

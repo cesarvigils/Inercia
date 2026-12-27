@@ -74,6 +74,7 @@ import {
 import { renderRefunds, selectRefund, setupRefunds } from './refunds-view.js';
 import { forgetInventory, renderInventory, setupInventory } from './inventario-view.js';
 import { renderSummary, setupSummary } from './resumen-view.js';
+import { liveSessions } from './use-logic.js';
 import { followReservation, openStart, renderUse, setupUse } from './use-view.js';
 import { readPrices } from './settings-logic.js';
 import { renderRigs, setupRigs } from './rigs-view.js';
@@ -385,6 +386,7 @@ function stopListening() {
     state.inventoryError = '';
     state.changeRequests = [];
     state.sessions = [];
+    state.allSessions = [];
     state.sessionsError = '';
 }
 
@@ -400,6 +402,11 @@ function computeLiveStart() {
 function rebuildData() {
     state.reservations = mergeById(yearArchive?.reservations || [], liveReservations);
     state.sales = mergeById(yearArchive?.sales || [], liveSales);
+    rebuildSessions();
+}
+
+function rebuildSessions() {
+    state.sessions = state.reservationsLoaded ? liveSessions(state.allSessions, state.reservations, state.liveStart) : state.allSessions;
 }
 
 function renderReservationData() {
@@ -555,7 +562,8 @@ function listen() {
                 sessions[key] = docsOf(s);
                 // Uno que se acaba de terminar puede llegar antes por un lado que por el otro.
                 const ended = new Set(sessions.day.filter((x) => x.endedAt).map((x) => x.id));
-                state.sessions = mergeById(sessions.open.filter((x) => !ended.has(x.id)), sessions.day);
+                state.allSessions = mergeById(sessions.open.filter((x) => !ended.has(x.id)), sessions.day);
+                rebuildSessions();
                 renderUse();
                 renderSummary();
             },

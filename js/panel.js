@@ -99,6 +99,7 @@ export const state = {
     changeRequests: [],
     // Contadores de UTILIZACIÓN DE RIGS: los abiertos y los de hoy.
     sessions: [],
+    allSessions: [], // también los de reservas borradas o canceladas
     sessionsError: '',
     reservationsLoaded: false,
     liveStart: '',
