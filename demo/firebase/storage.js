@@ -3,3 +3,6 @@ const RECEIPT = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 420" f
 export const getStorage = () => ({});
 export const ref = (_storage, path) => ({ fullPath: path });
 export const getDownloadURL = async () => `data:image/svg+xml,${encodeURIComponent(RECEIPT)}`;
+
+// El panel simula la instalación localmente y nunca debe subir un archivo real.
+export const uploadBytesResumable = () => { throw new Error('Storage desactivado en demo'); };

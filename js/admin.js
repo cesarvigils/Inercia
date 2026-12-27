@@ -85,6 +85,7 @@ import { renderChangeRequests, setupChangeRequests } from './solicitudes-view.js
 import { confirmDialog, isConfirmOpen, toast, toastError, withBusy } from './ui.js';
 import { forgetUserDirectory } from './user-directory.js';
 import { canSeeView, isAdminRole, roleOf } from './roles.js';
+import { manageServers } from './servers.js';
 import { forgetUserRows, forgetUsers, loadUsers, openUserHistory, setupUsers, usersLoaded } from './usuarios-view.js';
 import { setupPhoneTables } from './phone-tables.js';
 import { forgetSalesData, loadHeatmap, onProductsChanged, renderSales, salesRange, setupSales } from './ventas-view.js';
@@ -227,6 +228,7 @@ $('#logoutBtn').onclick = () => signOut(auth);
 
 onAuthStateChanged(auth, async (u) => {
     if (!u) {
+        manageServers(false);
         stopListening();
         state.currentUser = null;
         // Al cerrar sesión no queda nada de clientes en memoria ni en este navegador.
@@ -272,6 +274,7 @@ const VIEWS = $$('.nav').map((b) => b.dataset.view);
 
 function loadViewData(view) {
     if (!state.currentUser) return;
+    manageServers(view === 'servidores' && isAdminRole(state.role));
     if (view === 'usuarios' && !usersLoaded()) loadUsers();
     if (view === 'actividad' && !logLoaded()) loadLog();
     if (view === 'ventas') loadHeatmap({ ifNeeded: true });
