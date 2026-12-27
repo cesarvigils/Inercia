@@ -40,6 +40,14 @@ let renderingButtons = false;
 // o respuesta del servidor), para que onError no lo tape con uno genérico.
 let lastCheckoutError = '';
 
+/* js/reservas.js no actualiza los simuladores mientras hay un pago en curso. */
+function setPaying(paying) {
+    const form = $('reservationForm');
+    if (!form) return;
+    if (paying) form.dataset.paying = '1';
+    else delete form.dataset.paying;
+}
+
 function reservationMessage(text, type = 'info') {
     // Dos lugares: el aviso general (abajo, junto al botón de enviar) y el
     // de PayPal, justo debajo del botón amarillo. Antes solo existía el de
@@ -73,7 +81,7 @@ async function api(path, options = {}) {
     const data = await response.json().catch(() => ({}));
 
     if (!response.ok) {
-        throw new Error(data.error || `Error del servidor (${response.status}).`);
+        throw Object.assign(new Error(data.error || `Error del servidor (${response.status}).`), { status: response.status });
     }
 
     return data;
@@ -164,6 +172,7 @@ function loadPaypalSdk(clientId) {
 }
 
 async function cancelPendingCheckout(reason = 'cancelled', detail = '') {
+    setPaying(false);
     if (!checkoutReservationId) return;
 
     const reservationId = checkoutReservationId;
@@ -225,6 +234,7 @@ async function renderPaypalButtons() {
             createOrder: async () => {
                 try {
                     const payload = validateReservation();
+                    setPaying(true);
                     reservationMessage('Preparando pago seguro con PayPal…');
 
                     const data = await api('/api/paypal/create-order', {
@@ -242,6 +252,9 @@ async function renderPaypalButtons() {
 
                     return data.orderID;
                 } catch (error) {
+                    setPaying(false);
+                    // Si alguien tomó el lugar, que se vea cuáles quedan.
+                    if (error.status === 409) document.dispatchEvent(new Event('reservation:refresh'));
                     lastCheckoutError = error.message || 'No se pudo iniciar PayPal.';
                     reservationMessage(lastCheckoutError, 'error');
                     throw error;

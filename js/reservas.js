@@ -84,6 +84,7 @@ import { normalizePhone } from '../lib/phone.js';
 
 import { formatHour, formatDateLong, formatDateShort } from '../lib/time.js';
 
+import { setDurationLimits } from './duration-slider.js';
 import { showNotice } from './notice.js';
 
 import { bookingLinks } from './booking-links.js';
@@ -754,7 +755,27 @@ function setHiddenValue(
 }
 
 
-async function loadCalendar() {
+/*
+ * El calendario de cada duración, por unos segundos: mover el control de ida
+ * y vuelta no repite la consulta (el servidor también lo guarda 15 s).
+ */
+const CALENDAR_FRESH_MS = 20_000;
+const calendars = new Map();
+let calendarLoadedAt = 0;
+
+async function fetchCalendar(duration, fresh) {
+    if (fresh) calendars.clear();
+
+    const saved = calendars.get(duration);
+    if (saved && Date.now() - saved.at < CALENDAR_FRESH_MS) return saved.data;
+
+    const data = await api(`/api/reservations/calendar?duration=${encodeURIComponent(duration)}`, { auth: false });
+    calendars.set(duration, { at: Date.now(), data });
+    return data;
+}
+
+
+async function loadCalendar({ fresh = false } = {}) {
 
     if (!calendarWidget) {
         return;
@@ -777,12 +798,7 @@ async function loadCalendar() {
     try {
 
         data =
-            await api(
-                `/api/reservations/calendar?duration=${encodeURIComponent(
-                    duration
-                )}`,
-                { auth: false }
-            );
+            await fetchCalendar(String(duration), fresh);
 
     } catch (
         error
@@ -808,7 +824,7 @@ async function loadCalendar() {
             null;
 
         calendarWidget.innerHTML =
-            '<p class="picker-loading">No se pudo cargar el calendario. Recargá la página.</p>';
+            '<p class="picker-loading">No se pudo cargar el calendario. <button type="button" class="picker-retry">REINTENTAR</button></p>';
 
         setHiddenValue(
             dateSelect,
@@ -827,6 +843,9 @@ async function loadCalendar() {
 
     calendarData =
         data;
+
+    calendarLoadedAt =
+        Date.now();
 
 
     /*
@@ -933,6 +952,7 @@ function unavailableTag(day) {
     if (day.status === 'closed') return 'Cerrado';
     if (day.reason === 'too_long') return 'No cabe';
     if (day.reason === 'past') return 'Sin horas';
+    if (day.reason === 'blocked') return 'Cerrado';
     return 'Completo';
 }
 
@@ -946,6 +966,7 @@ function unavailableTitle(day) {
     if (day.status === 'closed') return 'Cerrado este día';
     if (day.reason === 'too_long') return `Ese día no alcanza para ${durationText(duration)}`;
     if (day.reason === 'past') return 'Ya no quedan horarios hoy';
+    if (day.reason === 'blocked') return 'Ese día no estamos disponibles';
     return 'Todos los horarios están reservados';
 }
 
@@ -1091,6 +1112,11 @@ calendarWidget
         (
             event
         ) => {
+
+            if (event.target.closest('.picker-retry')) {
+                refreshSchedule();
+                return;
+            }
 
             const button =
                 event.target.closest(
@@ -1573,6 +1599,13 @@ function makeTimes() {
         !stillAvailable
     ) {
 
+        // Sin aviso, la hora desaparecía sola al pedir más horas.
+        message(
+            `A las ${formatHour(timeSelect.value)} no hay lugar para ${durationText(durationSelect?.value)}. Elegí otra hora.`,
+            'info'
+        );
+
+
         setHiddenValue(
             timeSelect,
             ''
@@ -1589,52 +1622,13 @@ function makeTimes() {
    DURATIONS
    ========================================================= */
 
-/* El número grande, el relleno y las marcas siguen al control. */
-function paintDuration() {
-
-    if (!durationSelect) return;
-
-    const hours = Number(durationSelect.value);
-    const min = Number(durationSelect.min);
-    const max = Number(durationSelect.max);
-    const text = `${hours} ${hours === 1 ? 'hora' : 'horas'}`;
-
-    durationSelect.setAttribute('aria-valuetext', text);
-
-    durationSelect
-        .closest('.duration-slider')
-        ?.style.setProperty('--at', max > min ? (hours - min) / (max - min) : 0);
-
-    setText('durationValue', text.toUpperCase());
-
-    document
-        .querySelectorAll('#durationTicks span')
-        .forEach((tick) => tick.classList.toggle('on', Number(tick.dataset.hours) <= hours));
-}
-
-
 function makeDurations() {
-
     if (!durationSelect || !appConfig) return;
 
-    const min = Number(appConfig.minDurationHours) || 1;
-    const max = Number(appConfig.maxDurationHours) || 8;
-
-    // Al cambiar los límites, el navegador conserva la duración elegida
-    // (o la ajusta si quedó fuera).
-    durationSelect.min = String(min);
-    durationSelect.max = String(max);
-
-    $('durationTicks')?.replaceChildren(
-        ...Array.from({ length: max - min + 1 }, (_, i) => {
-            const tick = document.createElement('span');
-            tick.dataset.hours = String(min + i);
-            tick.textContent = String(min + i);
-            return tick;
-        })
+    setDurationLimits(
+        Number(appConfig.minDurationHours) || 1,
+        Number(appConfig.maxDurationHours) || 8
     );
-
-    paintDuration();
 }
 
 
@@ -2450,6 +2444,35 @@ async function availability() {
     }
 }
 /* =========================================================
+   KEEP THE HOURS UP TO DATE
+   ========================================================= */
+
+/* Vuelve a pedir horas y simuladores; lo elegido se queda si sigue libre. */
+async function refreshSchedule() {
+    holdSelection();
+    await loadCalendar({ fresh: true });
+    await refreshRigs();
+}
+
+// Una reserva o un pago que falló suele ser porque alguien tomó el lugar.
+document.addEventListener('reservation:refresh', refreshSchedule);
+
+/*
+ * Al volver a la pestaña después de un rato: las horas que ya pasaron, y las
+ * que reservó otro, seguían ofreciéndose. Nunca en medio de un pago: el
+ * propio pago tiene apartados los simuladores y saldrían ocupados.
+ */
+const SCHEDULE_OLD_MS = 3 * 60_000;
+
+document.addEventListener('visibilitychange', () => {
+    if (document.hidden || !calendarLoadedAt) return;
+    if (Date.now() - calendarLoadedAt < SCHEDULE_OLD_MS) return;
+    if (form?.dataset.paying || submitButton?.hasAttribute('aria-busy')) return;
+    refreshSchedule();
+});
+
+
+/* =========================================================
    LOCAL PRICE PREVIEW
 
    Mismo cálculo que cobra el servidor (lib/pricing-engine.js): una sola
@@ -3136,21 +3159,9 @@ timeSelect
 /* =========================================================
    DURATION CHANGE
 
-   Mientras se arrastra ('input') solo cambia el número; las horas
-   libres se piden al soltar ('change').
+   Mientras se arrastra solo cambia el número (js/duration-slider.js);
+   las horas libres se piden al soltar ('change').
    ========================================================= */
-
-durationSelect?.addEventListener('input', paintDuration);
-
-// Tocar un número lleva el control ahí.
-$('durationTicks')?.addEventListener('click', (event) => {
-    const hours = event.target.dataset.hours;
-    if (!hours || hours === durationSelect.value) return;
-    durationSelect.value = hours;
-    paintDuration();
-    durationSelect.dispatchEvent(new Event('change', { bubbles: true }));
-});
-
 
 durationSelect
     ?.addEventListener(
@@ -3894,6 +3905,10 @@ form
 
                 track('reserva_error', { metodo: payment });
 
+                // Primero las horas al día; el motivo queda a la vista.
+                await refreshSchedule().catch(() => {});
+
+
 
                 message(
                     error.message ||
@@ -3965,9 +3980,7 @@ form
                  */
                 try {
 
-                    await loadCalendar();
-
-                    await availability();
+                    await refreshSchedule();
 
                 } catch (
                     refreshError
