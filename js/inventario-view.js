@@ -69,6 +69,7 @@ function openMove(id) {
     if (!item) return;
     let kind = 'out';
     modal(`
+        <span class="eyebrow">INVENTARIO</span>
         <h2>${esc(item.name)}</h2>
         <p class="stock-now">HAY <b>${esc(item.quantity)}</b></p>
         <form id="moveForm">
@@ -124,6 +125,7 @@ function openItem(id = null) {
     const used = new Set(state.inventory.filter((x) => x.id !== id).map((x) => x.productId));
     const products = state.products.filter((p) => !used.has(p.id));
     modal(`
+        <span class="eyebrow">INVENTARIO</span>
         <h2>${item ? 'EDITAR ARTÍCULO' : 'NUEVO ARTÍCULO'}</h2>
         <form id="itemForm">
             <label>NOMBRE<input name="name" maxlength="80" required autocomplete="off" value="${esc(item?.name || '')}"></label>

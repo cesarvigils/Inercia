@@ -272,6 +272,7 @@ function showView(view, { updateHash = true } = {}) {
     $$('.view').forEach((x) => x.classList.toggle('active', x.id === `view-${view}`));
     $$('[data-view-actions]').forEach((group) => (group.hidden = group.dataset.viewActions !== view));
     $('#viewTitle').textContent = button.dataset.title;
+    $('#viewEyebrow').textContent = button.dataset.eyebrow || 'PANEL DE CONTROL';
     writePref('admin:view', view);
     if (updateHash && location.hash !== `#${view}`) history.replaceState(null, '', `#${view}`);
     loadViewData(view);

@@ -1,6 +1,7 @@
 /* Demo: el aviso con las cuentas, el bot de mentira y el reembolso de mentira. */
 import './demo.css';
 import { REFUND_ENDPOINT } from '../js/refund-logic.js';
+import { todayIn } from '../js/format.js';
 import { ACCOUNTS, Timestamp, newId, reset, state } from './store.js';
 import { doc, updateDoc } from './firebase/firestore.js';
 
@@ -19,6 +20,22 @@ window.fetch = async (url, options) => {
 };
 
 state.data.settings.botStatus.lastSeen = Timestamp.now();
+
+// Siempre hay alguien en pista: tres reservas de hoy pasan a la hora actual.
+{
+    const { reservations, rigs } = state.data;
+    const hour = Number(new Date().toLocaleString('en-US', { timeZone: 'America/Tegucigalpa', hour: 'numeric', hourCycle: 'h23' }));
+    const day = todayIn();
+    const now = Object.entries(reservations).filter(([id, r]) => !id.startsWith('en-pista') && r.date === day && r.status !== 'cancelled'
+        && Number(r.time.slice(0, 2)) < hour + 1 && Number(r.time.slice(0, 2)) + r.duration > hour);
+    const taken = new Set(now.flatMap(([, r]) => r.rigs.map((rig) => rig.id)));
+    const free = ['std-2', 'pre-2', 'std-5', 'std-3', 'pre-3', 'std-4', 'std-1', 'pre-1', 'std-7'].filter((id) => !taken.has(id));
+    ['en-pista-1', 'en-pista-2', 'en-pista-3'].forEach((id, i) => {
+        const rig = rigs[free[i]];
+        if (!rig || !reservations[id]) return;
+        Object.assign(reservations[id], { date: day, time: `${String(hour).padStart(2, '0')}:00`, rigs: [{ id: free[i], name: rig.name, type: rig.type, number: rig.number }] });
+    });
+}
 
 const bar = document.createElement('details');
 bar.className = 'demo-bar';

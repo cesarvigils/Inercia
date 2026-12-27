@@ -89,12 +89,13 @@ async function loadMonth(m) {
 const loadedMonth = (m) => (typeof pastMonths.get(m) === 'object' ? pastMonths.get(m) : {});
 const allExpenses = (m) => mergeById(loadedMonth(m).expenses || [], state.expenses);
 
-/* La cuenta del mes: ENTRÓ − SALIÓ = QUEDA. También la usa RESUMEN. */
+/* La cuenta del mes. También la usa RESUMEN. */
+export const metric = (label, value, note = '', tone = '') =>
+    `<div class="metric"><span>${label}</span><strong class="${tone}">${value}</strong>${note ? `<small>${note}</small>` : ''}</div>`;
+
 export function balanceHtml(income, spent) {
     const { profit } = profitOf(income, spent);
-    const part = (label, value, tone = '') => `<div class="${tone}"><dt>${label}</dt><dd>${money(value)}</dd></div>`;
-    return `<dl class="balance">${part('ENTRÓ', income)}<i aria-hidden="true">−</i>${part('SALIÓ', spent)}<i aria-hidden="true">=</i>${
-        profit < 0 ? part('FALTAN', -profit, 'loss') : part('QUEDA', profit, 'left')}</dl>`;
+    return metric('ENTRÓ', money(income)) + metric('SALIÓ', money(spent)) + (profit < 0 ? metric('FALTAN', money(-profit), '', 'is-loss') : metric('QUEDA', money(profit), '', 'is-gain'));
 }
 
 const DUE = { paid: 'PAGADO', late: 'VENCIDO', today: 'VENCE HOY', next: '' };
@@ -149,7 +150,7 @@ export function renderExpenses() {
             : state.expensesError === 'permission-denied'
                 ? 'Falta publicar las reglas de la base de datos para usar GASTOS.'
                 : 'No se pudieron cargar los gastos. Recargá la página.';
-        $('#expenseMetrics').innerHTML = $('#fixedTotal').textContent = '';
+        $('#expenseMetrics').innerHTML = '';
         $('#fixedList').innerHTML = $('#expenseCategories').innerHTML = `<p class="settings-description">${text}</p>`;
         $('#expensesTable').innerHTML = `<tr><td colspan="6">${text}</td></tr>`;
         $('#exportExpensesBtn').disabled = true;
@@ -161,8 +162,7 @@ export function renderExpenses() {
     const fixed = fixedForMonth(state.fixedExpenses, expenses, m, today());
 
     const pending = fixedPending(fixed);
-    $('#expenseMetrics').innerHTML = balanceHtml(income, spent);
-    $('#fixedTotal').textContent = pending ? `FALTAN ${money(pending)}` : '';
+    $('#expenseMetrics').innerHTML = balanceHtml(income, spent) + metric('FIJOS SIN PAGAR', money(pending));
     $('#fixedList').innerHTML = fixedHtml(fixed);
     $('#expenseCategories').innerHTML = categories.length
         ? categories
@@ -203,6 +203,7 @@ const methodOptions = (selected) => options(EXPENSE_METHODS.map((x) => [x, payme
 export function openNewExpense(preset = {}) {
     const start = { date: today(), description: '', category: 'producto', amount: '', paymentMethod: 'efectivo', ...preset };
     modal(`
+        <span class="eyebrow">GASTOS</span>
         <h2>${start.fixedId ? 'PAGAR GASTO FIJO' : 'NUEVO GASTO'}</h2>
         <form id="expenseForm">
             <label>EN QUÉ SE GASTÓ<input name="description" maxlength="100" required autocomplete="off" value="${esc(start.description)}"></label>
@@ -341,7 +342,8 @@ const fixedFields = (x = {}) => `
 function renderFixedModal() {
     const list = [...state.fixedExpenses].sort((a, b) => a.day - b.day);
     modal(
-        `<h2>GASTOS FIJOS</h2>
+        `<span class="eyebrow">CADA MES</span>
+        <h2>GASTOS FIJOS</h2>
         <p class="settings-description">Solo son recordatorios. El pago se registra con PAGAR.</p>
         ${list
             .map((x) => `<details class="fixed-item"><summary><span>${esc(x.name)}<small>DÍA ${esc(x.day)} DE CADA MES</small></span><b>${money(x.amount)}</b></summary>

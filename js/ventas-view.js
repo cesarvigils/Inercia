@@ -270,6 +270,7 @@ async function voidSale(id, button) {
 function openCashClosing(date = today()) {
     const data = cashClosing({ reservations: state.reservations, sales: state.sales, expenses: state.expenses, date });
     modal(`
+        <span class="eyebrow">VENTAS</span>
         <h2>CIERRE DE CAJA</h2>
         <form id="cashForm">
             <label>DÍA<input id="cashDate" type="date" value="${esc(date)}" max="${esc(today())}" min="${esc(state.liveStart || '')}" required></label>
@@ -420,6 +421,7 @@ function openNewSale() {
     const activeProducts = state.products.filter((product) => product.active !== false);
 
     modal(`
+        <span class="eyebrow">VENTA ADMINISTRATIVA</span>
         <h2>NUEVA VENTA</h2>
         <form id="saleForm">
             <label>PRODUCTO
@@ -507,6 +509,7 @@ function renderProductsModal() {
     const products = state.products;
     modal(
         `
+        <span class="eyebrow">CATÁLOGO INTERNO</span>
         <h2>PRODUCTOS</h2>
         <form id="productForm">
             <div class="form-row">

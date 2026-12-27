@@ -105,6 +105,13 @@ export function seed(today, Timestamp) {
         }
     }
 
+    // Las que están en pista ahora: demo/boot.js les pone la hora y el simulador.
+    ['paypal', 'transferencia', 'paypal'].forEach((method, i) => {
+        const id = book(today, '14:00', 1, [i === 1 ? 'pre-2' : 'std-2'], 'approved', method);
+        reservations[`en-pista-${i + 1}`] = reservations[id];
+        delete reservations[id];
+    });
+
     const products = Object.fromEntries(PRODUCTS.map(([name, price], i) => [`producto-${i}`, { name, price, active: true, createdAt: at(addDays(today, -170)) }]));
     const by = { createdBy: 'demo-admin', createdByEmail: 'admin@inercia.test' };
     const sales = {};
