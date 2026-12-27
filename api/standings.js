@@ -36,12 +36,16 @@
  * after them. It's one tab listing plus one values:batchGet call, however
  * many tabs there are.
  *
+ * The simulators' own lap times (api/_lib/auto-laps.js) are added to the month
+ * they were set in. A month with a challenge but no tab in the sheet also shows.
+ *
  * Response is cached at the edge for 60s (with a 5 minute
  * stale-while-revalidate) via the Cache-Control header, so changes to the
  * sheet can take up to a minute to show up.
  */
 
 import { rateLimit } from './_lib/http.js';
+import { mergeLaps, readChallenges } from './_lib/auto-laps.js';
 
 const FIRST_ROW = 15;
 const LAST_ROW = 168;
@@ -71,15 +75,24 @@ export default async function handler(req, res) {  try {
       return;
     }
 
-    const tab = latestTab(await listSheetTitles(SPREADSHEET_ID, GOOGLE_SHEETS_API_KEY));
+    const today = hondurasMonth();
+    const thisMonth = monthId(today);
+    let tab = latestTab(await listSheetTitles(SPREADSHEET_ID, GOOGLE_SHEETS_API_KEY));
+    const challenges = await readChallenges([...new Set([thisMonth, ...(tab ? [monthId(tab)] : [])])]);
+
+    // This month's challenge doesn't wait for someone to add the tab.
+    if (challenges[thisMonth] && (!tab || monthId(tab) !== thisMonth)) {
+      tab = challengeTab(thisMonth, challenges[thisMonth]);
+    }
 
     if (!tab) {
       res.status(404).json({ error: 'No se encontró ninguna hoja de tiempos.' });
       return;
     }
 
-    const rows = await fetchSheetRows(SPREADSHEET_ID, GOOGLE_SHEETS_API_KEY, tab.title);
-    const drivers = parseDrivers(rows);
+    const challenge = challenges[monthId(tab)];
+    const rows = tab.title ? await fetchSheetRows(SPREADSHEET_ID, GOOGLE_SHEETS_API_KEY, tab.title) : [];
+    const drivers = mergeLaps(parseDrivers(rows), challenge?.laps || []);
 
     // Sorting, category filtering (Femenino / Masculino / Team Inercia), position
     // numbers, and NT/diff formatting all happen client-side in js/standings.js so
@@ -91,7 +104,7 @@ export default async function handler(req, res) {  try {
       year: tab.year,
       circuito: tab.circuito,
       // Optional: set STANDINGS_CAR in Vercel to change the car shown (defaults to the HTML's "F1 2025").
-      auto: process.env.STANDINGS_CAR || null,
+      auto: challenge?.carName || process.env.STANDINGS_CAR || null,
       drivers,
     });
   } catch (err) {
@@ -114,6 +127,14 @@ async function listSheetTitles(spreadsheetId, apiKey) {
 function hondurasMonth(now = new Date()) {
   const local = new Date(now.getTime() - 6 * 60 * 60 * 1000);
   return { year: local.getUTCFullYear(), monthNumber: local.getUTCMonth() + 1 };
+}
+
+const monthId = ({ year, monthNumber }) => `${year}-${String(monthNumber).padStart(2, '0')}`;
+
+/* Same shape as describeTab, for a month that only exists as a challenge. */
+function challengeTab(id, { trackName }) {
+  const [year, monthNumber] = id.split('-').map(Number);
+  return { title: null, monthNumber, month: MONTHS_ES[monthNumber], year, circuito: trackName };
 }
 
 /*
@@ -193,13 +214,33 @@ async function sendAllTabs(res, spreadsheetId, apiKey) {
 
   const dated = (tab) => (tab.year ? tab.year * 100 + tab.monthNumber : -1);
 
-  const tabs = titles
-    .map((title, index) => ({
-      ...describeTab(title, now),
-      auto: process.env.STANDINGS_CAR || null,
-      drivers: parseDrivers(valueRanges[index]?.values || []),
-      sheetOrder: index
-    }))
+  const challenges = await readChallenges();
+  const fromSheet = titles.map((title, index) => ({
+    ...describeTab(title, now),
+    drivers: parseDrivers(valueRanges[index]?.values || []),
+    sheetOrder: index
+  }));
+  const inSheet = new Set(fromSheet.filter((tab) => tab.year).map(monthId));
+  const onlyChallenge = Object.keys(challenges)
+    .filter((id) => !inSheet.has(id) && id <= monthId(hondurasMonth(now)))
+    .map((id) => {
+      const tab = challengeTab(id, challenges[id]);
+      return { ...tab, title: `${tab.monthNumber}. ${tab.month} ${tab.circuito}`, drivers: [], sheetOrder: -1 };
+    });
+
+  // Two tabs of the same month: the simulators' times go to the first one only.
+  const used = new Set();
+  const tabs = [...fromSheet, ...onlyChallenge]
+    .map((tab) => {
+      const id = tab.year ? monthId(tab) : null;
+      const challenge = id && !used.has(id) ? challenges[id] : null;
+      if (id) used.add(id);
+      return {
+        ...tab,
+        auto: challenge?.carName || process.env.STANDINGS_CAR || null,
+        drivers: mergeLaps(tab.drivers, challenge?.laps || [])
+      };
+    })
     .sort((a, b) => dated(b) - dated(a) || a.sheetOrder - b.sheetOrder)
     .map(({ sheetOrder: _sheetOrder, ...tab }) => tab);
 
