@@ -9,6 +9,7 @@ import { getDownloadURL, getStorage, ref } from 'firebase/storage';
 
 import { bulkApprovable, reservationsCsv } from './admin-insights.js';
 import {
+    bookingLook,
     addDays,
     calendarHourRange,
     calendarRowTimes,
@@ -27,6 +28,7 @@ import {
 import { isMarkedPaid, owesPayment, paidBadge, stillOwed } from './cash-logic.js';
 import { requestedLabel } from './change-request-logic.js';
 import { netTotal, refundInfo } from './refund-logic.js';
+import { sessionOf, timeOf } from './use-logic.js';
 import { closeWithSession, runningNote, useOfReservation } from './use-view.js';
 import { PAYMENT_LABELS, isLocalPayment, paymentLabel } from './sales-logic.js';
 import { dayName, fdate, ftime, minutesToTime, money, paymentMethodOf, plural, statusLabel } from './format.js';
@@ -65,6 +67,7 @@ import {
     displayRigName,
     hm,
     hourRangeLabel,
+    normalizeRigType,
     paymentOptionsFor,
     planCustomerUpdate,
     quoteReservation,
@@ -195,6 +198,9 @@ function renderDay(date) {
         .map((rig) => rig.id);
     const rigs = activeRigs({ includeIds: disabledWithBookings });
     const hours = currentHours();
+    // Las Premium van en otro tono, separadas de las Standard.
+    const firstPremium = rigs.find((rig) => normalizeRigType(rig.type) === 'premium');
+    const column = (rig) => (normalizeRigType(rig.type) !== 'premium' ? '' : rig === firstPremium && rig !== rigs[0] ? ' premium first-premium' : ' premium');
 
     renderDaySummary(date, activeRigs().length, dayHours(hours, date));
     renderDayList(date, list, hours);
@@ -205,7 +211,7 @@ function renderDay(date) {
     let h = `<div class="cal-head"><div class="cell">HORA</div>${rigs
         .map(
             (r) =>
-                `<div class="cell${r.status === 'disabled' ? ' rig-off' : ''}"${r.status === 'disabled' ? ' title="Rig desactivado: sus reservas siguen acá hasta que las muevas"' : ''}>${esc(displayRigName(r))}${r.status === 'disabled' ? '<small>DESACTIVADO</small>' : ''}</div>`
+                `<div class="cell${column(r)}${r.status === 'disabled' ? ' rig-off' : ''}"${r.status === 'disabled' ? ' title="Rig desactivado: sus reservas siguen acá hasta que las muevas"' : ''}>${esc(displayRigName(r))}${r.status === 'disabled' ? '<small>DESACTIVADO</small>' : ''}</div>`
         )
         .join('')}</div>`;
 
@@ -221,12 +227,12 @@ function renderDay(date) {
             .map((rig) => {
                 const inCell = reservationsInCell(list, rig, t, hasRig);
                 if (!inCell.length) {
-                    if (rig.status === 'disabled') return '<div class="cell rig-off"></div>';
+                    if (rig.status === 'disabled') return `<div class="cell rig-off${column(rig)}"></div>`;
                     const label = `Nueva reserva: ${displayRigName(rig)} · ${hourRangeLabel(t)}`;
-                    return `<div class="cell"><button class="slot" data-slot-rig="${esc(rig.id)}" data-slot-time="${t}" title="${esc(label)}" aria-label="${esc(label)}">+</button></div>`;
+                    return `<div class="cell${column(rig)}"><button class="slot" data-slot-rig="${esc(rig.id)}" data-slot-time="${t}" title="${esc(label)}" aria-label="${esc(label)}">+</button></div>`;
                 }
                 const clash = inCell.length > 1;
-                return `<div class="cell has-booking${clash ? ' clash' : ''}"${
+                return `<div class="cell has-booking${column(rig)}${clash ? ' clash' : ''}"${
                     clash ? ' title="Hay más de una reserva en este simulador y horario"' : ''
                 }>${inCell.map((r) => bookingHtml(r, t, clash)).join('')}</div>`;
             })
@@ -259,11 +265,11 @@ function renderDayList(date, all, hours) {
                   .map((r) => {
                       const badge = paidBadge(r, today());
                       const [, end] = reservationWindow(r);
-                      return `<article class="day-item ${esc(calendarStatus(r))}">
+                      return `<article class="day-item look-${lookOf(r).look}">
                         <button type="button" class="day-open" data-list-open="${esc(r.id)}">
                             <span class="day-time">${esc(ftime(r.time))}<small>a ${esc(ftime(minutesToTime(end)))}</small></span>
                             <span class="day-who"><strong>${esc(r.customer?.name || 'Sin nombre')}</strong><small>${esc(rigNames(r))}</small>
-                            <small>${esc(statusLabel(r))} · ${money(netTotal(r))} · ${esc(paymentLabel(r.paid?.method || r.payment))}${badge ? ` · <b class="${badge === 'PAGADA' ? 'is-paid' : 'is-due'}">${badge}</b>` : ''}</small></span>
+                            <small>${esc(lookOf(r).look === 'done' ? 'TERMINADA' : statusLabel(r))} · ${money(netTotal(r))} · ${esc(paymentLabel(r.paid?.method || r.payment))}${badge ? ` · <b class="${badge === 'PAGADA' ? 'is-paid' : 'is-due'}">${badge}</b>` : ''}</small></span>
                         </button>
                         ${r.status === 'pending' ? `<div class="day-actions">${paymentMethodOf(r) === 'transferencia' ? `<button type="button" class="primary" data-list-open="${esc(r.id)}">VER COMPROBANTE</button>` : `<button type="button" class="primary" data-list-approve="${esc(r.id)}">APROBAR</button>`}</div>` : ''}
                     </article>`;
@@ -275,15 +281,29 @@ function renderDayList(date, all, hours) {
     $$('[data-list-approve]').forEach((b) => (b.onclick = () => approve(findReservation(b.dataset.listApprove), b, { keepDrawer: true })));
 }
 
+const lookOf = (r) => bookingLook(r, { today: today(), now: hm(timeOf(new Date())), use: sessionOf(state.sessions, r.id) });
+const LOOKS = { due: 'FALTA PAGO', paid: 'PAGADA', done: 'TERMINADA' };
+const lookLabel = (r, { look, owes }) => (look === 'done' && owes ? 'TERMINÓ SIN PAGAR' : LOOKS[look] || statusLabel(r));
+
+/* Para volver a pintar solo cuando una reserva de hoy termina. */
+let lastLooks = '';
+export function refreshLooks() {
+    const looks = state.reservations.filter((r) => r.date === today()).map((r) => r.id + lookOf(r).look).join();
+    if (looks === lastLooks) return;
+    lastLooks = looks;
+    renderCalendar();
+}
+
 function bookingHtml(r, t, clash) {
     const part = cellPart(r, t);
+    const now = lookOf(r);
     const name = r.customer?.name || 'Sin nombre';
-    const title = `${name} · ${r.code || r.id} · ${ftime(r.time)} · ${r.duration || 1} H · ${statusLabel(r)}`;
+    const title = `${name} · ${r.code || r.id} · ${ftime(r.time)} · ${r.duration || 1} H · ${lookLabel(r, now)}`;
     const label =
         part === 'start' || part === 'single' || clash
-            ? `<strong>${esc(name)}</strong><small>${esc(r.code || '')}${Number(r.duration) > 1 ? ` · ${esc(r.duration)} H` : ''}</small>`
+            ? `<strong>${esc(name)}</strong><small>${esc(r.code || '')}${Number(r.duration) > 1 ? ` · ${esc(r.duration)} H` : ''}</small>${now.look === 'done' && now.owes ? '<em>SIN PAGAR</em>' : ''}`
             : '';
-    return `<button class="booking ${esc(calendarStatus(r))} ${part}" data-r="${esc(r.id)}" title="${esc(title)}">${label}</button>`;
+    return `<button class="booking ${now.look}${now.owes ? ' owes' : ''} ${part}" data-r="${esc(r.id)}" title="${esc(title)}">${label}</button>`;
 }
 
 function renderDaySummary(date, rigCount, open) {

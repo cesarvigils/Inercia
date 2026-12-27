@@ -91,6 +91,8 @@ export const state = {
     expensesLoaded: false,
     expensesError: '',
     inventory: [],
+    pcs: [],
+    pcPlan: null,
     inventoryLoaded: false,
     inventoryError: '',
     products: [],

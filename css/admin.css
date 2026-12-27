@@ -40,6 +40,9 @@
 
     --green: #39b86a;
     --red: #d95454;
+    --due: #5aa9e6;
+    --free: #101a14;
+    --locked: repeating-linear-gradient(135deg, #2a1414 0 7px, #170d0d 7px 14px);
 
     --display: 'Kenyan', 'Alumni Sans', 'Arial Narrow', sans-serif;
     --body: 'Poppins', sans-serif;
