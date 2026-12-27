@@ -215,6 +215,102 @@ tr.voided td { color: #777; }
 .moves :is(em, small) { color: #8d8d8d; }
 .moves small { display: block; }
 
+.inventory-tabs.segmented { display: flex; margin-left: 0; width: max-content; max-width: 100%; margin-bottom: 20px; }
+
+.modal textarea { width: 100%; padding: 12px 14px; border: 1px solid var(--border-light); border-radius: 0; background: var(--input); color: #fff; font: 400 14px/1.6 var(--body); resize: vertical; }
+.modal textarea:focus { border-color: var(--orange); outline: none; }
+
+/* ---------- PCS ---------- */
+
+.pcs { display: grid; grid-template-columns: repeat(auto-fill, minmax(310px, 1fr)); gap: 14px; }
+.pc { display: flex; flex-direction: column; gap: 14px; padding: 20px; border: 1px solid var(--border); background: var(--panel); }
+.pc header { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.pc h3 { margin: 0; font: 400 30px/1 var(--display); }
+.pc-need { padding: 5px 8px; border-left: 3px solid #8d8d8d; background: #1d1d1d; color: #ddd; font: 400 14px/1.1 var(--display); }
+.pc-need:is(.need-total, .need-mayor) { border-color: var(--red); }
+.pc-need:is(.need-gpu, .need-cpu, .need-ram, .need-placa, .need-disco) { border-color: var(--orange); }
+.pc dl { display: grid; gap: 7px; margin: 0; }
+.pc dl div { display: grid; grid-template-columns: 96px minmax(0, 1fr); gap: 10px; }
+.pc :is(dt, .pc-disk b, .pc-note b) { color: #8d8d8d; font: 400 15px/1.35 var(--display); }
+.pc dd { margin: 0; color: #fff; font-size: 14px; }
+.pc small, .no-data { color: #8d8d8d; font-size: 12px; }
+.pc p { margin: 0; }
+.pc-disk p { display: flex; justify-content: space-between; font-size: 13px; }
+.pc-bar { height: 6px; margin-top: 7px; background: #2a2a2a; }
+.pc-bar i { display: block; height: 100%; background: #9a9a9a; }
+.pc-disk.low .pc-bar i { background: var(--red); }
+.pc-disk.low p span { color: #ef7777; }
+.pc-note { color: #ccc; font-size: 13px; line-height: 1.5; }
+.pc-note b { display: block; }
+.pc button { margin-top: auto; }
+.pc-load { display: flex; align-items: center; justify-content: space-between; gap: 20px; margin-bottom: 16px; }
+.pc-load .settings-description { margin: 6px 0 0; }
+.form-row.pc-wide { grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); }
+.form-row.three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+:is(#pcForm, #partForm) .danger { width: 100%; }
+.pc-history { margin: 0; padding: 0; list-style: none; font-size: 13px; }
+.pc-history li { padding: 9px 0; border-top: 1px solid var(--border); }
+.pc-history small { display: block; color: #8d8d8d; }
+
+/* ---------- PLAN DE MEJORAS ---------- */
+
+.plan-metrics .metric { text-align: left; }
+.plan-month { margin-top: 8px; border: 1px solid var(--border); background: var(--panel); }
+.plan-month summary { display: grid; grid-template-columns: 170px minmax(0, 1fr) auto; align-items: center; gap: 16px; padding: 14px 18px; cursor: pointer; list-style: none; }
+.plan-month summary::-webkit-details-marker { display: none; }
+.plan-month summary:hover { background: var(--panel-hover); }
+.plan-month summary b { color: var(--orange); font: 400 20px/1 var(--display); }
+.plan-month summary strong { font-weight: 500; }
+.plan-month summary em { color: #fff; font: 400 22px/1 var(--display); text-align: right; }
+.plan-month summary small { display: block; margin-top: 3px; color: #8d8d8d; font: 400 12px/1.4 var(--body); }
+.plan-month summary small.over { color: #ef7777; }
+.plan-action, .plan-sum { margin: 0; padding: 4px 18px 12px; font-size: 13px; line-height: 1.6; }
+.plan-sum { color: #9a9a9a; }
+.plan-sum button { margin-left: 8px; }
+.part { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) 110px 130px; align-items: center; gap: 14px; width: 100%; padding: 12px 18px; border: 0; border-top: 1px solid var(--border); background: none; color: var(--text); font: 400 13px/1.4 var(--body); text-align: left; cursor: pointer; }
+.part:hover { background: var(--panel-hover); }
+.part strong { color: #fff; font-weight: 500; }
+.part b { font: 400 18px/1 var(--display); text-align: right; }
+.part em { color: var(--orange); font: 400 15px/1.2 var(--display); text-align: right; }
+.part em small { display: block; color: #8d8d8d; font: 400 12px/1.4 var(--body); }
+.part.comprado em { color: var(--due); }
+.part.instalado em { color: var(--green); }
+.part.descartado { opacity: 0.55; }
+.part.descartado strong { text-decoration: line-through; }
+.part-link { color: var(--orange); font-size: 13px; }
+.plan-notes { margin-top: 18px; }
+.plan-notes dl { display: grid; gap: 12px; margin: 0; }
+.plan-notes dt { color: #8d8d8d; font: 400 16px/1.3 var(--display); }
+.plan-notes dd { margin: 0; font-size: 13px; line-height: 1.6; overflow-wrap: anywhere; }
+
+/* ---------- MENSAJES DEL BOT ---------- */
+
+.bot-messages { margin-top: 16px; }
+.bot-messages .filters { display: flex; flex-wrap: wrap; margin: 0; }
+.bot-message-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 24px; }
+.bot-message { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 12px; padding: 12px 6px; border: 0; border-top: 1px solid var(--border); background: none; color: var(--text); font: 400 13px/1.45 var(--body); text-align: left; cursor: pointer; }
+.bot-message:hover { background: var(--panel-hover); }
+.bot-message strong { color: #fff; font-weight: 500; }
+.bot-message span { grid-column: 1; color: #8d8d8d; font-size: 12px; }
+.bot-message b { grid-area: 1 / 2; color: var(--orange); font: 400 15px/1.3 var(--display); }
+.message-vars { display: flex; flex-wrap: wrap; gap: 6px; }
+.message-vars span { width: 100%; color: #8d8d8d; font-size: 12px; }
+.message-vars button { padding: 7px 10px; border: 1px solid var(--border-light); background: none; color: var(--text); font: 400 12px/1.2 var(--body); cursor: pointer; }
+.message-vars button:hover { border-color: var(--orange); }
+.message-error { margin: 0; color: #ef7777; font-size: 13px; }
+.wa { padding: 14px; background: #0b141a; }
+.wa > small { display: block; margin-bottom: 8px; color: #8d8d8d; font: 400 14px/1 var(--display); }
+.wa-bubble { padding: 9px 12px; border-radius: 0 8px 8px 8px; background: #202c33; color: #e9edef; font: 400 14px/1.45 system-ui, sans-serif; white-space: pre-wrap; overflow-wrap: anywhere; }
+.wa-bubble u { color: #53bdeb; text-decoration: none; }
+
+/* ---------- Premium aparte en el calendario ---------- */
+
+.calendar:not(.week) .cell.premium { --free: #1a2a20; }
+.calendar:not(.week) .first-premium { margin-left: 12px; }
+.calendar:not(.week) .cal-head .premium { border-bottom: 2px solid var(--orange); background: #262626; color: #fff; }
+.calendar:not(.week) .cal-row .cell.premium.has-booking { background-color: #1f2421; }
+.calendar:not(.week) .cal-row.closed .cell.premium { background: #161616; }
+
 /* ---------- arreglos ---------- */
 
 /* Los 10 simuladores caben sin mover el calendario. */
@@ -294,6 +390,24 @@ tr.voided td { color: #777; }
     .inventory-bar input { width: 100%; margin-bottom: 12px; }
     #inventoryFilters { flex-wrap: nowrap; overflow-x: auto; margin-inline: -16px; padding-inline: 16px; scrollbar-width: none; }
     #inventoryFilters .filter { flex: none; }
+}
+
+@media (max-width: 760px) {
+    .inventory-tabs { width: 100%; }
+    .inventory-tabs .filter { flex: 1; padding-inline: 4px; white-space: nowrap; }
+    .pcs, .bot-message-list { grid-template-columns: minmax(0, 1fr); }
+    .pc-load { display: block; }
+    .pc-load button { width: 100%; margin-top: 14px; }
+    .plan-month summary { grid-template-columns: minmax(0, 1fr) auto; gap: 4px 12px; padding: 14px; }
+    .plan-month summary strong { grid-area: 2 / 1; font-size: 13px; }
+    .plan-month summary em { grid-area: 1 / 2 / span 2; }
+    .plan-action, .plan-sum { padding-inline: 14px; }
+    .part { grid-template-columns: minmax(0, 1fr) auto; gap: 3px 12px; padding: 12px 14px; }
+    .part span { grid-area: 2 / 1; color: #8d8d8d; font-size: 12px; }
+    .part b { grid-area: 1 / 2; }
+    .part em { grid-area: 2 / 2; }
+    .bot-messages .filters { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+    .bot-messages .filters .filter { flex: none; }
 }
 
 @media (prefers-reduced-motion: reduce) {

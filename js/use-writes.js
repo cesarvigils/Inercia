@@ -4,30 +4,39 @@
  */
 import { minutesToTime, todayIn } from "./format.js";
 import { LOCK_SLOT_MINUTES, bookedWindow, hm, slotIds } from "./reservation-logic.js";
-import { isRunning, timeOf } from "./use-logic.js";
+import { isRunning, reservationGone, timeOf } from "./use-logic.js";
 
 export function rigBusyError(name) {
     return Object.assign(new Error(`${name} ya tiene un contador corriendo.`), { code: "rig-busy", userFacing: true });
 }
 
-/* Los rigUse de estos simuladores. Falla si otro contador sigue abierto en uno. */
+/*
+ * Los rigUse de estos simuladores. Falla si otro contador sigue abierto en uno,
+ * salvo que su reserva ya no exista: ese quedó colgado (`stale`) y se cierra.
+ */
 async function readUse(tx, { db, doc }, rigs, ownId = null) {
     const refs = rigs.map((rig) => doc(db, "rigUse", rig.id));
     const snapshots = await Promise.all(refs.map((ref) => tx.get(ref)));
+    const stale = new Map();
     for (const [i, snapshot] of snapshots.entries()) {
         const sessionId = snapshot.exists() ? snapshot.data().sessionId : null;
         if (!sessionId || sessionId === ownId) continue;
-        const other = await tx.get(doc(db, "sessions", sessionId));
-        if (other.exists() && isRunning(other.data())) throw rigBusyError(rigs[i].name);
+        const ref = doc(db, "sessions", sessionId);
+        const other = (await tx.get(ref)).data();
+        if (!isRunning(other)) continue;
+        const reservation = other.reservationId ? await tx.get(doc(db, "reservations", other.reservationId)) : null;
+        if (!reservation || !reservationGone(reservation.data())) throw rigBusyError(rigs[i].name);
+        stale.set(sessionId, ref);
     }
-    return { refs, snapshots };
+    return { refs, stale: [...stale.values()] };
 }
 
 export async function startSession(deps, { rigs, startedAt, minutes, customerName, reservation = null, walkIn = false, user }) {
     const { db, doc, collection, runTransaction, serverTimestamp, timestampFromDate } = deps;
     const ref = doc(collection(db, "sessions"));
     await runTransaction(db, async (tx) => {
-        const { refs } = await readUse(tx, deps, rigs);
+        const { refs, stale } = await readUse(tx, deps, rigs);
+        stale.forEach((old) => tx.update(old, { endedAt: serverTimestamp(), endedBy: user.uid, voided: true }));
         refs.forEach((use) => tx.set(use, { sessionId: ref.id, at: serverTimestamp() }));
         tx.set(ref, {
             rigs,
@@ -97,7 +106,8 @@ export async function endSession(deps, { session, endedAt, voided = false, user 
 export async function moveSession(deps, { session, rigs }) {
     const { db, doc, runTransaction, serverTimestamp } = deps;
     await runTransaction(db, async (tx) => {
-        const { refs } = await readUse(tx, deps, rigs, session.id);
+        const { refs, stale } = await readUse(tx, deps, rigs, session.id);
+        stale.forEach((old) => tx.update(old, { endedAt: serverTimestamp(), voided: true }));
         session.rigs.filter((old) => !rigs.some((rig) => rig.id === old.id)).forEach((old) => tx.delete(doc(db, "rigUse", old.id)));
         refs.forEach((use) => tx.set(use, { sessionId: session.id, at: serverTimestamp() }));
         tx.update(doc(db, "sessions", session.id), { rigs });
