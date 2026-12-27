@@ -29,7 +29,7 @@ import { isMarkedPaid, owesPayment, paidBadge, stillOwed } from './cash-logic.js
 import { requestedLabel } from './change-request-logic.js';
 import { netTotal, refundInfo } from './refund-logic.js';
 import { sessionOf, timeOf } from './use-logic.js';
-import { closeWithSession, runningNote, useOfReservation } from './use-view.js';
+import { closeWithSession, reservationClock, runningNote, useOfReservation } from './use-view.js';
 import { PAYMENT_LABELS, isLocalPayment, paymentLabel } from './sales-logic.js';
 import { dayName, fdate, ftime, minutesToTime, money, paymentMethodOf, plural, statusLabel } from './format.js';
 import { esc, safeUrl } from './html-safety.js';
@@ -267,7 +267,7 @@ function renderDayList(date, all, hours) {
                       const [, end] = reservationWindow(r);
                       return `<article class="day-item look-${lookOf(r).look}">
                         <button type="button" class="day-open" data-list-open="${esc(r.id)}">
-                            <span class="day-time">${esc(ftime(r.time))}<small>a ${esc(ftime(minutesToTime(end)))}</small></span>
+                            <span class="day-time">${esc(ftime(r.time))}<small>a ${esc(ftime(minutesToTime(end)))}</small>${reservationClock(r.id)?.html || ''}</span>
                             <span class="day-who"><strong>${esc(r.customer?.name || 'Sin nombre')}</strong><small>${esc(rigNames(r))}</small>
                             <small>${esc(lookOf(r).look === 'done' ? 'TERMINADA' : statusLabel(r))} · ${money(netTotal(r))} · ${esc(paymentLabel(r.paid?.method || r.payment))}${badge ? ` · <b class="${badge === 'PAGADA' ? 'is-paid' : 'is-due'}">${badge}</b>` : ''}</small></span>
                         </button>
@@ -285,10 +285,10 @@ const lookOf = (r) => bookingLook(r, { today: today(), now: hm(timeOf(new Date()
 const LOOKS = { due: 'FALTA PAGO', paid: 'PAGADA', done: 'TERMINADA' };
 const lookLabel = (r, { look, owes }) => (look === 'done' && owes ? 'TERMINÓ SIN PAGAR' : LOOKS[look] || statusLabel(r));
 
-/* Para volver a pintar solo cuando una reserva de hoy termina. */
+/* Para volver a pintar solo cuando una reserva de hoy termina o cambia su contador. */
 let lastLooks = '';
 export function refreshLooks() {
-    const looks = state.reservations.filter((r) => r.date === today()).map((r) => r.id + lookOf(r).look).join();
+    const looks = state.reservations.filter((r) => r.date === today()).map((r) => r.id + lookOf(r).look + (reservationClock(r.id)?.until || '')).join();
     if (looks === lastLooks) return;
     lastLooks = looks;
     renderCalendar();
@@ -301,7 +301,7 @@ function bookingHtml(r, t, clash) {
     const title = `${name} · ${r.code || r.id} · ${ftime(r.time)} · ${r.duration || 1} H · ${lookLabel(r, now)}`;
     const label =
         part === 'start' || part === 'single' || clash
-            ? `<strong>${esc(name)}</strong><small>${esc(r.code || '')}${Number(r.duration) > 1 ? ` · ${esc(r.duration)} H` : ''}</small>${now.look === 'done' && now.owes ? '<em>SIN PAGAR</em>' : ''}`
+            ? `<strong>${esc(name)}</strong><small>${esc(r.code || '')}${Number(r.duration) > 1 ? ` · ${esc(r.duration)} H` : ''}</small>${now.look === 'done' && now.owes ? '<em>SIN PAGAR</em>' : ''}${reservationClock(r.id)?.html || ''}`
             : '';
     return `<button class="booking ${now.look}${now.owes ? ' owes' : ''} ${part}" data-r="${esc(r.id)}" title="${esc(title)}">${label}</button>`;
 }
