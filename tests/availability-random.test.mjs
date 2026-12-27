@@ -149,6 +149,12 @@ test('every hour offered matches a separate calculation, in 300 random situation
                 const free = expected(s, offset, start, duration);
                 assert.equal(offered.get(time(start)) === true, Boolean(free?.length), `${at} ${time(start)}`);
                 checked += 1;
+
+                const longest = day.hours.find((hour) => hour.time === time(start))?.maxHours;
+                if (longest === undefined) continue;
+                for (let hours = 1; hours <= 8; hours += 1) {
+                    assert.equal(hours <= longest, Boolean(expected(s, offset, start, hours)?.length), `${at} ${time(start)} up to ${longest} h, tried ${hours}`);
+                }
             }
             assert.equal(day.status === 'available', [...offered.values()].includes(true), at);
 

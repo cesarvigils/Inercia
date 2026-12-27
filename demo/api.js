@@ -79,9 +79,14 @@ function calendar({ duration }) {
         const weekday = new Date(`${date}T12:00:00Z`).getUTCDay();
         const starts = startsOn(date, hours, CONFIG.minLeadMinutes);
         if (!starts) return { date, weekday, status: 'closed', hours: [] };
-        const list = starts.map((start) => ({ time: toTime(start), available: RIGS.some((rig) => rigFree(rig, date, start, start + hours * 60)) }));
+        const close = toMinutes(hoursOn(CONFIG, date)[1]);
+        const list = starts.map((start) => {
+            let maxHours = Math.min(CONFIG.maxDurationHours, Math.floor((close - start) / 60));
+            while (maxHours > 0 && !RIGS.some((rig) => rigFree(rig, date, start, start + maxHours * 60))) maxHours -= 1;
+            return { time: toTime(start), available: maxHours >= hours, maxHours };
+        });
         if (list.some((hour) => hour.available)) return { date, weekday, status: 'available', hours: list };
-        const [open, close] = hoursOn(CONFIG, date).map(toMinutes);
+        const open = toMinutes(hoursOn(CONFIG, date)[0]);
         const reason = hours * 60 > close - open ? 'too_long' : list.length ? 'booked' : 'past';
         return { date, weekday, status: 'full', reason, hours: list };
     });

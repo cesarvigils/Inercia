@@ -7,7 +7,8 @@
  * screen readers; one that can't be booked says why when it's tapped. The
  * arc can also be dragged: with the mouse from anywhere on the dial, with a
  * finger from its white handle, so that swiping over the rest of the dial
- * still scrolls the page.
+ * still scrolls the page. Dragged, it stops where the booking no longer fits;
+ * the free hours past that are picked by tapping them.
  */
 
 import { formatHour } from '../lib/time.js';
@@ -48,6 +49,15 @@ const point = (degrees, radius) => {
     return [MIDDLE + radius * Math.sin(a), MIDDLE - radius * Math.cos(a)];
 };
 const freeStarts = () => day.hours.filter((hour) => hour.available).map((hour) => minutes(hour.time));
+
+/* The first and last start time that can be reached from one without crossing any that isn't free. */
+function reach(at) {
+    const free = new Set(freeStarts());
+    let [first, last] = [at, at];
+    while (free.has(first - 60)) first -= 60;
+    while (free.has(last + 60)) last += 60;
+    return [first, last];
+}
 
 /* ---------- drawing ---------- */
 
@@ -250,6 +260,16 @@ function mark(time) {
     });
 }
 
+/* Says why that hour can't be chosen, and shakes its number. */
+function refuse(at) {
+    tell(whyNot(at), true);
+    if (still.matches) return;
+    const spot = clock(((at % 720) + 720) % 720);
+    [...face.querySelectorAll('.dial-hour')]
+        .find((node) => (turn() === 720 ? clock(Number(node.dataset.at) % 720) === spot : Number(node.dataset.at) === at))
+        ?.animate({ translate: ['0', '-4px', '4px', '-2px', '0'] }, { duration: 260 });
+}
+
 /* ---------- picking ---------- */
 
 function listen() {
@@ -282,17 +302,23 @@ function listen() {
             justDragged = true;
             face.classList.add('is-held');
         }
-        const starts = freeStarts();
-        const [first, last] = [starts[0], starts.at(-1)];
-        let { at } = read(event);
-        // Over the hours nobody can start at, it waits at the end it came from.
-        if (at < first || at > last) {
-            const from = dragged ? dragged.at : clamp(move.at, first, last);
-            at = from - first < last - from ? first : last;
+        if (!dragged) {
+            start.from = day.time ? minutes(day.time) : freeStarts()[0];
+            start.finger = start.from;
         }
-        const near = starts.reduce((best, one) => (Math.abs(one - at) < Math.abs(best - at) ? one : best));
-        dragged = { at, time: clock(near) };
-        tell(HELP);
+        // How far the finger has gone around, not just where it is: that way
+        // the arc can't jump over a taken hour or around the closed ones.
+        const step = read(event).at - start.finger;
+        start.finger += step - Math.round(step / turn()) * turn();
+
+        const [first, last] = reach(start.from);
+        const at = clamp(start.finger, first, last);
+        dragged = { at, time: clock(first + Math.round((at - first) / 60) * 60) };
+
+        const wall = start.finger > last + 20 ? last + 60 : start.finger < first - 20 ? first - 60 : null;
+        if (wall === null) tell(HELP);
+        else if (wall !== start.wall) refuse(wall);
+        start.wall = wall;
         mark(dragged.time);
         say(dragged.time);
         go();
@@ -302,6 +328,8 @@ function listen() {
         if (!start || (event.pointerId !== undefined && event.pointerId !== start.id)) return;
         start = null;
         face.classList.remove('is-held');
+        // A finger's drag has no click after it to clear this.
+        window.setTimeout(() => { justDragged = false; }, 50);
         if (!dragged) return;
         const { time } = dragged;
         dragged = null;
@@ -338,11 +366,7 @@ function listen() {
             onPick(clock(at));
             return;
         }
-        tell(reason, true);
-        if (!still.matches) {
-            face.querySelector(`.dial-hour[data-at="${at}"]`)?.animate(
-                { translate: ['0', '-4px', '4px', '-2px', '0'] }, { duration: 260 });
-        }
+        refuse(at);
     });
 
     // The arc grows with the duration slider, before the hours reload.
