@@ -13,7 +13,6 @@ import { auth } from '../firebase-config.js';
 import { formatDateLong, formatHour } from '../lib/time.js';
 import { countdown, drawCountdown } from './booking-countdown.js';
 import { keepLights, lightUp, riseIn, showCheck, startLights, steer, still, turnWheel } from './booking-motion.js';
-import { drawStory, inviteUrl, shareStory } from './booking-story.js';
 import { MAPS_URL, downloadIcs, googleCalendarUrl } from './booking-links.js';
 import { forgetLastBooking, lastBooking } from './last-booking.js';
 import { getJson } from './profile/api.js';
@@ -25,8 +24,6 @@ const code = (new URLSearchParams(window.location.search).get('codigo') || '').t
 let booking = null;     // what's on screen
 let request = 0;
 let drawnRigs = '';
-let storyKey = '';
-let storyFile = null;
 
 /* ---------- what it says ---------- */
 
@@ -169,26 +166,6 @@ function setPhoto(raw) {
     photo.hidden = false;
 }
 
-/* The message and the picture for friends. */
-async function drawInvite(lines, hours, when) {
-    $('bookedWhatsapp').href = inviteUrl({ when, hours });
-    const photo = `/media/rig-${$('bookedPhoto').dataset.kind}.webp`;
-    const key = [...lines, hours, photo].join();
-    if (key === storyKey) return;
-    storyKey = key;
-    storyFile = null;
-    $('bookedShare').disabled = true;
-    try {
-        const file = await drawStory($('bookedStory'), { lines, hours, photo });
-        if (key !== storyKey) return;
-        storyFile = file;
-        $('bookedShare').disabled = false;
-    } catch (error) {
-        console.warn('[RESERVA]', error.message);
-        storyKey = '';
-    }
-}
-
 function show(raw) {
     const before = booking;
     // The words for "just paid" stay after the server's copy arrives.
@@ -205,13 +182,11 @@ function show(raw) {
     const [day, month] = formatDateLong(booking.date).split(' de ');
     const [from, to] = [formatHour(booking.time), formatHour(until)];
     const sameHalf = from.slice(-5) === to.slice(-5);
-    const lines = [day[0].toUpperCase() + day.slice(1), `de ${month}`, `a ${from.startsWith('1:') ? 'la' : 'las'} ${from}`];
-    const hours = `${sameHalf ? from.slice(0, -6) : from} a ${to}`;
-    setPieces('bookedWhen', ...lines);
+    setPieces('bookedWhen', day[0].toUpperCase() + day.slice(1), `de ${month}`, `a ${from.startsWith('1:') ? 'la' : 'las'} ${from}`);
     $('bookedWhen').hidden = false;
     setPhoto(booking);
 
-    setText('bookedTime', hours);
+    setText('bookedTime', `${sameHalf ? from.slice(0, -6) : from} a ${to}`);
     drawRigs(booking);
     drawSteps(booking);
     setText('bookedPayment', paymentOf(booking));
@@ -221,10 +196,7 @@ function show(raw) {
     const now = Date.now();
     $('bookedGoogle').href = googleCalendarUrl(forCalendar());
     $('bookedMaps').href = MAPS_URL;
-    const ahead = open && endOf(booking) > now;
-    $('bookedPlan').hidden = !ahead;
-    $('bookedInvite').hidden = !ahead;
-    if (ahead) drawInvite(lines, hours, `${day} de ${month}`);
+    $('bookedPlan').hidden = !open || endOf(booking) <= now;
     $('bookedChange').hidden = !open || startOf(booking) <= now;
 
     help(booking.status === 'rejected' ? whatsapp() : null);
@@ -247,7 +219,7 @@ function forCalendar() {
 /* No booking to show: why, and what to do. */
 function showNothing(title, lead, ...actions) {
     booking = null;
-    ['bookedDetails', 'bookedWhen', 'bookedPhoto', 'bookedInvite'].forEach((id) => { $(id).hidden = true; });
+    ['bookedDetails', 'bookedWhen', 'bookedPhoto'].forEach((id) => { $(id).hidden = true; });
     delete $('booked').dataset.status;
     setText('bookedTitle', title);
     setText('bookedLead', lead);
@@ -375,12 +347,4 @@ $('bookedCopy').addEventListener('click', async () => {
 $('bookedRigs').addEventListener('click', (event) => {
     const wheel = event.target.closest('li')?.querySelector('img');
     if (wheel) turnWheel(wheel);
-});
-
-$('bookedShare').addEventListener('click', async () => {
-    if (!storyFile) return;
-    const done = await shareStory(storyFile);
-    if (done !== 'saved') return;
-    $('bookedShare').textContent = 'Imagen guardada';
-    window.setTimeout(() => { $('bookedShare').textContent = 'Compartir imagen'; }, 2500);
 });
