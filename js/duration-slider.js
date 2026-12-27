@@ -6,12 +6,16 @@
  * js/reservas.js reads. The handle and the orange line are drawn on top of it
  * from --at (0 to 1): they follow the finger exactly, and settle on the
  * chosen hour with a spring when it's released or changed any other way.
+ *
+ * It stops at the longest booking that fits (setDurationStop): js/reservas.js
+ * says how long that is for the chosen day and start time.
  */
 
 const input = document.getElementById('reservationDuration');
 const box = input?.closest('.duration-slider');
 const value = document.getElementById('durationValue');
 const ticks = document.getElementById('durationTicks');
+const note = document.getElementById('durationNote');
 const still = window.matchMedia('(prefers-reduced-motion: reduce)');
 
 const STIFFNESS = 260;
@@ -23,12 +27,16 @@ let finger = null;      // 0 to 1 while it's being dragged
 let running = false;
 let before = 0;
 let shown = null;       // the hours the big number says
+let stop = Infinity;    // the longest booking that fits
+let why = '';
+let settled = input?.value;     // what the rest of the page was last told
 
 const limits = () => [Number(input.min), Number(input.max)];
-const chosen = () => {
+const placeOf = (hours) => {
     const [min, max] = limits();
-    return max > min ? (Number(input.value) - min) / (max - min) : 0;
+    return max > min ? Math.min(1, Math.max(0, (hours - min) / (max - min))) : 0;
 };
+const chosen = () => placeOf(Number(input.value));
 
 function draw() {
     box.style.setProperty('--at', at.toFixed(4));
@@ -40,6 +48,7 @@ function draw() {
     for (const tick of ticks.children) {
         const hours = Number(tick.dataset.hours);
         tick.classList.toggle('on', hours <= hour + 0.05);
+        tick.classList.toggle('beyond', hours > stop);
         tick.style.setProperty('--near', Math.max(0, 1 - Math.abs(hours - hour)).toFixed(3));
     }
 }
@@ -110,6 +119,24 @@ function changeTo(hours) {
     input.dispatchEvent(new Event('change', { bubbles: true }));
 }
 
+/* Says why it doesn't go further, or nothing. */
+function explain(text) {
+    if (note && note.textContent !== text) note.textContent = text;
+}
+
+/*
+ * The longest booking that fits, and why (null: no limit but the settings').
+ * It never changes the hours already chosen; js/reservas.js decides that.
+ */
+export function setDurationStop(hours, reason = '') {
+    if (!box) return;
+    stop = hours === null ? Infinity : Math.max(hours, Number(input.value));
+    if (reason !== why) explain('');
+    why = reason;
+    box.style.setProperty('--stop', placeOf(Math.min(stop, Number(input.max))).toFixed(4));
+    draw();
+}
+
 /* Limits from the booking settings; the chosen hours stay if they still fit. */
 export function setDurationLimits(min, max) {
     if (!box) return;
@@ -121,6 +148,7 @@ export function setDurationLimits(min, max) {
         tick.textContent = String(min + i);
         return tick;
     }));
+    settled = input.value;
     at = chosen();
     speed = 0;
     draw();
@@ -131,7 +159,8 @@ if (box) {
     const follow = (event) => {
         const area = input.getBoundingClientRect();
         const handle = parseFloat(window.getComputedStyle(box).getPropertyValue('--thumb')) || 28;
-        finger = Math.min(1, Math.max(0, (event.clientX - area.left - handle / 2) / (area.width - handle)));
+        const wanted = Math.max(0, (event.clientX - area.left - handle / 2) / (area.width - handle));
+        finger = Math.min(placeOf(Math.min(stop, Number(input.max))), wanted);
         move();
     };
     const letGo = () => {
@@ -139,6 +168,11 @@ if (box) {
         finger = null;
         box.classList.remove('is-held');
         move();
+        window.setTimeout(settle);
+    };
+    // A browser may skip its own 'change' when the page corrected the value.
+    const settle = () => {
+        if (finger === null && input.value !== settled) input.dispatchEvent(new Event('change', { bubbles: true }));
     };
 
     input.addEventListener('pointerdown', (event) => {
@@ -154,11 +188,26 @@ if (box) {
     window.addEventListener('pointercancel', letGo);
     window.addEventListener('blur', letGo);
 
+    // These run before the page's own listeners: nobody sees more hours than fit.
     input.addEventListener('input', () => {
+        const tooLong = Number(input.value) > stop;
+        if (tooLong) {
+            input.value = String(stop);
+            window.setTimeout(settle);
+        }
+        explain(tooLong ? why : '');
         sayHours();
         move();
     });
+    input.addEventListener('change', (event) => {
+        if (Number(input.value) > stop) input.value = String(stop);
+        // Pushed against the stop and let go: nothing changed.
+        if (input.value === settled) event.stopImmediatePropagation();
+        settled = input.value;
+    });
     ticks.addEventListener('click', (event) => {
-        if (event.target.dataset.hours) changeTo(Number(event.target.dataset.hours));
+        const hours = Number(event.target.dataset.hours);
+        if (hours > stop) explain(why);
+        else if (hours) changeTo(hours);
     });
 }

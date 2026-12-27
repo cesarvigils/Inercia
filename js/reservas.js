@@ -84,7 +84,7 @@ import { normalizePhone } from '../lib/phone.js';
 
 import { formatHour, formatDateLong, formatDateShort, hoursOn } from '../lib/time.js';
 
-import { setDurationLimits } from './duration-slider.js';
+import { setDurationLimits, setDurationStop } from './duration-slider.js';
 import { initDial, showHours } from './hour-dial.js';
 import { showNotice } from './notice.js';
 
@@ -1148,15 +1148,54 @@ function chosenDay() {
     return calendarData?.days?.find((day) => day.date === dateSelect?.value) || null;
 }
 
+const toMinutes = (time) => Number(time.slice(0, 2)) * 60 + Number(time.slice(3));
+
+
+/*
+ * Las horas de ese día para la duración que está puesta ahora mismo. Salen de
+ * maxHours (lo más que se puede reservar desde cada hora), no de la última
+ * respuesta: al cambiar la duración, el dial ofrecía por un momento las horas
+ * de la duración anterior.
+ */
+function startsOf(day) {
+    const all = hourlyDays.find((item) => item.date === day.date)?.hours || day.hours;
+    const duration = Number(durationSelect?.value) || 1;
+    return all.map((hour) => ({ ...hour, available: hour.maxHours >= duration }));
+}
+
+
+/* Hasta dónde llega el control de la duración, y por qué. */
+function limitDuration(day, starts, close) {
+    const longest = Number(appConfig?.maxDurationHours) || 8;
+    const time = timeSelect?.value;
+    const most = !day ? longest
+        : time ? starts.find((hour) => hour.time === time)?.maxHours
+            : Math.max(0, ...starts.map((hour) => hour.maxHours));
+
+    if (!most || most >= longest) {
+        setDurationStop(null);
+        return;
+    }
+    const end = time ? toMinutes(time) + most * 60 : 0;
+    setDurationStop(
+        most,
+        !time ? `Ese día podés reservar hasta ${durationText(most)}.`
+            : `Desde las ${formatHour(time)} podés hasta ${durationText(most)}: ` +
+                (end + 60 > close ? 'después cerramos.' : 'después está ocupado.')
+    );
+}
+
+
 function renderClock() {
     const day = chosenDay();
-    const toMinutes = (time) => Number(time.slice(0, 2)) * 60 + Number(time.slice(3));
     const hours = day ? hoursOn(appConfig, day.date) : null;
+    const starts = day ? startsOf(day) : [];
+    limitDuration(hours ? day : null, starts, hours ? toMinutes(hours[1]) : 0);
 
     showHours(hours ? {
         open: toMinutes(hours[0]),
         close: toMinutes(hours[1]),
-        hours: day.hours,
+        hours: starts,
         taken: (hourlyDays.find((item) => item.date === day.date)?.hours || [])
             .filter((hour) => !hour.available)
             .map((hour) => hour.time),
@@ -1200,7 +1239,7 @@ function makeTimes() {
      * alguien más reservó ese cupo), se limpia y se avisa: sin aviso
      * desaparecía sola.
      */
-    const stillAvailable = day.hours.some((hour) => hour.time === timeSelect?.value && hour.available);
+    const stillAvailable = startsOf(day).some((hour) => hour.time === timeSelect?.value && hour.available);
 
     if (timeSelect?.value && !stillAvailable) {
         message(
@@ -2085,6 +2124,8 @@ async function availability() {
 /* Vuelve a pedir horas y simuladores; lo elegido se queda si sigue libre. */
 async function refreshSchedule() {
     holdSelection();
+    loadingAvailability = true;
+    summary();
     await loadCalendar({ fresh: true });
     await refreshRigs();
 }
@@ -2820,8 +2861,12 @@ durationSelect
              * entero, no solo el reloj.
              */
 
-            // La duración del resumen cambia ya, sin esperar al calendario.
+            // La duración del resumen cambia ya, sin esperar al calendario; no
+            // se puede reservar hasta saber qué simuladores siguen libres.
+            loadingAvailability = true;
             summary();
+            // Y el dial también: ya se sabe qué horas alcanzan (maxHours).
+            renderClock();
 
             await loadCalendar();
 

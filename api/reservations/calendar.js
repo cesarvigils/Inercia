@@ -22,10 +22,13 @@
  *     bookingWindowDays, slotMinutes, duration,
  *     days: [
  *       { date: "2026-06-16", weekday: 2, status: "available"|"full"|"closed",
- *         hours: [ { time: "10:00", available: true }, ... ] },
+ *         hours: [ { time: "10:00", available: true, maxHours: 3 }, ... ] },
  *       ...
  *     ]
  *   }
+ * `maxHours` is the longest booking that can start then: how long at least one
+ * rig stays free without a break, before closing, a lockdown or the longest
+ * booking allowed. The page's sliders stop there.
  * `status` is a convenience summary for the calendar view: "closed" means
  * this weekday has no configured opening hours at all, "full" means it's
  * open but every candidate hour is taken (or, for today, already passed),
@@ -93,12 +96,17 @@ export default async function handler(req, res) {
 
                     const blocked = findOverlappingLockdown(lockdowns, start, end);
                     if (!blocked) openForBusiness = true;
-                    const available = !blocked && rigs.some((rig) => {
-                        const ids = slotIds(date, start, end, config.slotMinutes, rig.id);
-                        return ids.every((id) => !lockedSlotIds.has(id));
-                    });
 
-                    hours.push({ time: minutesToTime(start), available });
+                    let longest = Math.min(config.maxDurationHours, Math.floor((close - start) / 60));
+                    while (longest > 0 && findOverlappingLockdown(lockdowns, start, start + longest * 60)) longest -= 1;
+
+                    const maxHours = Math.max(0, ...rigs.map((rig) => {
+                        const taken = slotIds(date, start, start + longest * 60, config.slotMinutes, rig.id)
+                            .findIndex((id) => lockedSlotIds.has(id));
+                        return taken === -1 ? longest : Math.floor(taken * config.slotMinutes / 60);
+                    }));
+
+                    hours.push({ time: minutesToTime(start), available: maxHours >= duration, maxHours });
                 }
 
                 const status = hours.some((hour) => hour.available) ? 'available' : 'full';

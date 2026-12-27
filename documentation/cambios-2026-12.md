@@ -21,6 +21,7 @@ Nada de esto está publicado todavía. El sitio y el bot están en la rama `clau
 - La fecha va primero, después la duración (control deslizante de 1 a 8 horas que sigue al dedo) y la hora.
 - La hora se elige en un reloj (`js/hour-dial.js`): se toca el número o se arrastra el arco naranja, que es lo que dura la reserva; lo rayado está ocupado. Tocar una hora que no se puede dice por qué, y sin fecha señala el calendario.
 - La página ya no baja sola al elegir la hora.
+- El arco de la hora y el control de la duración se frenan donde la reserva ya no cabe (otra reserva, un bloqueo o el cierre) y dicen por qué. El servidor manda cuánto cabe desde cada hora (`maxHours` en `api/reservations/calendar.js`).
 - Los pasos se marcan en orden aunque se llenen al revés; si un simulador elegido está ocupado a esa hora, lo dice ahí mismo, y bajo el botón final dice qué falta.
 - Las horas se actualizan solas si una reserva falla o si la página quedó abierta un rato, y avisa cuando la hora elegida ya no alcanza.
 - Cada simulador muestra su volante: G29 en Standard, Fanatec en Premium.

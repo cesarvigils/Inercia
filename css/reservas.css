@@ -430,8 +430,24 @@ body {
     }
 }
 
+/* Lugar siempre reservado: el aviso no mueve la página. */
+.duration-note {
+    min-height: 20px;
+    margin: 6px 0 0;
+
+    color: #ffb35c;
+
+    font-size: 13px;
+    line-height: 1.45;
+}
+
+@media (max-width: 760px) {
+    .duration-note { min-height: 38px; }
+}
+
 .duration-slider {
     --at: 0;
+    --stop: 1;
     --stretch: 0;
     --thumb: 28px;
 
@@ -543,7 +559,11 @@ body {
     height: 6px;
 
     border-radius: 3px;
-    background: rgba(255,255,255,.16);
+
+    /* Más claro hasta donde cabe la reserva. */
+    background: linear-gradient(90deg,
+        rgba(255,255,255,.16) calc(var(--thumb) / 2 + (100% - var(--thumb)) * var(--stop)),
+        rgba(255,255,255,.05) 0);
 }
 
 .duration-rail::after {
@@ -598,6 +618,12 @@ body {
 
 .duration-ticks span.on {
     color: #fff;
+}
+
+.duration-ticks span.beyond {
+    color: rgba(255,255,255,.25);
+
+    cursor: not-allowed;
 }
 
 .picker-retry {
