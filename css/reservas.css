@@ -550,7 +550,6 @@ body {
     width: var(--x);
 
     background: linear-gradient(90deg, #b85c00, var(--orange) 70%);
-    box-shadow: 0 0 calc(4px + 12px * var(--at)) rgba(255,139,0,.45);
 }
 
 .duration-rail i {
@@ -567,23 +566,6 @@ body {
     background: #111;
 
     transform: scale(calc(1 + var(--stretch)), calc(1 - var(--stretch) * .55));
-}
-
-/* El halo crece al agarrarlo. */
-.duration-rail i::before {
-    content: '';
-
-    position: absolute;
-    inset: -5px;
-
-    border-radius: 50%;
-    background: rgba(255,139,0,.22);
-
-    transition: transform .22s cubic-bezier(.2, .9, .3, 1.3);
-}
-
-.duration-slider.is-held .duration-rail i::before {
-    transform: scale(1.7);
 }
 
 .duration-track input:focus-visible + .duration-rail i {
@@ -884,39 +866,15 @@ body {
     touch-action: none;
 }
 
-.dial-grip::before,
 .dial-grip::after {
     content: '';
 
     position: absolute;
     inset: 14px;
 
-    border-radius: 50%;
-}
-
-.dial-grip::before {
-    background: rgba(255,255,255,.3);
-
-    transition: transform .22s cubic-bezier(.2, .9, .3, 1.3);
-}
-
-.dial-grip::after {
     border: 3px solid #fff;
+    border-radius: 50%;
     background: #111;
-}
-
-.clock-face.is-held .dial-grip::before {
-    transform: scale(1.8);
-}
-
-/* Mientras no hay hora elegida, el punto late: es lo que hay que mover. */
-.clock-face.is-waiting:not(.is-held) .dial-grip::before {
-    animation: dial-call 1.6s ease-out infinite;
-}
-
-@keyframes dial-call {
-    from { transform: scale(1); opacity: 1; }
-    to { transform: scale(2.1); opacity: 0; }
 }
 
 .clock-face.is-empty .dial-grip {
@@ -988,8 +946,6 @@ body {
 
 @media (prefers-reduced-motion: reduce) {
     .dial-track { transition: none; }
-
-    .clock-face.is-waiting .dial-grip::before { animation: none; }
 }
 
 

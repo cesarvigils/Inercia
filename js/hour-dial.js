@@ -30,7 +30,7 @@ let day = null;             // { open, close, hours: [{ time, available }], take
 let drawn = null;           // which day and hours the numbers on the dial are for
 let onPick = () => {};
 let onNoDate = () => {};
-let track, arc, glow, hatches, grip;
+let track, arc, hatches, grip;
 
 const minutes = (time) => Number(time.slice(0, 2)) * 60 + Number(time.slice(3));
 const clock = (at) => `${String(Math.floor(at / 60)).padStart(2, '0')}:${String(at % 60).padStart(2, '0')}`;
@@ -61,7 +61,6 @@ const DRAWING = `
   <circle cx="150" cy="150" r="${RING}" stroke="#171717" stroke-width="30"/>
   <path class="dial-track" pathLength="1" stroke="#2b2b2b" stroke-width="30"/>
   <g class="dial-hatches" stroke="url(#dialTaken)" stroke-width="30"></g>
-  <path class="dial-glow" stroke="#ff8b00" stroke-opacity=".17" stroke-width="44" stroke-linecap="round"/>
   <path class="dial-arc" stroke="#ff8b00" stroke-width="30" stroke-linecap="round"/>
 </svg>
 <span class="dial-grip" aria-hidden="true"></span>`;
@@ -126,7 +125,6 @@ function tell(text, wrong = false) {
 }
 
 function say(time) {
-    face.classList.toggle('is-waiting', Boolean(day) && !time);
     if (!day) {
         readout.textContent = '--:--';
         hint.textContent = 'Elegí la fecha';
@@ -157,8 +155,7 @@ const goals = () => {
 function draw() {
     const from = angleOf(move.at);
     const to = angleOf(move.at + Math.max(0, move.span)) - CAP;
-    const shown = move.span > 4;
-    for (const path of [arc, glow]) path.setAttribute('d', shown ? arcPath(from, to) : '');
+    arc.setAttribute('d', move.span > 4 ? arcPath(from, to) : '');
     const [x, y] = point(from, RING);
     grip.style.left = `${x / 3}%`;
     grip.style.top = `${y / 3}%`;
@@ -214,7 +211,6 @@ export function initDial(pick, noDate) {
     face.insertAdjacentHTML('afterbegin', DRAWING);
     track = face.querySelector('.dial-track');
     arc = face.querySelector('.dial-arc');
-    glow = face.querySelector('.dial-glow');
     hatches = face.querySelector('.dial-hatches');
     grip = face.querySelector('.dial-grip');
     listen();
@@ -239,7 +235,6 @@ export function showHours(next) {
     say(day?.time);
     if (!day) {
         arc.setAttribute('d', '');
-        glow.setAttribute('d', '');
     } else if (wasOff) {
         // Nothing to move from: the arc grows from its own hour.
         Object.assign(move, { at: goals()[0], span: 0, speed: 0, grow: 0 });
