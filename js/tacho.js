@@ -1,31 +1,33 @@
 /*
- * js/tacho.js — the start time as a sports-car rev counter (#clockFace in
- * reservas.html).
+ * js/tacho.js — the start time as a rev counter (#clockFace in reservas.html).
  *
  * js/reservas.js says what to show (showHours) and is told what the customer
- * picks. Every start time is a real <button>, so it works with the keyboard
- * and screen readers. The needle can also be dragged: with the mouse from
- * anywhere on the dial, with a finger from the needle, so that swiping over
- * the rest of the dial still scrolls the page.
+ * picks. Every hour is a real <button>, so it works with the keyboard and
+ * screen readers; one that can't be booked says why when it's tapped. The
+ * orange handle can also be dragged: with the mouse from anywhere on the
+ * dial, with a finger from the handle, so that swiping over the rest of the
+ * dial still scrolls the page.
  */
 
 import { formatHour } from '../lib/time.js';
 
-const SWEEP = 125;          // degrees to each side of the top
-const REST = -SWEEP - 9;    // where the needle waits while there's no time
+const SWEEP = 130;          // degrees to each side of the top
+const REST = -SWEEP;        // where the needle waits while there's no time
 const MIDDLE = 150;         // the drawing is 300 x 300
 
 const face = document.getElementById('clockFace');
 const readout = document.getElementById('clockReadoutTime');
 const hint = document.getElementById('clockReadoutHint');
+const help = document.getElementById('clockHelp');
 const still = window.matchMedia('(prefers-reduced-motion: reduce)');
 
-let day = null;             // { open, close, hours: [{ time, available }], time, duration }
+let day = null;             // { open, close, hours: [{ time, available }], taken: [time], time, duration }
 let drawn = '';             // which day and hours the numbers on the dial are for
 let onPick = () => {};
-let needle, arc, ticks, grip;
+let needle, arc, ticks, hatches, grip;
 
 const minutes = (time) => Number(time.slice(0, 2)) * 60 + Number(time.slice(3));
+const clock = (at) => `${String(Math.floor(at / 60)).padStart(2, '0')}:${String(at % 60).padStart(2, '0')}`;
 const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
 const angleOf = (at) => -SWEEP + 2 * SWEEP * (at - day.open) / (day.close - day.open);
 const point = (degrees, radius) => {
@@ -35,35 +37,21 @@ const point = (degrees, radius) => {
 
 /* ---------- drawing ---------- */
 
+const HELP = 'Tocá una hora, o arrastrá el punto naranja.';
+
 const DRAWING = `
 <svg viewBox="0 0 300 300" aria-hidden="true" focusable="false">
   <defs>
-    <linearGradient id="tachoRim" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="#8d9197"/><stop offset=".28" stop-color="#25272a"/>
-      <stop offset=".62" stop-color="#0d0e0f"/><stop offset="1" stop-color="#6d7177"/>
-    </linearGradient>
-    <radialGradient id="tachoFace" cx=".5" cy=".42" r=".62">
-      <stop offset="0" stop-color="#ffe23d"/><stop offset=".7" stop-color="#ffd000"/><stop offset="1" stop-color="#e9ac00"/>
-    </radialGradient>
-    <linearGradient id="tachoNeedle" x1="0" x2="1">
-      <stop offset="0" stop-color="#ff3a2a"/><stop offset=".5" stop-color="#e10600"/><stop offset=".5" stop-color="#a80400"/><stop offset="1" stop-color="#8f0300"/>
-    </linearGradient>
-    <radialGradient id="tachoHub" cx=".38" cy=".32" r=".8">
-      <stop offset="0" stop-color="#55585d"/><stop offset=".55" stop-color="#1a1b1d"/><stop offset="1" stop-color="#050505"/>
-    </radialGradient>
+    <pattern id="tachoTaken" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+      <rect width="7" height="7" fill="#1c1c1c"/><rect width="2.6" height="7" fill="#565656"/>
+    </pattern>
   </defs>
-  <circle cx="150" cy="150" r="149" fill="url(#tachoRim)"/>
-  <circle cx="150" cy="150" r="140" fill="#080808"/>
-  <circle cx="150" cy="150" r="136" fill="url(#tachoFace)"/>
-  <path class="tacho-track" fill="none" stroke="#000" stroke-opacity=".14" stroke-width="13"/>
-  <path class="tacho-arc" fill="none" stroke="#d40000" stroke-width="13"/>
-  <g class="tacho-ticks" stroke="#111"></g>
-  <g class="tacho-needle">
-    <path d="M144 176L148.4 33L151.6 33L156 176Z" fill="#000" opacity=".22" transform="translate(3 4)"/>
-    <path d="M144 176L148.4 33L151.6 33L156 176Z" fill="url(#tachoNeedle)"/>
-  </g>
-  <circle cx="150" cy="150" r="21" fill="url(#tachoRim)"/>
-  <circle cx="150" cy="150" r="18" fill="url(#tachoHub)"/>
+  <path class="tacho-track" fill="none" stroke="#2a2a2a" stroke-width="16"/>
+  <g class="tacho-hatches" fill="none" stroke="url(#tachoTaken)" stroke-width="16"></g>
+  <path class="tacho-arc" fill="none" stroke="#ff8b00" stroke-width="16"/>
+  <g class="tacho-ticks"></g>
+  <g class="tacho-needle"><path d="M145.8 164L148.9 44L151.1 44L154.2 164Z" fill="#ff3b1f"/></g>
+  <circle cx="150" cy="150" r="13" fill="#1a1a1a" stroke="#ff8b00" stroke-width="3"/>
 </svg>
 <span class="tacho-grip" aria-hidden="true"></span>`;
 
@@ -80,55 +68,73 @@ function place(node, at, radius) {
     node.style.top = `${y / 3}%`;
 }
 
+/* Why nobody can start at that hour, or '' when it's free. */
+function whyNot(at) {
+    const hour = day.hours.find((item) => minutes(item.time) === at);
+    if (hour?.available) return '';
+
+    const long = `${day.duration} ${day.duration === 1 ? 'hora' : 'horas'}`;
+    const name = formatHour(clock(at));
+    if (at >= day.close) return `A las ${name} cerramos.`;
+    if (at + day.duration * 60 > day.close) return `A las ${name} no alcanza para ${long}: cerramos a las ${formatHour(clock(day.close))}`;
+    if (hour) return `A las ${name} no hay simuladores libres para ${long}.`;
+    return `Ya es tarde para reservar a las ${name}`;
+}
+
 /* The numbers, once per day and duration (redrawing them would lose the focus). */
 function drawNumbers() {
     face.querySelectorAll('.tacho-hour').forEach((node) => node.remove());
-    ticks.replaceChildren();
 
-    const starts = new Map(day.hours.map((hour) => [minutes(hour.time), hour]));
-    // Every mark from opening to closing: the ones nobody can start at are plain text.
     for (let at = day.open; at <= day.close; at += 60) {
-        const hour = starts.get(at);
-        const node = document.createElement(hour ? 'button' : 'span');
-        node.className = 'tacho-hour';
+        const reason = whyNot(at);
+        const node = document.createElement('button');
+        node.type = 'button';
+        node.className = `tacho-hour ${reason ? 'off' : 'free'}`;
+        node.dataset.at = String(at);
+        node.dataset.time = clock(at);
         node.textContent = `${Math.floor(at / 60) % 12 || 12}${at % 60 ? `:${String(at % 60).padStart(2, '0')}` : ''}`;
         if (at < 720) node.append(Object.assign(document.createElement('small'), { textContent: 'AM' }));
-        if (hour) {
-            node.type = 'button';
-            node.dataset.time = hour.time;
-            node.disabled = !hour.available;
-            node.setAttribute('role', 'option');
-            node.setAttribute('aria-label', `${formatHour(hour.time)}${hour.available ? '' : ', ya reservado'}`);
-            if (!hour.available) {
-                node.classList.add('taken');
-                node.title = 'Ya reservado';
-            }
-        } else node.setAttribute('aria-hidden', 'true');
-        place(node, at, 86);
+        node.setAttribute('role', 'option');
+        node.setAttribute('aria-label', reason || formatHour(clock(at)));
+        if (reason) {
+            node.setAttribute('aria-disabled', 'true');
+            node.tabIndex = -1;
+            node.title = reason;
+            if (day.taken.includes(clock(at))) node.classList.add('taken');
+        }
+        place(node, at, 80);
         face.append(node);
     }
 
     const marks = [];
     for (let at = day.open; at <= day.close; at += 15) {
         const whole = (at - day.open) % 60 === 0;
-        const [x1, y1] = point(angleOf(at), 117);
-        const [x2, y2] = point(angleOf(at), whole ? 103 : 111);
-        marks.push(`<line x1="${x1.toFixed(1)}" y1="${y1.toFixed(1)}" x2="${x2.toFixed(1)}" y2="${y2.toFixed(1)}" stroke-width="${whole ? 3.4 : 1.4}"/>`);
+        const [x1, y1] = point(angleOf(at), 110);
+        const [x2, y2] = point(angleOf(at), whole ? 100 : 105);
+        marks.push(`<line x1="${x1.toFixed(1)}" y1="${y1.toFixed(1)}" x2="${x2.toFixed(1)}" y2="${y2.toFixed(1)}" stroke="${whole ? '#eee' : '#5a5a5a'}" stroke-width="${whole ? 3 : 1.4}"/>`);
     }
     ticks.innerHTML = marks.join('');
+    hatches.innerHTML = day.taken.map((time) =>
+        `<path d="${arcPath(angleOf(minutes(time)), angleOf(Math.min(day.close, minutes(time) + 60)), 122)}"/>`).join('');
+}
+
+function tell(text, wrong = false) {
+    if (!help || help.textContent === text) return;
+    help.textContent = text;
+    help.classList.toggle('is-wrong', wrong);
 }
 
 function say(time) {
+    face.classList.toggle('is-waiting', Boolean(day) && !time);
     if (!day) {
         readout.textContent = '--:--';
-        hint.textContent = 'Elegí una fecha';
+        hint.textContent = 'Primero elegí la fecha';
     } else if (!time) {
-        readout.textContent = '--:--';
-        hint.textContent = 'Elegí una hora';
+        readout.textContent = 'ELEGÍ';
+        hint.textContent = 'tu hora de inicio';
     } else {
-        const end = minutes(time) + day.duration * 60;
         readout.textContent = formatHour(time);
-        hint.textContent = `Hasta ${formatHour(`${Math.floor(end / 60)}:${end % 60}`)}`;
+        hint.textContent = `Hasta ${formatHour(clock(minutes(time) + day.duration * 60))}`;
     }
 }
 
@@ -151,8 +157,8 @@ const goals = () => {
 
 function draw() {
     needle.setAttribute('transform', `rotate(${move.angle.toFixed(2)} ${MIDDLE} ${MIDDLE})`);
-    arc.setAttribute('d', arcPath(move.angle, Math.min(SWEEP, move.angle + Math.max(0, move.span)), 126));
-    const [x, y] = point(move.angle, 104);
+    arc.setAttribute('d', arcPath(move.angle, Math.min(SWEEP, move.angle + Math.max(0, move.span)), 122));
+    const [x, y] = point(move.angle, 122);
     grip.style.left = `${x / 3}%`;
     grip.style.top = `${y / 3}%`;
 }
@@ -200,8 +206,9 @@ export function initTacho(pick) {
     needle = face.querySelector('.tacho-needle');
     arc = face.querySelector('.tacho-arc');
     ticks = face.querySelector('.tacho-ticks');
+    hatches = face.querySelector('.tacho-hatches');
     grip = face.querySelector('.tacho-grip');
-    face.querySelector('.tacho-track').setAttribute('d', arcPath(-SWEEP, SWEEP, 126));
+    face.querySelector('.tacho-track').setAttribute('d', arcPath(-SWEEP, SWEEP, 122));
     say(null);
     draw();
     listen();
@@ -218,13 +225,17 @@ export function showHours(next) {
     if (!day) {
         drawn = '';
         face.querySelectorAll('.tacho-hour').forEach((node) => node.remove());
+        ticks.replaceChildren();
+        hatches.replaceChildren();
+        tell(HELP);
     } else {
-        const key = JSON.stringify([day.open, day.close, day.hours]);
+        const key = JSON.stringify([day.open, day.close, day.hours, day.taken]);
         if (key !== drawn) {
             drawn = key;
             drawNumbers();
         }
         mark(day.time);
+        tell(HELP);
         if (wasOff && !still.matches) sweeping = performance.now() + 900;
     }
     say(day?.time);
@@ -232,7 +243,7 @@ export function showHours(next) {
 }
 
 function mark(time) {
-    face.querySelectorAll('button.tacho-hour').forEach((node) => {
+    face.querySelectorAll('.tacho-hour.free').forEach((node) => {
         node.classList.toggle('selected', node.dataset.time === time);
         node.setAttribute('aria-selected', String(node.dataset.time === time));
     });
@@ -282,6 +293,7 @@ function listen() {
         if (Math.abs(angle - from) > 180) angle = from > 0 ? SWEEP : -SWEEP;
         angle = clamp(angle, -SWEEP, SWEEP);
         dragged = { angle, time: closest(angle).time };
+        tell(HELP);
         mark(dragged.time);
         say(dragged.time);
         go();
@@ -309,17 +321,28 @@ function listen() {
         // The click that ends a drag isn't a pick of its own.
         if (justDragged) { justDragged = false; return; }
         if (!day) return;
-        const button = event.target.closest('button.tacho-hour');
-        if (button) {
-            if (!button.disabled) onPick(button.dataset.time);
+        let at = Number(event.target.closest('.tacho-hour')?.dataset.at);
+        if (!at) {
+            // Anywhere on the dial counts as the hour it's closest to.
+            const { angle, away } = place(event);
+            if (away < 0.2 || Math.abs(angle) > SWEEP + 8) return;
+            const hour = (angle + SWEEP) / (2 * SWEEP) * (day.close - day.open) / 60;
+            at = day.open + 60 * clamp(Math.round(hour), 0, Math.floor((day.close - day.open) / 60));
+        }
+        const reason = whyNot(at);
+        if (!reason) {
+            tell(HELP);
+            onPick(clock(at));
             return;
         }
-        const { angle, away } = place(event);
-        const near = closest(angle);
-        if (away > 0.2 && Math.abs(angle) <= SWEEP + 6 && near?.off <= 30) onPick(near.time);
+        tell(reason, true);
+        if (!still.matches) {
+            face.querySelector(`.tacho-hour[data-at="${at}"]`)?.animate(
+                { translate: ['0', '-4px', '4px', '-2px', '0'] }, { duration: 260 });
+        }
     });
 
-    // The red arc grows with the duration slider, before the hours reload.
+    // The orange arc grows with the duration slider, before the hours reload.
     document.getElementById('reservationDuration')?.addEventListener('input', (event) => {
         if (!day?.time) return;
         day.duration = Number(event.target.value);
