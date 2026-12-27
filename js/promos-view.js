@@ -238,7 +238,6 @@ function openPromoForm(raw) {
     const values = raw ? promoFormValues(raw) : { ...promoFormValues({ ...PRESETS.percent, active: true }), name: "" };
 
     deps.modal(`
-        <span class="eyebrow">${raw ? "EDITAR" : "NUEVA"} PROMOCIÓN</span>
         <h2>${raw ? esc(raw.name || "PROMOCIÓN") : "NUEVA PROMO"}</h2>
         ${raw ? "" : `<div class="preset-row">${Object.entries({ percent: "% POR DÍA", price: "PRECIO / H", comboRigs: "2X1 SIMULADORES", comboHours: "4X3 HORAS", happyHour: "HAPPY HOUR" })
             .map(([key, label]) => `<button type="button" class="mini" data-preset="${key}">${label}</button>`)

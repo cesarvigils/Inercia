@@ -66,7 +66,6 @@ function renderExpiringMembers() {
     box.hidden = !soon.length;
     if (!soon.length) return;
     box.innerHTML = `
-        <span class="eyebrow">MEMBRESÍAS</span>
         <h3>VENCEN ESTA SEMANA</h3>
         <div class="expiring-list">${soon
             .map(
@@ -138,7 +137,6 @@ export async function openUserHistory(user) {
     if (!user) return;
     drawer.reservationId = null;
     $('#reservationDetail').innerHTML = `
-        <span class="eyebrow">USUARIO</span>
         <h2>${esc(user.name || user.email || 'Sin nombre')}</h2>
         <div class="detail-grid">
             ${[
@@ -267,7 +265,6 @@ function openGrantMembership(user, existing) {
     const current = membershipState(existing);
     const extending = current.active && current.source === 'manual';
     modal(`
-        <span class="eyebrow">MEMBRESÍA</span>
         <h2>${extending ? 'EXTENDER' : 'DAR'} MEMBRESÍA</h2>
         <p class="settings-description">${esc(user.name || user.email || 'Usuario')}${
             extending ? ` · ${esc(current.label)} hasta ${esc(fdateMs(current.until))}. El tiempo se suma desde ese día.` : ''

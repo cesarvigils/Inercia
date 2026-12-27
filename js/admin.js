@@ -3,10 +3,12 @@
  * listeners de Firestore, la navegación entre vistas, el teclado y los
  * avisos. Cada vista vive en su archivo:
  *
+ *   js/resumen-view.js      RESUMEN (hoy, pendientes, plata del mes)
  *   js/reservas-view.js     RESERVAS (calendario, búsqueda, detalle, formularios)
  *   js/solicitudes-view.js  SOLICITUDES
  *   js/rigs-view.js         RIGS
  *   js/ventas-view.js       VENTAS (ventas, ocupación, productos)
+ *   js/gastos-view.js       GASTOS (del mes, por categoría, gastos fijos)
  *   js/usuarios-view.js     USUARIOS (perfil, historial, membresías)
  *   js/promos-view.js       PROMOS
  *   js/refunds-view.js      REEMBOLSOS
@@ -27,6 +29,7 @@ import { watchBotStatus } from './bot-status.js';
 import { addDays, pendingCount, weekDates } from './calendar-logic.js';
 import { sortRequests } from './change-request-logic.js';
 import { plural } from './format.js';
+import { forgetExpenses, onFixedChanged, openMonth, renderExpenses, setupExpenses } from './gastos-view.js';
 import { loadSettings, renderLockdowns, setupConfig } from './config-view.js';
 import {
     $,
@@ -54,6 +57,7 @@ import {
     hideSearch,
     openEditReservation,
     openNewReservation,
+    openPendingList,
     openReservation,
     pendingFromToday,
     renderApproveAll,
@@ -65,6 +69,7 @@ import {
     shiftCalendar
 } from './reservas-view.js';
 import { renderRefunds, setupRefunds } from './refunds-view.js';
+import { renderSummary, setupSummary } from './resumen-view.js';
 import { readPrices } from './settings-logic.js';
 import { renderRigs, setupRigs } from './rigs-view.js';
 import { renderChangeRequests, setupChangeRequests } from './solicitudes-view.js';
@@ -90,6 +95,7 @@ Object.assign(hooks, {
     openReservation,
     openNewReservation,
     openEditReservation,
+    openPending: openPendingList,
     openUserHistory,
     onLogged: () => {
         // La lista se vuelve a leer al abrir ACTIVIDAD (o ya, si está abierta).
@@ -116,6 +122,8 @@ setupCalendar();
 setupChangeRequests();
 setupRigs();
 setupSales();
+setupExpenses();
+setupSummary();
 setupPhoneTables();
 setupUsers();
 setupConfig();
@@ -206,6 +214,7 @@ onAuthStateChanged(auth, async (u) => {
         forgetUserDirectory();
         forgetLog();
         forgetSalesData();
+        forgetExpenses();
         state.extraReservations.clear();
         resetAlerts();
         drawer.close();
@@ -245,6 +254,8 @@ function loadViewData(view) {
     if (view === 'usuarios' && !usersLoaded()) loadUsers();
     if (view === 'actividad' && !logLoaded()) loadLog();
     if (view === 'ventas') loadHeatmap({ ifNeeded: true });
+    if (view === 'gastos') openMonth();
+    if (view === 'resumen') renderSummary();
 }
 
 function showView(view, { updateHash = true } = {}) {
@@ -256,7 +267,6 @@ function showView(view, { updateHash = true } = {}) {
     $$('.view').forEach((x) => x.classList.toggle('active', x.id === `view-${view}`));
     $$('[data-view-actions]').forEach((group) => (group.hidden = group.dataset.viewActions !== view));
     $('#viewTitle').textContent = button.dataset.title;
-    $('#viewEyebrow').textContent = button.dataset.eyebrow || 'PANEL DE CONTROL';
     writePref('admin:view', view);
     if (updateHash && location.hash !== `#${view}`) history.replaceState(null, '', `#${view}`);
     loadViewData(view);
@@ -267,7 +277,7 @@ const activeView = () => $('.nav.active')?.dataset.view;
 
 $$('.nav').forEach((b) => (b.onclick = () => showView(b.dataset.view)));
 window.addEventListener('hashchange', () => showView(location.hash.slice(1), { updateHash: false }));
-showView(location.hash.slice(1) || readPref('admin:view', 'reservas'));
+showView(location.hash.slice(1) || readPref('admin:view', 'resumen'));
 
 /* =========================================================
    TECLADO
@@ -349,6 +359,10 @@ function stopListening() {
     yearArchiveLoading = null;
     state.reservations = [];
     state.sales = [];
+    state.expenses = [];
+    state.fixedExpenses = [];
+    state.expensesLoaded = false;
+    state.expensesError = '';
     state.changeRequests = [];
 }
 
@@ -370,6 +384,8 @@ function renderReservationData() {
     renderCalendar();
     renderChangeRequests();
     renderSales();
+    renderExpenses();
+    renderSummary();
     renderRefunds(state.reservations);
     renderPendingBadge();
     renderPendingList();
@@ -489,6 +505,7 @@ function listen() {
         (s) => {
             state.changeRequests = sortRequests(docsOf(s));
             renderChangeRequests();
+            renderSummary();
             updateTitle(pendingCount(state.reservations, today()) + state.changeRequests.length);
             noticeItems('requests', state.changeRequests, { onOpen: () => showView('solicitudes') });
         },
@@ -500,6 +517,7 @@ function listen() {
             state.rigs = docsOf(s).sort((a, b) => (a.order || 99) - (b.order || 99));
             renderRigs();
             renderCalendar();
+            renderSummary();
         },
         'RIGS'
     );
@@ -511,9 +529,39 @@ function listen() {
             liveSales = docsOf(s);
             rebuildData();
             renderSales();
+            renderExpenses();
+            renderSummary();
         },
         'VENTAS'
     );
+    if (admin) {
+        const failed = (error) => {
+            console.error('[GASTOS]', error);
+            state.expensesError = error?.code || 'error';
+            renderExpenses();
+        };
+        on(
+            fs.query(fs.collection(fs.db, 'expenses'), fs.where('date', '>=', state.liveStart)),
+            (s) => {
+                state.expenses = docsOf(s);
+                state.expensesLoaded = true;
+                renderExpenses();
+                renderSummary();
+            },
+            'GASTOS',
+            failed
+        );
+        on(
+            fs.collection(fs.db, 'fixedExpenses'),
+            (s) => {
+                state.fixedExpenses = docsOf(s);
+                onFixedChanged();
+                renderSummary();
+            },
+            'GASTOS FIJOS',
+            failed
+        );
+    }
     // PROMOS: pocas y cambian poco; las usa también el precio de las reservas.
     on(
         fs.collection(fs.db, 'promotions'),

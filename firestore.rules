@@ -85,6 +85,29 @@ service cloud.firestore {
              .hasOnly(['voided', 'voidedAt', 'voidedBy', 'voidedByEmail', 'voidReason']);
     }
 
+    // GASTOS: igual que una venta, no se edita ni se borra, solo se ANULA.
+    match /expenses/{id} {
+      allow read: if isAdmin();
+      allow create: if isAdmin()
+        && request.resource.data.amount is number
+        && request.resource.data.amount > 0
+        && request.resource.data.date is string
+        && request.resource.data.createdBy == request.auth.uid
+        && request.resource.data.createdAt == request.time;
+      allow update: if isAdmin()
+        && resource.data.get('voided', false) != true
+        && request.resource.data.voided == true
+        && request.resource.data.voidedBy == request.auth.uid
+        && request.resource.data.voidedAt == request.time
+        && request.resource.data.diff(resource.data).affectedKeys()
+             .hasOnly(['voided', 'voidedAt', 'voidedBy', 'voidedByEmail', 'voidReason']);
+    }
+
+    // Los gastos de todos los meses (alquiler, luz...): recordatorios.
+    match /fixedExpenses/{id} {
+      allow read, create, update, delete: if isAdmin();
+    }
+
     // update: GUARDAR y ACTIVAR / DESACTIVAR en PRODUCTOS.
     match /products/{id} {
       allow read, create, update, delete: if isAdmin();

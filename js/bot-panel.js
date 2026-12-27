@@ -158,7 +158,6 @@ export function createBotPanel(deps) {
         const history = Array.isArray(data?.history) ? data.history : [];
 
         return `<div class="bot-card">
-            <span class="eyebrow">BOT DE WHATSAPP</span>
             <h2>ESTADO DEL BOT</h2>
             <div class="bot-headline" data-state="${esc(view.state)}"><i></i><div><strong>${esc(view.label)}</strong><span>${esc(view.title)}</span></div></div>
             ${qrSection(data, now)}

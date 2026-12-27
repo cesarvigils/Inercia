@@ -20,7 +20,8 @@ test('hoy es el de Honduras, no el de la computadora', () => {
 });
 
 test('dinero, plurales, estado, pago y total', () => {
-  assert.equal(money(1234.5), 'L 1,234.5');
+  assert.equal(money(1234.5), 'L 1,234.50');
+  assert.equal(money(1234), 'L 1,234');
   assert.equal(plural(1, 'reserva', 'reservas'), '1 reserva');
   assert.equal(plural(3, 'reserva', 'reservas'), '3 reservas');
   assert.equal(statusLabel({ status: 'approved' }), 'APROBADA');

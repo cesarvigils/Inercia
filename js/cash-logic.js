@@ -7,6 +7,7 @@
  *   paid: { at, by, byEmail, amount, method }
  */
 
+import { paidFromCash } from "./expense-logic.js";
 import { TIME_ZONE, paymentMethodOf, toDate, todayIn } from "./format.js";
 import { netTotal } from "./refund-logic.js";
 import { countsAsSale, isLocalPayment } from "./sales-logic.js";
@@ -39,9 +40,10 @@ const add = (list, key) => Math.round(list.reduce((sum, x) => sum + (Number(x[ke
 /*
  * Lo que tendría que haber en la caja: reservas cobradas ESE DÍA en efectivo
  * (por la fecha en que se marcaron, no la de la reserva) + ventas manuales
- * en efectivo. `unpaid`: reservas de ese día sin marcar.
+ * en efectivo - gastos pagados con plata de la caja. `unpaid`: reservas de
+ * ese día sin marcar.
  */
-export function cashClosing({ reservations = [], sales = [], date }) {
+export function cashClosing({ reservations = [], sales = [], expenses = [], date }) {
     const collected = reservations
         .filter((r) => r.status === "approved" && isMarkedPaid(r) && dayOf(r.paid.at) === date)
         .map((r) => ({
@@ -57,10 +59,15 @@ export function cashClosing({ reservations = [], sales = [], date }) {
     const cashOf = (list) => list.filter((x) => x.method === "efectivo");
     const reservationsCash = add(cashOf(collected), "total");
     const salesCash = add(cashOf(sold), "total");
+    const expensesCash = add(expenses.filter((x) => paidFromCash(x) && x.date === date), "amount");
+    const balance = Math.round((reservationsCash + salesCash - expensesCash) * 100) / 100;
     return {
         reservationsCash,
         salesCash,
-        expected: Math.round((reservationsCash + salesCash) * 100) / 100,
+        expensesCash,
+        // Si se pagó más de lo que entró, la diferencia salió del fondo de caja.
+        expected: Math.max(0, balance),
+        fromFund: Math.max(0, -balance),
         collected,
         unpaid: reservations
             .filter((r) => r.date === date && owesPayment(r))

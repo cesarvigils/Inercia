@@ -1,5 +1,17 @@
 # Inercia Admin
 
+## Demo
+
+La rama `admin-demo` se publica con datos inventados (`demo/`): no usa la base real. Local: `npm run demo`.
+Cuentas: `admin@inercia.test` y `empleado@inercia.test`, clave `demo1234`.
+
+## Gastos
+
+GASTOS usa dos colecciones, `expenses` y `fixedExpenses`. Antes de usarlo con los datos reales hay que
+publicar `firestore.rules` en la consola de Firebase.
+
+## Base
+
 Pensado para vivir en `/admin` dentro del mismo repo que tu web actual. Usa el `firebase-config.js` existente del root.
 
 ## Autorizar un admin

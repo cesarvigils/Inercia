@@ -1,0 +1,4 @@
+.demo-bar { position: fixed; right: 14px; bottom: 14px; z-index: 30; max-width: 270px; padding: 9px 13px; border-radius: 8px; background: #fff; color: #000; font: 400 13px/1.5 var(--body); }
+.demo-bar summary { cursor: pointer; }
+.demo-bar p { margin: 8px 0; }
+.demo-bar button { min-height: 38px; border: 0; border-radius: 6px; background: #000; color: #fff; font: 400 16px var(--display); padding: 6px 12px; cursor: pointer; }

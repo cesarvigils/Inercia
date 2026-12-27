@@ -64,7 +64,7 @@ function rigModal(r) {
     if (state.role !== 'admin') return;
     const prices = readPrices(state.settings);
     modal(
-        `<span class="eyebrow">${r ? 'MODIFICAR' : 'NUEVO'} RIG</span><h2>${r ? 'EDITAR' : 'CREAR'} SIMULADOR</h2>
+        `<h2>${r ? 'EDITAR' : 'CREAR'} SIMULADOR</h2>
         <form id="rigForm">
             <label>NOMBRE<input id="rn" value="${esc(r?.name || '')}" required></label>
             <div class="form-row">

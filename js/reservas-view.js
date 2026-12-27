@@ -448,7 +448,6 @@ export function renderPendingList() {
     if (drawer.mode !== 'pending' || !drawer.isOpen()) return;
     const list = pendingFromToday();
     $('#reservationDetail').innerHTML = `
-        <span class="eyebrow">POR CONFIRMAR</span>
         <h2>PENDIENTES (${list.length})</h2>
         <p class="settings-description">De hoy en adelante, la más próxima primero. Las de transferencia traen el comprobante.</p>
         <div class="pending-list">${
@@ -501,7 +500,6 @@ export function renderPendingList() {
 function openExport() {
     const t = today();
     modal(`
-        <span class="eyebrow">RESERVAS</span>
         <h2>EXPORTAR</h2>
         <form id="exportForm">
             <div class="form-row">
@@ -1271,7 +1269,6 @@ export function openNewReservation({ date = today(), time = '', rigId = '', cust
     const availableRigs = activeRigs();
 
     modal(`
-        <span class="eyebrow">RESERVA ADMINISTRATIVA</span>
         <h2>NUEVA RESERVA</h2>
         <form id="manualReservationForm">
             <label>CLIENTE

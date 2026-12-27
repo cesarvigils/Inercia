@@ -82,6 +82,11 @@ export function setupSales() {
     $('#cashCloseBtn').onclick = () => openCashClosing();
     $('#manageProductsBtn').onclick = renderProductsModal;
     $('#salesTable').addEventListener('click', (event) => {
+        if (event.target.closest('[data-all-sales]')) {
+            showAll = true;
+            renderSales();
+            return;
+        }
         const button = event.target.closest('[data-void]');
         if (button) voidSale(button.dataset.void, button);
     });
@@ -173,6 +178,12 @@ function saleRowHtml(s) {
     </tr>`;
 }
 
+// Un mes son cientos de filas: primero las últimas, y el resto si se pide.
+const FIRST_ROWS = 40;
+let showAll = false;
+const moreRowHtml = (count) =>
+    showAll || count <= FIRST_ROWS ? '' : `<tr class="more-row"><td colspan="7"><button type="button" class="ghost" data-all-sales>VER LAS ${count} VENTAS</button></td></tr>`;
+
 export function renderSales() {
     const rows = salesRows();
     const counted = rows.filter(countsAsSale);
@@ -201,7 +212,7 @@ export function renderSales() {
         .join('');
 
     $('#salesTable').innerHTML = rows.length
-        ? rows.map(saleRowHtml).join('')
+        ? rows.slice(0, showAll ? rows.length : FIRST_ROWS).map(saleRowHtml).join('') + moreRowHtml(rows.length)
         : '<tr><td colspan="7">No hay ventas en este período.</td></tr>';
     $('#exportSalesBtn').disabled = !counted.length;
 }
@@ -256,16 +267,17 @@ async function voidSale(id, button) {
  * quedan los dos cierres.
  */
 function openCashClosing(date = today()) {
-    const data = cashClosing({ reservations: state.reservations, sales: state.sales, date });
+    const data = cashClosing({ reservations: state.reservations, sales: state.sales, expenses: state.expenses, date });
     modal(`
-        <span class="eyebrow">VENTAS</span>
         <h2>CIERRE DE CAJA</h2>
         <form id="cashForm">
             <label>DÍA<input id="cashDate" type="date" value="${esc(date)}" max="${esc(today())}" min="${esc(state.liveStart || '')}" required></label>
             <dl class="cash-lines">
                 <div><dt>Reservas cobradas en efectivo</dt><dd>${money(data.reservationsCash)}</dd></div>
                 <div><dt>Ventas en efectivo</dt><dd>${money(data.salesCash)}</dd></div>
+                ${data.expensesCash ? `<div><dt>Gastos pagados de la caja</dt><dd>− ${money(data.expensesCash)}</dd></div>` : ''}
                 <div class="cash-total"><dt>TIENE QUE HABER</dt><dd>${money(data.expected)}</dd></div>
+                ${data.fromFund ? `<div><dt>Salió del fondo de caja, hay que reponerlo</dt><dd>${money(data.fromFund)}</dd></div>` : ''}
             </dl>
             ${
                 data.unpaid.length
@@ -308,6 +320,8 @@ function openCashClosing(date = today()) {
             `Tenía que haber ${money(data.expected)}`,
             `contado ${money(counted)}`,
             diff === 0 ? 'cuadra' : diff > 0 ? `sobran ${money(diff)}` : `faltan ${money(-diff)}`,
+            data.expensesCash ? `gastos de la caja ${money(data.expensesCash)}` : '',
+            data.fromFund ? `del fondo ${money(data.fromFund)}` : '',
             data.unpaid.length ? plural(data.unpaid.length, 'reserva sin marcar', 'reservas sin marcar') : '',
             note
         ].filter(Boolean).join(' · ');
@@ -405,7 +419,6 @@ function openNewSale() {
     const activeProducts = state.products.filter((product) => product.active !== false);
 
     modal(`
-        <span class="eyebrow">VENTA ADMINISTRATIVA</span>
         <h2>NUEVA VENTA</h2>
         <form id="saleForm">
             <label>PRODUCTO
@@ -489,7 +502,6 @@ function renderProductsModal() {
     const products = state.products;
     modal(
         `
-        <span class="eyebrow">CATÁLOGO INTERNO</span>
         <h2>PRODUCTOS</h2>
         <form id="productForm">
             <div class="form-row">

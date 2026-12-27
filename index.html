@@ -13,12 +13,13 @@
         <link rel="stylesheet" href="css/admin.css" />
         <link rel="stylesheet" href="css/admin-ux.css" />
         <link rel="stylesheet" href="css/admin-phone.css" />
+        <link rel="stylesheet" href="css/admin-look.css" />
     </head>
     <body>
         <section id="loginScreen" class="login-screen">
             <div class="login-panel">
-                <span class="eyebrow">SIMULADORES INERCIA</span>
-                <h1>PANEL <b>ADMIN</b></h1>
+                <img class="brand-logo" src="/logo.webp" alt="Simuladores Inercia" width="190" height="47" />
+                <h1>PANEL</h1>
                 <form id="loginForm">
                     <label>Correo electrónico<input id="loginEmail" type="email" required /></label
                     ><label>Contraseña<input id="loginPassword" type="password" required /></label>
@@ -29,23 +30,25 @@
         </section>
         <div id="adminShell" class="shell" hidden>
             <aside class="sidebar">
-                <nav>
-                    <button class="nav active" data-view="reservas" data-title="RESERVAS" data-eyebrow="CALENDARIO">RESERVAS<span id="pendingBadge" class="nav-badge" hidden></span></button
-                    ><button class="nav" data-view="rigs" data-title="SIMULADORES" data-eyebrow="INVENTARIO">RIGS</button
-                    ><button class="nav" data-view="ventas" data-title="VENTAS" data-eyebrow="INGRESOS">VENTAS</button
-                    ><button class="nav" data-view="usuarios" data-title="USUARIOS REGISTRADOS" data-eyebrow="CLIENTES">USUARIOS</button
-                    ><button class="nav" data-view="promos" data-title="PROMOCIONES" data-eyebrow="PRECIOS">PROMOS</button
-                    ><button class="nav" data-view="solicitudes" data-title="SOLICITUDES DE CAMBIO" data-eyebrow="DESDE MIS RESERVAS">SOLICITUDES<span id="requestsBadge" class="nav-badge" hidden></span></button
-                    ><button class="nav" data-view="reembolsos" data-title="REEMBOLSOS" data-eyebrow="PAYPAL">REEMBOLSOS</button
-                    ><button class="nav" data-view="configuracion" data-title="CONFIGURACIÓN" data-eyebrow="SISTEMA">CONFIGURACIÓN</button
-                    ><button class="nav" data-view="actividad" data-title="ACTIVIDAD DEL PANEL" data-eyebrow="REGISTRO">ACTIVIDAD</button>
+                <img class="brand-logo" src="/logo.webp" alt="Simuladores Inercia" width="190" height="47" />
+                <nav aria-label="Secciones">
+                        <button class="nav" type="button" data-view="resumen" data-title="RESUMEN">RESUMEN</button>
+                        <button class="nav" type="button" data-view="reservas" data-title="RESERVAS">RESERVAS<span id="pendingBadge" class="nav-badge" hidden></span></button>
+                        <button class="nav" type="button" data-view="solicitudes" data-title="SOLICITUDES DE CAMBIO">SOLICITUDES<span id="requestsBadge" class="nav-badge" hidden></span></button>
+                        <button class="nav" type="button" data-view="rigs" data-title="SIMULADORES">SIMULADORES</button>
+                        <button class="nav nav-group" type="button" data-view="ventas" data-title="VENTAS">VENTAS</button>
+                        <button class="nav" type="button" data-view="gastos" data-title="GASTOS">GASTOS</button>
+                        <button class="nav" type="button" data-view="reembolsos" data-title="REEMBOLSOS">REEMBOLSOS</button>
+                        <button class="nav" type="button" data-view="promos" data-title="PROMOCIONES">PROMOS</button>
+                        <button class="nav nav-group" type="button" data-view="usuarios" data-title="USUARIOS">USUARIOS</button>
+                        <button class="nav" type="button" data-view="actividad" data-title="ACTIVIDAD">ACTIVIDAD</button>
+                        <button class="nav" type="button" data-view="configuracion" data-title="CONFIGURACIÓN">CONFIGURACIÓN</button>
                 </nav>
                 <div class="user"><button id="botStatus" type="button" class="bot-status" data-state="off" hidden><i></i><span class="bot-status-label">BOT</span></button><button id="alertsToggle" type="button" class="alerts-toggle" data-state="off"><i></i><span>AVISOS: NO</span></button><span id="adminEmail"></span><button id="logoutBtn">CERRAR SESIÓN</button></div>
             </aside>
             <main>
                 <header class="top">
                     <div>
-                        <span id="viewEyebrow" class="eyebrow">CALENDARIO</span>
                         <h1 id="viewTitle">RESERVAS</h1>
                     </div>
                     <div class="top-actions">
@@ -56,11 +59,51 @@
                             <button id="manageProductsBtn" class="ghost" type="button">PRODUCTOS</button>
                             <button id="newSaleBtn" class="primary" type="button">NUEVA VENTA</button>
                         </div>
+                        <div data-view-actions="gastos" hidden>
+                            <button id="exportExpensesBtn" class="ghost" type="button">EXPORTAR CSV</button>
+                            <button id="fixedExpensesBtn" class="ghost" type="button">GASTOS FIJOS</button>
+                            <button id="newExpenseBtn" class="primary" type="button">NUEVO GASTO</button>
+                        </div>
                         <div data-view-actions="usuarios" hidden><button id="refreshUsersBtn" class="ghost" type="button">ACTUALIZAR</button></div>
                         <div data-view-actions="promos" hidden><button id="newPromoBtn" class="primary" type="button">NUEVA PROMO</button></div>
                         <div data-view-actions="actividad" hidden><button id="refreshLogBtn" class="ghost" type="button">ACTUALIZAR</button></div>
                     </div>
                 </header>
+                <section id="view-resumen" class="view">
+                    <div class="sheet">
+                        <div>
+                            <h2 class="rule">HOY <span id="summaryDay"></span></h2>
+                            <div id="todayList"></div>
+                        </div>
+                        <div>
+                            <h2 class="rule">POR HACER</h2>
+                            <div id="todoList"></div>
+                        </div>
+                    </div>
+                    <h2 id="moneyTitle" class="rule">ESTE MES</h2>
+                    <div id="summaryMetrics"></div>
+                    <p id="moneyDay" class="money-read"></p>
+                    <div id="moneyChart"></div>
+                </section>
+                <section id="view-gastos" class="view">
+                    <div class="month-nav">
+                        <button id="expensePrev" class="ghost" type="button" aria-label="Mes anterior">←</button>
+                        <strong id="expenseMonth" aria-live="polite"></strong>
+                        <button id="expenseNext" class="ghost" type="button" aria-label="Mes siguiente">→</button>
+                    </div>
+                    <div id="expenseMetrics"></div>
+                    <div class="split">
+                        <div><h2 class="rule">GASTOS FIJOS <span id="fixedTotal"></span></h2><div id="fixedList"></div></div>
+                        <div><h2 class="rule">EN QUÉ SE FUE</h2><div id="expenseCategories"></div></div>
+                    </div>
+                    <button id="expenseFilter" class="ghost" type="button" hidden></button>
+                    <div class="table">
+                        <table>
+                            <thead><tr><th>FECHA</th><th>CONCEPTO</th><th>CATEGORÍA</th><th>PAGO</th><th>MONTO</th><th></th></tr></thead>
+                            <tbody id="expensesTable"></tbody>
+                        </table>
+                    </div>
+                </section>
                 <section id="view-reservas" class="view active">
                     <div class="toolbar">
                         <div class="date-nav">
@@ -133,7 +176,6 @@
     <div class="card heatmap-card">
         <div class="heatmap-head">
             <div>
-                <span class="eyebrow">OCUPACIÓN</span>
                 <h3>¿CUÁNDO SE LLENA?</h3>
                 <p class="settings-description">Simuladores ocupados en promedio por día y hora (reservas aprobadas). Sirve para decidir dónde poner una promo.</p>
             </div>
@@ -187,7 +229,6 @@
                             <div id="promoList" class="promo-list"></div>
                         </div>
                         <form id="promoSimForm" class="card promo-sim">
-                            <span class="eyebrow">SIMULADOR</span>
                             <h3>¿CUÁNTO PAGARÍA?</h3>
                             <div class="form-row">
                                 <label>FECHA<input id="simDate" type="date" required /></label>
@@ -279,7 +320,6 @@
                 <section id="view-configuracion" class="view">
                     <div class="settings">
                         <form id="pricingForm" class="card">
-                            <span class="eyebrow">PRECIOS</span>
                             <h3>TARIFAS POR HORA</h3>
                             <p class="settings-description">Lo que cobra el sitio y el panel por hora y simulador, según su tipo. Los descuentos (martes 50% y promociones) se manejan en PROMOS.</p>
                             <label>Standard (L)<input id="standardPrice" type="number" min="0" step="1" required /></label
@@ -287,7 +327,6 @@
                             ><button class="primary" type="submit">GUARDAR PRECIOS</button>
                         </form>
                         <form id="scheduleForm" class="card">
-                            <span class="eyebrow">HORARIOS</span>
                             <h3>HORARIO DE ATENCIÓN</h3>
                             <p class="settings-description">Las horas en que el sitio acepta reservas. Desde el panel se puede reservar fuera de horario.</p>
                             <div class="hours-head"><span>DÍA</span><span></span><span>ABRE</span><span>CIERRA</span></div>
@@ -295,7 +334,6 @@
                             <button class="primary" type="submit">GUARDAR HORARIO</button>
                         </form>
                         <form id="botConfigForm" class="card bot-config">
-                            <span class="eyebrow">BOT DE WHATSAPP</span>
                             <h3>MENSAJES AUTOMÁTICOS</h3>
                             <p class="settings-description">Aplican al momento en el bot, sin reiniciarlo. Para ver su estado tocá el punto de BOT en el menú.</p>
                             <div class="bot-config-row"><label class="check"><input type="checkbox" data-bot="reminders.enabled">RECORDATORIO</label><label class="bot-config-num"><input type="number" min="15" max="1440" step="1" data-bot="reminders.minutesBefore" aria-label="Minutos antes de la sesión"><span>MIN ANTES</span></label></div>
@@ -311,7 +349,6 @@
                         </form>
                     </div>
                     <div class="card lockdown-card">
-                        <span class="eyebrow">DISPONIBILIDAD</span>
                         <h3>BLOQUEO DE DÍAS</h3>
                         <p class="settings-description">Cerrá las reservas en el sitio por unas horas, un día entero o varios días seguidos. Las reservas que ya existen no se cancelan.</p>
                         <form id="lockdownForm">
