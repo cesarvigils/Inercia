@@ -1,194 +1,107 @@
 /*
  * css/reserva.css — the page of one booking (reserva.html, js/reserva.js):
- * a photo of the simulator that was booked, the day and hour, and the rest.
- * Black and the brand's orange, in darker shades for what matters less.
+ * a check, what was booked in a card, and two buttons. One narrow column.
  */
-
-.booked {
-  --text: #fff;
-  --soft: #ffb35c;
-  --button: var(--orange);
-  --button-text: #000;
-}
 
 /* Negro entero, con las líneas de luz de la pared del local apenas visibles. */
 html:root { background: #000; }
-html body { position: relative; isolation: isolate; background: #000 url('/media/wall-lines.svg') 50% 0 / 420px 640px; }
+html body { background: #000 url('/media/wall-lines.svg') 50% 0 / 420px 640px; }
 html body::before { content: none; }
 
 .booked {
-  display: grid;
-  align-items: start;
-  width: min(1200px, 100% - 48px);
+  --soft: #ffb35c;
+  width: min(460px, 100% - 40px);
   min-height: 64vh;
   margin: 0 auto;
-  padding: 40px 0 64px;
-  color: var(--text);
+  padding: 16px 0 48px;
+  color: #fff;
   font: 400 15px/1.6 var(--font-body);
+  text-align: center;
 }
 
-/* La luz que corre por esas líneas (js/booking-motion.js). */
-.booked-lights { position: absolute; inset: 0; z-index: -1; width: 100%; height: 100%; overflow: hidden; pointer-events: none; }
-.booked-lights path { fill: none; stroke-width: 7; }
-
-.booked-photo { position: relative; overflow: hidden; }
-.booked-photo img { display: block; width: 100%; height: 100%; object-fit: cover; }
-
-/* Luces de salida, y el check. */
-.booked-start { position: absolute; inset: 0; display: flex; flex-wrap: wrap; align-items: center; align-content: center; justify-content: center; gap: clamp(10px, 2.4%, 18px); background: #000; }
-.booked-start i { width: 13%; aspect-ratio: 1; border-radius: 50%; background: #2b1500; }
-.booked-start .on { background: var(--orange); }
-.booked-start svg { flex: none; width: min(34%, 210px); overflow: visible; }
-.booked-start path { fill: none; stroke: var(--orange); stroke-width: 17; stroke-linejoin: miter; }
-.booked-start p { flex: 0 0 100%; margin: 0; color: var(--text); font: 400 clamp(38px, 5vw, 60px)/1.15 var(--font-display); text-align: center; }
-
-.booked-when {
-  margin: 0 0 24px;
-  font: 400 clamp(56px, 6vw, 80px)/.92 var(--font-display);
-  word-spacing: -.04em;
-}
-
-.booked-when span { display: inline-block; white-space: nowrap; }
-.booked-when small { margin-left: .1em; font-size: 1em; word-spacing: -.1em; }
+.booked-mark svg { display: block; width: min(360px, 100%); margin: 0 auto 14px; overflow: visible; }
+.booked-mark .disc { fill: var(--orange); transform-origin: 180px 80px; }
+.booked-mark .off { fill: none; stroke: var(--orange); stroke-width: 5; }
+.booked-mark .stroke { fill: none; stroke: #000; stroke-width: 11; }
+.booked-mark .off + .stroke { stroke: var(--orange); stroke-width: 8; }
 
 .booked h1 {
   margin: 0;
-  font: 400 34px/1 var(--font-display);
-  letter-spacing: .005em;
+  font: 400 50px/1 var(--font-display);
   text-wrap: balance;
 }
 
-.booked-lead {
-  max-width: 52ch;
-  margin: 10px 0 0;
-  color: var(--soft);
-  text-wrap: pretty;
+.booked-lead { max-width: 40ch; margin: 10px auto 0; color: var(--soft); text-wrap: balance; }
+
+.booked-card {
+  margin: 28px 0 0;
+  border: 1.5px solid var(--orange);
+  border-radius: 16px;
+  background: #000;
+  text-align: left;
 }
 
-/* En qué va: una línea que avanza de un punto al otro. */
-.booked-steps { --at: 50%; position: relative; display: grid; grid-template-columns: 1fr 1fr 1fr; margin: 32px 0 0; padding: 32px 0 0; list-style: none; font-size: 14px; line-height: 1.35; }
-.booked-steps[data-at="approved"] { --at: 100%; }
-.booked-steps::before,
-.booked-steps::after { content: ''; position: absolute; top: 9px; left: 0; width: 100%; height: 4px; background: #4d2700; }
-.booked-steps::after { width: var(--at); background: var(--orange); transition: width 1.1s cubic-bezier(.6, 0, .2, 1); }
-.booked-steps li { position: relative; color: var(--soft); }
-.booked-steps li::before { content: ''; position: absolute; z-index: 1; top: -32px; left: 0; box-sizing: border-box; width: 22px; height: 22px; background: #000; border: 4px solid #4d2700; transition: background .3s .8s, border-color .3s .8s; }
-.booked-steps li:nth-child(2) { text-align: center; }
-.booked-steps li:nth-child(2)::before { left: calc(50% - 11px); }
-.booked-steps li:nth-child(3) { text-align: right; }
-.booked-steps li:nth-child(3)::before { left: auto; right: 0; }
-.booked-steps .done::before { border-color: var(--orange); background: var(--orange); }
-.booked-steps .now::before { border-color: var(--orange); animation: booked-now 1.6s steps(1) infinite; }
-.booked-steps :is(.now, .done:last-child) { color: var(--text); font-weight: 500; }
-/* Los puntos hechos llevan su check, que se dibuja de izquierda a derecha. */
-.booked-steps .done::after { content: ''; position: absolute; z-index: 2; top: -32px; left: 0; width: 22px; height: 22px; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 22 22'%3E%3Cpath d='M5 11.5L9.5 15.500L17 6.500' fill='none' stroke='%23000' stroke-width='3'/%3E%3C/svg%3E"); animation: booked-check .35s .5s ease-out backwards; }
-.booked-steps .done:nth-child(2)::after { left: calc(50% - 11px); animation-delay: .9s; }
-.booked-steps .done:nth-child(3)::after { left: auto; right: 0; animation-delay: 1.3s; }
-@keyframes booked-check { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0); } }
-@keyframes booked-now { 50% { background: var(--orange); } }
+.booked-card h2 {
+  margin: 0;
+  padding: 14px 18px 12px;
+  border-bottom: 1.5px solid var(--orange);
+  font: 400 26px/1 var(--font-display);
+}
 
-.booked-countdown { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; margin: 28px 0 0; }
-.booked-countdown span { color: var(--soft); }
-.booked-countdown strong { color: var(--button); font: 400 52px/1 var(--font-display); word-spacing: -.04em; white-space: pre; }
-.booked-countdown i { display: inline-block; font-style: normal; }
+.booked-card dl { display: grid; gap: 11px; margin: 0; padding: 16px 18px 18px; }
+.booked-card dl div { display: flex; justify-content: space-between; gap: 20px; }
+.booked-card dt { flex: none; color: var(--soft); }
+.booked-card dd { margin: 0; font-weight: 500; text-align: right; }
 
-.booked-rigs { display: flex; flex-wrap: wrap; gap: 6px 24px; margin: 0; padding: 0; list-style: none; }
-.booked-rigs li { display: flex; align-items: center; gap: 10px; min-height: 44px; }
-.booked-rigs img { filter: brightness(1.5); transform: rotate(var(--steer, 0deg)); transition: transform .35s ease-out; }
-
-.booked-facts { display: grid; gap: 12px; margin: 26px 0 0; }
-.booked-facts div { display: grid; grid-template-columns: 116px 1fr; align-items: baseline; }
-.booked-facts div:has(ul) { align-items: center; }
-.booked-facts dt { color: var(--soft); }
-.booked-facts dd { margin: 0; font-weight: 500; }
-
-.booked-facts button {
-  margin: -10px 0 -10px 8px;
+.booked-card button {
+  margin: -10px 6px -10px 0;
   padding: 10px 0;
   border: 0;
   background: none;
   color: var(--soft);
-  font: inherit;
-  font-weight: 400;
+  font: 400 14px/1.6 var(--font-body);
   text-decoration: underline;
-  text-underline-offset: 4px;
+  text-underline-offset: 3px;
   cursor: pointer;
 }
 
-.booked-actions { display: flex; flex-wrap: wrap; gap: 10px; margin: 30px 0 0; }
+.booked-actions { display: grid; gap: 12px; margin: 20px 0 0; }
 
-.booked-actions a,
-.booked-actions button {
+.booked-actions :is(a, button) {
   display: grid;
   place-items: center;
-  min-height: 48px;
+  min-height: 54px;
   padding: 0 18px;
-  border: 2px solid var(--button);
-  background: linear-gradient(var(--button), var(--button)) 0 0 / 0 100% no-repeat #000;
-  color: var(--button);
-  font: 500 15px/1.2 var(--font-body);
-  text-align: center;
+  border: 1.5px solid var(--orange);
+  border-radius: 16px;
+  background: #000;
+  color: var(--orange);
+  font: 600 16px/1.2 var(--font-body);
   text-decoration: none;
   cursor: pointer;
-  transition: background-size .28s cubic-bezier(.4, 0, .2, 1), color .12s .06s;
+  transition: background-color .15s, color .15s;
 }
 
-.booked-actions button:disabled { opacity: .5; cursor: default; }
-@media (hover: hover) { .booked-actions :is(a, button):not(:disabled):hover { background-size: 100% 100%; color: var(--button-text); } }
-.booked-actions :is(a, button):active { translate: 0 2px; }
-.booked-actions :first-child { background-color: var(--button); color: var(--button-text); }
-.booked-actions :first-child:hover { border-color: #ffa133; background-color: #ffa133; background-image: none; }
+.booked-actions :first-child { background: var(--orange); color: #000; }
 
-/* El calendario arriba, a todo lo ancho; los otros dos, por mitades. */
-#bookedPlan { display: grid; grid-template-columns: 1fr 1fr; max-width: 520px; }
-#bookedPlan > :first-child { grid-column: 1 / -1; }
-
-.booked-foot { display: flex; flex-wrap: wrap; gap: 4px 24px; margin: 12px 0 0; }
-
-.booked-foot a,
-.booked-foot button {
-  min-height: 44px;
-  padding: 10px 0;
-  border: 0;
-  background: none;
-  color: var(--soft);
-  font: 400 15px/24px var(--font-body);
-  text-decoration: underline;
-  text-underline-offset: 4px;
-  cursor: pointer;
+@media (hover: hover) {
+  .booked-actions :is(a, button):hover { background: #2b1500; }
+  .booked-actions :first-child:hover { background: #ffa133; }
 }
 
-.booked-foot :is(a, button):hover,
-.booked-facts button:hover { color: var(--text); }
+.booked-links { display: flex; flex-wrap: wrap; justify-content: center; gap: 0 26px; margin: 14px 0 0; }
+.booked-links a { padding: 10px 0; color: var(--soft); text-underline-offset: 4px; }
+.booked-links a:hover,
+.booked-card button:hover { color: #fff; }
 
-.booked :is(a, button):focus-visible { outline: 2px solid var(--text); outline-offset: 3px; }
-
-/* Sin efecto: cancelada o no aprobada. */
-.booked:is([data-status="cancelled"], [data-status="rejected"]) .booked-when { color: var(--soft); text-decoration: line-through; text-decoration-thickness: .05em; }
-.booked:is([data-status="cancelled"], [data-status="rejected"]) .booked-photo { filter: grayscale(1) brightness(.6); }
+.booked :is(a, button):focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
 
 .booked [hidden] { display: none; }
 
-@media (prefers-reduced-motion: reduce) {
-  .booked *, .booked *::before, .booked *::after { animation: none; transition: none; }
-}
+/* Sin check ni tarjeta: solo el aviso y qué hacer. */
+.booked:not([data-status]) { padding-top: 72px; }
 
-@media (min-width: 901px) {
-  .booked[data-status] { grid-template-columns: minmax(0, 1fr) minmax(0, 1.08fr); gap: 56px; }
-  .booked-photo { order: 2; height: 100%; min-height: 600px; max-height: 760px; }
-  .booked-photo img { object-position: 60% 50%; }
-  .booked-photo[data-kind="standard"] img { object-position: 88% 50%; }
-}
-
-@media (max-width: 900px) {
-  .booked { align-items: start; align-content: start; width: 100%; padding: 14px 0 40px; }
-  .booked-photo { width: 100%; aspect-ratio: 3 / 2; max-height: 420px; }
-  .booked-countdown strong { font-size: 48px; }
-  .booked-text { width: min(620px, 100% - 40px); margin: 28px auto 0; }
-  .booked-when { margin-bottom: 22px; font-size: clamp(50px, 15.4vw, 76px); }
-  .booked h1 { font-size: 32px; }
-  .booked-facts div { grid-template-columns: 106px 1fr; }
-  .booked-actions { display: grid; margin-top: 26px; }
-  .booked-actions :is(a, button) { padding-inline: 10px; }
-  #bookedPlan { max-width: none; }
+@media (max-width: 380px) {
+  .booked h1 { font-size: 44px; }
+  .booked-card dl div { gap: 12px; }
 }

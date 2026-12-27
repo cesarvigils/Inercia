@@ -5,14 +5,13 @@
  * then what the server says (GET /api/reservations/mine, only the signed-in
  * customer's own). Asks again on coming back to the tab, and every so often
  * while it waits for approval, so the page changes by itself once it's
- * approved. What moves is in js/booking-motion.js.
+ * approved. The mark at the top is js/booking-check.js.
  */
 
 import { onAuthStateChanged } from 'firebase/auth';
 import { auth } from '../firebase-config.js';
 import { formatDateLong, formatHour } from '../lib/time.js';
-import { countdown, drawCountdown } from './booking-countdown.js';
-import { keepLights, lightUp, riseIn, showCheck, startLights, steer, still, turnWheel } from './booking-motion.js';
+import { drawMark } from './booking-check.js';
 import { MAPS_URL, downloadIcs, googleCalendarUrl } from './booking-links.js';
 import { forgetLastBooking, lastBooking } from './last-booking.js';
 import { getJson } from './profile/api.js';
@@ -23,7 +22,8 @@ const WHATSAPP = 'https://api.whatsapp.com/send?phone=50493266075';
 const code = (new URLSearchParams(window.location.search).get('codigo') || '').trim();
 let booking = null;     // what's on screen
 let request = 0;
-let drawnRigs = '';
+let drawnActions = '';
+let drawnMark = '';
 
 /* ---------- what it says ---------- */
 
@@ -47,13 +47,13 @@ function words(raw) {
     switch (raw.status) {
         case 'approved':
             if (ended) return ['Esta sesión ya pasó', 'Gracias por venir.'];
-            return ['Tu reserva está confirmada', raw.isNew && method === 'paypal'
+            return ['¡Reserva confirmada!', raw.isNew && method === 'paypal'
                 ? `Recibimos tu pago. ${write} con la confirmación y el recibo.`
-                : 'Te esperamos.'];
+                : 'Ya está todo listo. Te esperamos.'];
         case 'pending':
             if (ended) return ['Esta sesión ya pasó', 'La reserva no llegó a confirmarse.'];
-            if (method === 'transferencia') return ['Recibimos tu reserva', `Todavía no está confirmada: falta que revisemos tu comprobante. ${write} cuando esté aprobada.`];
-            return ['Recibimos tu reserva', `Todavía no está confirmada: falta que la aprobemos. ${write} cuando esté lista.`];
+            if (method === 'transferencia') return ['¡Reserva recibida!', `Falta que revisemos tu comprobante. ${write} cuando esté confirmada.`];
+            return ['¡Reserva recibida!', `Falta que la aprobemos. ${write} cuando esté confirmada.`];
         case 'payment_pending':
             return ['Falta tu pago', 'El pago con PayPal no se completó, así que esta reserva no está confirmada.'];
         case 'rejected':
@@ -65,74 +65,8 @@ function words(raw) {
     }
 }
 
-const PAYMENTS = { transferencia: 'por transferencia', paypal: 'con PayPal', efectivo: 'en efectivo, al llegar' };
-
-function paymentOf(raw) {
-    const total = totalOf(raw);
-    if (total === 0) return 'Sin costo';
-    const amount = Number.isFinite(total) ? `L ${total.toLocaleString('es-HN', { maximumFractionDigits: 2 })}` : '';
-    return `${amount} ${PAYMENTS[methodOf(raw)] || ''}`.trim() || '—';
-}
-
+const PAYMENTS = { transferencia: 'Transferencia', paypal: 'PayPal', efectivo: 'Efectivo, al llegar' };
 const endOf = (raw) => startOf(raw) + raw.duration * 3_600_000;
-
-/* Received, reviewed, confirmed: [name, 'done' | 'now' | 'next']. */
-function stepsOf(raw) {
-    const method = methodOf(raw);
-    const free = totalOf(raw) === 0;
-    if (raw.status === 'approved') {
-        const middle = free ? 'Aprobada' : { paypal: 'Pagada', transferencia: 'Comprobante revisado' }[method] || 'Aprobada';
-        return [['Recibida', 'done'], [middle, 'done'], ['Confirmada', 'done']];
-    }
-    if (raw.status === 'pending') return [['Recibida', 'done'], [method === 'transferencia' ? 'Revisando tu comprobante' : 'En revisión', 'now'], ['Confirmada', 'next']];
-    return [];
-}
-
-function drawSteps(raw) {
-    const steps = endOf(raw) > Date.now() ? stepsOf(raw) : [];
-    const list = $('bookedSteps');
-    list.hidden = !steps.length;
-    list.dataset.at = raw.status;
-    // Kept, not redrawn: the line grows to its new place.
-    while (list.children.length < steps.length) list.append(document.createElement('li'));
-    steps.forEach(([name, state], index) => {
-        const item = list.children[index];
-        if (item.textContent !== name) item.textContent = name;
-        item.className = state;
-        item.toggleAttribute('aria-current', state === 'now');
-    });
-}
-
-function drawRigs(raw) {
-    const rigs = raw.rigs || [];
-    const key = JSON.stringify(rigs.map(({ name, type }) => [name, type]));
-    if (key === drawnRigs) return;
-    drawnRigs = key;
-    $('bookedRigs').replaceChildren(...rigs.map((rig) => {
-        const wheel = document.createElement('img');
-        wheel.src = rig.type === 'premium' ? '/media/wheel-fanatec.svg' : '/media/wheel-g29.svg';
-        wheel.alt = '';
-        wheel.width = 44;
-        wheel.height = 44;
-        const item = document.createElement('li');
-        item.append(wheel, rig.name || rig.id);
-        return item;
-    }));
-}
-
-function tick() {
-    const node = $('bookedCountdown');
-    const open = booking && (booking.status === 'approved' || (booking.status === 'pending' && startOf(booking) > Date.now()));
-    const left = open ? countdown(startOf(booking), endOf(booking), Date.now()) : null;
-    // The session just ended: the rest of the page changes too.
-    if (!left && !node.hidden && booking) {
-        node.hidden = true;
-        show(booking);
-        return;
-    }
-    node.hidden = !left;
-    if (left) drawCountdown(node, left, !still.matches && !document.hidden);
-}
 
 const rigNames = (raw) => (raw.rigs || []).map((rig) => rig.name || rig.id);
 
@@ -141,29 +75,22 @@ function setText(id, text) {
     if (node.textContent !== text) node.textContent = text;
 }
 
-/* Big text that only breaks between its pieces. */
-function setPieces(id, ...pieces) {
-    if ($(id).textContent === pieces.join(' ')) return;
-    $(id).replaceChildren(...pieces.flatMap((text, index) => {
-        const piece = document.createElement('span');
-        // "p. m." keeps its two letters together.
-        const [, main, half] = text.match(/^(.*?)( [ap]\. m\.)?$/);
-        piece.textContent = main;
-        if (half) piece.append(Object.assign(document.createElement('small'), { textContent: half }));
-        return index ? [' ', piece] : [piece];
-    }));
+/* The iPhone's or Mac's own calendar; Google's everywhere else. */
+function calendar() {
+    if (/iPhone|iPad|Macintosh/.test(window.navigator.userAgent)) return button('Agregar al calendario', () => downloadIcs(forCalendar()));
+    return outside(link('Agregar al calendario', googleCalendarUrl(forCalendar())));
 }
 
-/* The kind of simulator that was booked; premium when there's one of each. */
-function setPhoto(raw) {
-    const premium = (raw.rigs || []).some((rig) => rig.type === 'premium');
-    const kind = premium ? 'premium' : 'standard';
-    const photo = $('bookedPhoto');
-    if (photo.dataset.kind !== kind) {
-        photo.dataset.kind = kind;
-        photo.firstElementChild.src = `/media/rig-${kind}.webp`;
-    }
-    photo.hidden = false;
+function outside(node) {
+    node.target = '_blank';
+    node.rel = 'noopener noreferrer';
+    return node;
+}
+
+/* The first one is the main one. */
+function setActions(...list) {
+    $('bookedActions').replaceChildren(...list);
+    drawnActions = '';
 }
 
 function show(raw) {
@@ -179,37 +106,40 @@ function show(raw) {
 
     const minutes = Number(booking.time.slice(0, 2)) * 60 + Number(booking.time.slice(3)) + booking.duration * 60;
     const until = `${Math.floor(minutes / 60)}:${String(minutes % 60).padStart(2, '0')}`;
-    const [day, month] = formatDateLong(booking.date).split(' de ');
     const [from, to] = [formatHour(booking.time), formatHour(until)];
-    const sameHalf = from.slice(-5) === to.slice(-5);
-    setPieces('bookedWhen', day[0].toUpperCase() + day.slice(1), `de ${month}`, `a ${from.startsWith('1:') ? 'la' : 'las'} ${from}`);
-    $('bookedWhen').hidden = false;
-    setPhoto(booking);
-
-    setText('bookedTime', `${sameHalf ? from.slice(0, -6) : from} a ${to}`);
-    drawRigs(booking);
-    drawSteps(booking);
-    setText('bookedPayment', paymentOf(booking));
+    const date = formatDateLong(booking.date);
+    const total = totalOf(booking);
+    setText('bookedDate', date[0].toUpperCase() + date.slice(1));
+    setText('bookedTime', `${from.slice(-5) === to.slice(-5) ? from.slice(0, -6) : from} a ${to}`);
+    setText('bookedRigs', new Intl.ListFormat('es').format(rigNames(booking)) || '—');
+    setText('bookedPayment', total === 0 ? 'Sin costo' : PAYMENTS[methodOf(booking)] || '—');
+    setText('bookedTotal', total === 0 ? 'Gratis' : Number.isFinite(total) ? `L ${total.toLocaleString('es-HN', { minimumFractionDigits: Number.isInteger(total) ? 0 : 2, maximumFractionDigits: 2 })}` : '—');
     setText('bookedCode', booking.code);
 
-    const open = ['approved', 'pending'].includes(booking.status);
-    const now = Date.now();
-    $('bookedGoogle').href = googleCalendarUrl(forCalendar());
+    const ahead = ['approved', 'pending'].includes(booking.status) && endOf(booking) > Date.now();
     $('bookedMaps').href = MAPS_URL;
-    $('bookedPlan').hidden = !open || endOf(booking) <= now;
-    $('bookedChange').hidden = !open || startOf(booking) <= now;
+    $('bookedMaps').hidden = !ahead;
 
-    help(booking.status === 'rejected' ? whatsapp() : null);
-    $('booked').dataset.status = booking.status;
-    $('bookedDetails').hidden = false;
-    tick();
-
-    // Approved while they were looking.
-    if (before?.status === 'pending' && booking.status === 'approved' && before.code === booking.code) {
-        lightUp();
-        riseIn([$('bookedTitle')]);
-        showCheck($('bookedPhoto'), 'Confirmada');
+    // Only when they change, so a button in use isn't swapped for another.
+    const actions = [ahead, booking.status, booking.date, booking.time, booking.duration].join();
+    if (actions !== drawnActions) {
+        if (ahead) setActions(calendar(), button('Ver mis reservas', openAccount));
+        else if (booking.status === 'rejected') setActions(whatsapp(), link('Hacer otra reserva', '/reservas'));
+        else setActions(link('Hacer otra reserva', '/reservas'), button('Ver mis reservas', openAccount));
+        drawnActions = actions;
     }
+
+    // It plays for a booking just made, and when it's approved while they look.
+    const good = ahead || booking.status === 'approved';
+    const mark = [good, ahead, booking.status].join();
+    if (mark !== drawnMark) {
+        drawMark($('bookedMark'), { good, party: ahead }, before ? before.status === 'pending' && booking.status === 'approved' : Boolean(raw.isNew));
+        drawnMark = mark;
+    }
+
+    $('booked').dataset.status = booking.status;
+    $('bookedMark').hidden = false;
+    $('bookedDetails').hidden = false;
 }
 
 function forCalendar() {
@@ -219,17 +149,12 @@ function forCalendar() {
 /* No booking to show: why, and what to do. */
 function showNothing(title, lead, ...actions) {
     booking = null;
-    ['bookedDetails', 'bookedWhen', 'bookedPhoto'].forEach((id) => { $(id).hidden = true; });
+    ['bookedDetails', 'bookedMark', 'bookedMaps'].forEach((id) => { $(id).hidden = true; });
     delete $('booked').dataset.status;
     setText('bookedTitle', title);
     setText('bookedLead', lead);
-    help(...actions);
-}
-
-function help(...actions) {
-    const list = actions.filter(Boolean);
-    $('bookedHelp').replaceChildren(...list);
-    $('bookedHelp').hidden = !list.length;
+    setActions(...actions);
+    drawnMark = '';
 }
 
 function link(text, href) {
@@ -248,10 +173,7 @@ function button(text, onClick) {
 }
 
 function whatsapp() {
-    const node = link('Escribir por WhatsApp', `${WHATSAPP}&text=${encodeURIComponent(`Hola, tengo una consulta sobre mi reserva ${code}`)}`);
-    node.target = '_blank';
-    node.rel = 'noopener noreferrer';
-    return node;
+    return outside(link('Escribir por WhatsApp', `${WHATSAPP}&text=${encodeURIComponent(`Hola, tengo una consulta sobre mi reserva ${code}`)}`));
 }
 
 const openAccount = () => document.dispatchEvent(new CustomEvent('inercia:open-account', { detail: { section: 'reservations' } }));
@@ -264,6 +186,8 @@ async function load(user) {
         const { reservations } = await getJson('/api/reservations/mine', { user });
         if (mine !== request) return;
         const found = reservations.find((item) => item.code === code);
+        // The copy is out of date: a reload mustn't start from it.
+        if (found?.status !== saved?.status) forgetLastBooking();
         if (found?.date && found.time) show(found);
         else {
             showNothing('No encontramos esa reserva', 'Puede ser de otra cuenta, o el enlace está incompleto.',
@@ -283,16 +207,7 @@ async function load(user) {
 }
 
 const saved = lastBooking(code);
-if (saved) {
-    show(saved);
-    if (saved.isNew) {
-        riseIn([...$('bookedWhen').children]);
-        startLights($('bookedPhoto'), saved.status === 'approved' ? 'Confirmada' : 'Recibida').then(() => {
-            lightUp();
-            document.querySelectorAll('.booked-rigs img').forEach(turnWheel);
-        });
-    }
-}
+if (saved) show(saved);
 
 onAuthStateChanged(auth, (user) => {
     if (!user) {
@@ -322,14 +237,7 @@ window.setInterval(() => {
     refresh();
 }, 30_000);
 
-window.setInterval(() => { if (booking) tick(); }, 1000);
-keepLights();
-steer($('bookedRigs'));
-
 /* ---------- buttons ---------- */
-
-$('bookedIcs').addEventListener('click', () => downloadIcs(forCalendar()));
-$('bookedChange').addEventListener('click', openAccount);
 
 $('bookedCopy').addEventListener('click', async () => {
     let done = false;
@@ -342,9 +250,4 @@ $('bookedCopy').addEventListener('click', async () => {
     }
     $('bookedCopy').textContent = done ? 'Copiado' : 'Seleccionado';
     window.setTimeout(() => { $('bookedCopy').textContent = 'Copiar'; }, 2000);
-});
-
-$('bookedRigs').addEventListener('click', (event) => {
-    const wheel = event.target.closest('li')?.querySelector('img');
-    if (wheel) turnWheel(wheel);
 });
