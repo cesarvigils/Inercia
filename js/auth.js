@@ -31,6 +31,7 @@ import { auth } from '../firebase-config.js';
 import { validatePhone } from '../lib/phone.js';
 import { enhancePhoneInput } from './phone-input.js';
 import { ensureContact } from './complete-profile.js';
+import { validateNames } from '../lib/person-name.js';
 
 // For members, SUSCRIBITE in the navbar becomes their tier (GOLD / PLATINO / ZAFIRO).
 import './nav-membership.js';
@@ -98,10 +99,17 @@ function injectAuthMarkup() {
         <h2>CREAR CUENTA</h2>
         <p>Registrate para acceder a Simuladores Inercia.</p>
       </div>
-      <label class="auth-field">
-        <span>NOMBRE</span>
-        <input type="text" id="registerName" placeholder="Tu nombre" autocomplete="name" required>
-      </label>
+      <div class="auth-names">
+        <label class="auth-field">
+          <span>NOMBRE</span>
+          <input type="text" id="registerName" placeholder="Tu nombre" autocomplete="given-name" maxlength="40" required>
+        </label>
+        <label class="auth-field">
+          <span>APELLIDO</span>
+          <input type="text" id="registerLastName" placeholder="Tu apellido" autocomplete="family-name" maxlength="40" required>
+        </label>
+      </div>
+      <small class="phone-hint names-hint" id="registerNamesHint" role="alert"></small>
       <div class="auth-field">
         <span><label for="registerPhone">NÚMERO DE TELÉFONO</label></span>
         <input type="tel" id="registerPhone" placeholder="9999-9999" autocomplete="tel" required>
@@ -1438,11 +1446,12 @@ registerForm?.addEventListener('submit', async (event) => {
        READ FORM
        --------------------------------------------------------- */
 
-    const name =
-        document
-            .getElementById('registerName')
-            .value
-            .trim();
+    const names = validateNames(
+        document.getElementById('registerName').value,
+        document.getElementById('registerLastName').value
+    );
+
+    const name = names.value;
 
 
     const email =
@@ -1475,8 +1484,24 @@ registerForm?.addEventListener('submit', async (event) => {
        VALIDATION
        --------------------------------------------------------- */
 
+    // Al lado de los campos: en el teléfono el mensaje de abajo no se ve.
+    document.getElementById('registerNamesHint').textContent = names.error;
+
+    if (!names.ok) {
+
+        document
+            .getElementById(
+                names.field === 'first'
+                    ? 'registerName'
+                    : 'registerLastName'
+            )
+            .focus();
+
+        return;
+    }
+
+
     if (
-        !name ||
         !email ||
         !phone ||
         !password ||

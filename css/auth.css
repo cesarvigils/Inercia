@@ -1226,6 +1226,11 @@ body.auth-modal-open {
     border-color: #ff5252;
 }
 
+/* Nombre y apellido, uno al lado del otro. */
+.auth-names { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.auth-names .auth-field { min-width: 0; }
+.names-hint { margin: -10px 0 16px; }
+
 /* Instagram / Facebook: Google no permite entrar desde su navegador. */
 .auth-modal [data-google][hidden] { display: none; }
 

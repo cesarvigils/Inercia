@@ -78,6 +78,7 @@
 import { auth } from '../firebase-config.js';
 import { track } from './analytics.js';
 import { ensureContact } from './complete-profile.js';
+import { hasFullName } from '../lib/person-name.js';
 
 import { normalizePhone } from '../lib/phone.js';
 
@@ -3204,10 +3205,10 @@ form
                     await profile(currentUser);
                 }
 
-                // Una cuenta vieja o de Google sin nombre o teléfono: se
+                // Una cuenta vieja o de Google sin apellido o teléfono: se
                 // piden acá mismo en vez de rechazar la reserva.
                 if (
-                    !currentProfile?.name ||
+                    !hasFullName(currentProfile?.name) ||
                     !currentProfile?.phoneNumber
                 ) {
                     if (await ensureContact(currentUser, { force: true })) {
@@ -3226,11 +3227,11 @@ form
 
 
                 if (
-                    !currentProfile.name
+                    !hasFullName(currentProfile.name)
                 ) {
 
                     throw new Error(
-                        'Tu cuenta no tiene un nombre registrado.'
+                        'Falta tu apellido. Completá tus datos para reservar.'
                     );
                 }
 

@@ -153,16 +153,17 @@ const FAR = new Date(Date.now() + 30 * 86400000).toISOString();
 
 const fake = createFakeFirestore({
   users: [
-    { id: 'uid-gold', name: 'Ana', email: 'ana@example.com', phone: '9999-8888' },
-    { id: 'uid-free', name: 'Beto', email: 'beto@example.com', phone: '9999-7777' },
+    { id: 'uid-gold', name: 'Ana Paz', email: 'ana@example.com', phone: '9999-8888' },
+    { id: 'uid-free', name: 'Beto Cruz', email: 'beto@example.com', phone: '9999-7777' },
     // Segundo miembro Gold: el endpoint limita a 5 reservas por minuto por usuario.
-    { id: 'uid-gold2', name: 'Carla', email: 'carla@example.com', phone: '9999-6666' },
-    { id: 'uid-manual', name: 'Dani', email: 'dani@example.com', phone: '9999-5555' },
-    { id: 'uid-expired', name: 'Eva', email: 'eva@example.com', phone: '9999-4444' },
-    { id: 'uid-promo', name: 'Fer', email: 'fer@example.com', phone: '9999-3333' },
-    { id: 'uid-promo2', name: 'Gabi', email: 'gabi@example.com', phone: '9999-2222' },
-    { id: 'uid-promo3', name: 'Hugo', email: 'hugo@example.com', phone: '9999-1111' },
-    { id: 'uid-promo4', name: 'Iris', email: 'iris@example.com', phone: '9999-0000' }
+    { id: 'uid-gold2', name: 'Carla Paz', email: 'carla@example.com', phone: '9999-6666' },
+    { id: 'uid-manual', name: 'Dani Cruz', email: 'dani@example.com', phone: '9999-5555' },
+    { id: 'uid-solo-nombre', name: 'Ana', email: 'solo@example.com', phone: '9999-0001' },
+    { id: 'uid-expired', name: 'Eva Paz', email: 'eva@example.com', phone: '9999-4444' },
+    { id: 'uid-promo', name: 'Fer Paz', email: 'fer@example.com', phone: '9999-3333' },
+    { id: 'uid-promo2', name: 'Gabi Paz', email: 'gabi@example.com', phone: '9999-2222' },
+    { id: 'uid-promo3', name: 'Hugo Paz', email: 'hugo@example.com', phone: '9999-1111' },
+    { id: 'uid-promo4', name: 'Iris Paz', email: 'iris@example.com', phone: '9999-0000' }
   ],
   memberships: [
     { id: 'uid-gold', status: 'ACTIVE', planId: 'P-GOLDMENSUAL000000000000', subscriptionId: 'I-GOLD', nextBillingTime: FAR },
@@ -291,6 +292,14 @@ test('reserva real: sin membresia no cambia nada', async () => {
   const res = await book('uid-free', { date: WEDNESDAY, time: '15:00', duration: 2, rigIds: ['std-1'], payment: 'efectivo' });
   assert.equal(res.status, 403); // efectivo solo con membresia (como antes)
   assert.equal(fake.list('reservations').length, 0);
+});
+
+test('reserva real: una cuenta sin apellido no puede reservar', async () => {
+  const before = fake.list('reservations').length;
+  const res = await book('uid-solo-nombre', { date: WEDNESDAY, time: '15:00', duration: 1, rigIds: ['std-1'] });
+  assert.equal(res.status, 400);
+  assert.match(res.body.error, /apellido/);
+  assert.equal(fake.list('reservations').length, before);
 });
 
 test('un pago PayPal sin terminar no retiene horas si vencio o si se reintenta el mismo horario', () => {

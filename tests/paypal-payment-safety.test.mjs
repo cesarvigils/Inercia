@@ -52,7 +52,7 @@ globalThis.fetch = async (url, options = {}) => {
 };
 
 const fake = createFakeFirestore({
-  users: ['a', 'b', 'c'].map((id) => ({ id, name: `Cliente ${id}`, email: `${id}@example.com`, phone: '+50499998888' })),
+  users: ['a', 'b', 'c'].map((id) => ({ id, name: `Cliente Prueba ${id}`, email: `${id}@example.com`, phone: '+50499998888' })),
   rigs: ['s1', 's2'].map((id, order) => ({ id, name: id, type: 'standard', status: 'active', order })),
   settings: [{ id: 'reservations', paypal: { enabled: true, hnlPerUsd: 26 } }],
   promotions: [], memberships: [], reservations: [], reservationLocks: [], paypalFailures: [], availabilityLockdowns: []
