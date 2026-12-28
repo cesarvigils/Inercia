@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="es">
+    <head>
+        <meta charset="UTF-8" />
+        <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no" />
+        <meta name="robots" content="noindex" />
+        <meta name="theme-color" content="#0b0b0b" />
+        <title>Accesos · Simuladores Inercia</title>
+        <link rel="preconnect" href="https://fonts.googleapis.com" />
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+        <link href="https://fonts.googleapis.com/css2?family=Alumni+Sans:wght@500;600;700&family=Poppins:wght@400;500;600&display=swap" rel="stylesheet" />
+        <link rel="stylesheet" href="css/kiosk.css" />
+        <link rel="icon" href="/icon-192.png" />
+    </head>
+    <body>
+        <main id="kiosk" data-screen="idle" data-tone="">
+            <header><img src="/logo.webp" alt="Simuladores Inercia" /></header>
+            <section id="screen" aria-live="assertive"></section>
+            <div id="lights" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+            <footer id="network" hidden></footer>
+        </main>
+        <script type="module" src="/js/kiosk.js"></script>
+    </body>
+</html>

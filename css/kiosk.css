@@ -1,0 +1,60 @@
+/* KIOSCO: 1080x1920 vertical. 1rem = 16px a ese tamaño y todo escala con la pantalla. */
+@font-face { font-family: 'Kenyan'; src: url('/fonts/KenyanCoffeeRg.woff2') format('woff2'); font-display: block; }
+
+:root { --orange: #ff8b00; --green: #39b86a; --red: #e25555; --tone: var(--orange); font-size: min(calc(100vw / 67.5), calc(100vh / 120)); color-scheme: dark; }
+* { box-sizing: border-box; margin: 0; }
+html, body { height: 100%; overflow: hidden; background: #0b0b0b; }
+body { color: #f5f5f5; font: 400 2.5rem/1.45 'Poppins', sans-serif; user-select: none; -webkit-user-select: none; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+[hidden] { display: none !important; }
+
+#kiosk { position: relative; display: grid; grid-template-rows: 14rem 1fr 13rem; width: 67.5rem; height: 120rem; max-width: 100vw; margin: 0 auto; }
+#kiosk[data-tone='good'] { --tone: var(--green); }
+#kiosk[data-tone='out'] { --tone: #f5f5f5; }
+#kiosk[data-tone='bad'] { --tone: var(--red); }
+header { display: grid; place-items: end center; }
+header img { width: 24rem; height: auto; }
+
+#screen { display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 0; padding: 0 5rem; text-align: center; }
+h1 { font: 400 9rem/.95 'Kenyan', 'Alumni Sans', sans-serif; text-transform: uppercase; text-wrap: balance; overflow-wrap: anywhere; }
+.lead { max-width: 48rem; margin-top: 2rem; color: #c9c9c9; text-wrap: balance; }
+
+.date { color: #c9c9c9; font-size: 2.8rem; }
+.date::first-letter { text-transform: uppercase; }
+.clock { display: flex; align-items: baseline; justify-content: center; font: 400 26rem/.95 'Kenyan', 'Alumni Sans', sans-serif; font-variant-numeric: tabular-nums; }
+.clock span { margin-left: 1.5rem; font-size: 7rem; color: #9a9a9a; }
+[data-screen='idle'] h1 { margin-top: 9rem; color: var(--orange); }
+[data-screen='result'] .clock { margin-top: 1rem; font-size: 14rem; }
+[data-screen='result'] .clock span { font-size: 5rem; }
+[data-screen='result'] h1 { color: var(--tone); }
+
+.face { display: grid; place-items: center; width: 22rem; height: 22rem; margin-bottom: 3rem; border: .5rem solid var(--tone); border-radius: 50%; background: #1d1d1d; object-fit: cover; font: 400 9rem/1 'Kenyan', 'Alumni Sans', sans-serif; }
+.ticket { width: 100%; margin-top: 3.5rem; padding: 3rem; background: #181818; }
+.ticket span { color: #c9c9c9; font: 400 2.8rem/1 'Kenyan', 'Alumni Sans', sans-serif; }
+.ticket strong { display: block; font: 400 9.5rem/1.05 'Kenyan', 'Alumni Sans', sans-serif; }
+.ticket em { display: block; margin-top: 1rem; color: var(--green); font-style: normal; font-weight: 500; }
+dl { display: flex; justify-content: center; gap: 5rem; margin-top: 4rem; }
+dt { font: 400 5.6rem/1.1 'Kenyan', 'Alumni Sans', sans-serif; text-transform: uppercase; }
+dd { color: #c9c9c9; font-size: 2rem; white-space: nowrap; }
+
+[data-screen='pin'] .face { width: 13rem; height: 13rem; margin-bottom: 2rem; font-size: 5.5rem; }
+[data-screen='pin'] h1 { font-size: 7.5rem; }
+[data-screen='pin'] .lead { margin-top: 1rem; min-height: 3.7rem; }
+[data-tone='bad'] #pinHint { color: var(--red); }
+.pad { display: grid; grid-template-columns: repeat(3, 15rem); gap: 1.4rem; margin-top: 3rem; }
+.pad button { height: 12rem; border: 0; border-radius: .8rem; background: #1d1d1d; color: #fff; font: 400 7rem/1 'Kenyan', 'Alumni Sans', sans-serif; }
+.pad .word { background: none; color: #c9c9c9; font-size: 3.6rem; }
+.pad button:active { background: var(--orange); color: #000; }
+
+/* Las luces de largada: esperan, cuentan el PIN y dan el resultado. */
+#lights { display: flex; align-items: center; justify-content: center; gap: 2.4rem; }
+#lights i { width: 5rem; height: 5rem; border-radius: 50%; background: #202020; }
+#lights .on { background: var(--tone); }
+[data-screen='idle'] #lights i { animation: wait 3.2s infinite; }
+#lights i:nth-child(2) { animation-delay: .25s !important; }
+#lights i:nth-child(3) { animation-delay: .5s !important; }
+#lights i:nth-child(4) { animation-delay: .75s !important; }
+[data-screen='reading'] #lights i { animation: wait .9s infinite; }
+@keyframes wait { 0%, 55%, 100% { background: #202020; } 18%, 30% { background: var(--orange); } }
+
+#network { position: absolute; top: 2rem; left: 50%; padding: .8rem 2rem; background: var(--red); color: #000; font: 400 2.4rem/1.1 'Kenyan', 'Alumni Sans', sans-serif; translate: -50%; white-space: nowrap; }
+@media (prefers-reduced-motion: reduce) { #lights i { animation-duration: 8s !important; } }

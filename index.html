@@ -42,6 +42,7 @@
                     <button class="nav" data-view="gastos" data-title="GASTOS" data-eyebrow="EGRESOS"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h15v12H3zM3 7l11-4v4M18 11h3v4h-5a2 2 0 0 1 0-4z"/></svg>GASTOS</button>
                     <button class="nav" data-view="inventario" data-title="INVENTARIO" data-eyebrow="LO QUE HAY"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9zM4 7.5l8 4.5 8-4.5M12 12v9"/></svg>INVENTARIO</button>
                     <button class="nav" data-view="usuarios" data-title="USUARIOS REGISTRADOS" data-eyebrow="CLIENTES"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 13a8 8 0 0 1 16 0v5h-8l-2-3H4zM12 15h8"/></svg>USUARIOS</button>
+                    <button class="nav" data-view="accesos" data-title="ACCESOS" data-eyebrow="QUIÉN ESTÁ"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18v12H3zM13 10h5M13 14h5"/><circle cx="8" cy="12" r="2"/></svg>ACCESOS</button>
                     <button class="nav" data-view="promos" data-title="PROMOCIONES" data-eyebrow="PRECIOS"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12V4h8l10 10-8 8zM7.5 8.5h.01"/></svg>PROMOS</button>
                     <button class="nav" data-view="reembolsos" data-title="REEMBOLSOS" data-eyebrow="PLATA DEVUELTA"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9h11a5 5 0 0 1 0 10H8M8 5 4 9l4 4"/></svg>REEMBOLSOS</button>
                     <button class="nav" data-view="configuracion" data-title="CONFIGURACIÓN" data-eyebrow="SISTEMA"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg>CONFIGURACIÓN</button>
@@ -77,6 +78,10 @@
                             <button id="newItemBtn" class="primary" type="button">NUEVO ARTÍCULO</button>
                         </div>
                         <div data-view-actions="usuarios" hidden><button id="refreshUsersBtn" class="ghost" type="button">ACTUALIZAR</button></div>
+                        <div data-view-actions="accesos" hidden>
+                            <button id="accessManualBtn" class="ghost" type="button">REGISTRAR A MANO</button>
+                            <button id="newCardBtn" class="primary" type="button">NUEVA TARJETA</button>
+                        </div>
                         <div data-view-actions="promos" hidden><button id="newPromoBtn" class="primary" type="button">NUEVA PROMO</button></div>
                         <div data-view-actions="actividad" hidden><button id="refreshLogBtn" class="ghost" type="button">ACTUALIZAR</button></div>
                     </div>
@@ -333,6 +338,26 @@
                             </thead>
                             <tbody id="refundTable"></tbody>
                         </table>
+                    </div>
+                </section>
+                <section id="view-accesos" class="view">
+                    <p id="accessNotice">Cargando…</p>
+                    <div id="accessBody" hidden>
+                        <div class="segmented access-tabs" role="group" aria-label="Parte de accesos">
+                            <button type="button" class="filter active" data-access-tab="ahora" aria-pressed="true">AHORA</button><button type="button" class="filter" data-access-tab="personas" aria-pressed="false">PERSONAS</button><button type="button" class="filter" data-access-tab="registro" aria-pressed="false">REGISTRO</button>
+                        </div>
+                        <div data-access-panel="ahora">
+                            <div id="accessTodo" class="card" hidden></div>
+                            <div class="split"><div id="accessInside" class="card"></div><div id="accessVisits" class="card"></div></div>
+                        </div>
+                        <div data-access-panel="personas" hidden>
+                            <div class="users-toolbar"><input id="accessSearch" type="search" placeholder="Buscar persona" aria-label="Buscar persona" /></div>
+                            <div class="table"><table><thead><tr><th>PERSONA</th><th>TIPO</th><th>TARJETA</th><th>ÚLTIMA VEZ</th><th></th></tr></thead><tbody id="accessPeople"></tbody></table></div>
+                        </div>
+                        <div data-access-panel="registro" hidden>
+                            <div class="users-toolbar"><input id="accessHistorySearch" type="search" placeholder="Buscar por nombre" aria-label="Buscar en el registro" /><span>ÚLTIMOS 31 DÍAS</span></div>
+                            <div class="table"><table><thead><tr><th>CUÁNDO</th><th>PERSONA</th><th>QUÉ</th><th>CÓMO</th><th></th></tr></thead><tbody id="accessHistory"></tbody></table></div>
+                        </div>
                     </div>
                 </section>
                 <section id="view-actividad" class="view">

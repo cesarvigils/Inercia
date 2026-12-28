@@ -31,7 +31,7 @@ import { netTotal, refundInfo } from './refund-logic.js';
 import { sessionOf, timeOf } from './use-logic.js';
 import { closeWithSession, reservationClock, runningNote, useOfReservation } from './use-view.js';
 import { PAYMENT_LABELS, isLocalPayment, paymentLabel } from './sales-logic.js';
-import { dayName, fdate, ftime, minutesToTime, money, paymentMethodOf, plural, statusLabel } from './format.js';
+import { dayName, fdate, ftime, minutesToTime, money, paymentMethodOf, plural, statusLabel, toDate } from './format.js';
 import { esc, safeUrl } from './html-safety.js';
 import { membershipState } from './membership-admin.js';
 import { freeHoursUsed, monthOf, perksFor } from './membership-perks.js';
@@ -76,7 +76,7 @@ import {
 import { approvalUpdate, createManualReservation, deleteReservation, saveReservationEdit } from './reservation-writes.js';
 import { readHours, readPrices, openHoursCount } from './settings-logic.js';
 import { cachedMembership, loadMembershipDocs, loadUserDirectory, rememberMembership, searchUsers } from './user-directory.js';
-import { calendarStatus, canMarkNoShow, setNoShow } from './user-reputation.js';
+import { calendarStatus, canMarkNoShow, hasArrived, setNoShow } from './user-reputation.js';
 import { whatsappChips } from './bot-panel-logic.js';
 import { confirmDialog, toast, toastError, withBusy } from './ui.js';
 
@@ -269,7 +269,7 @@ function renderDayList(date, all, hours) {
                         <button type="button" class="day-open" data-list-open="${esc(r.id)}">
                             <span class="day-time">${esc(ftime(r.time))}<small>a ${esc(ftime(minutesToTime(end)))}</small>${reservationClock(r.id)?.html || ''}</span>
                             <span class="day-who"><strong>${esc(r.customer?.name || 'Sin nombre')}</strong><small>${esc(rigNames(r))}</small>
-                            <small>${esc(lookOf(r).look === 'done' ? 'TERMINADA' : statusLabel(r))} · ${money(netTotal(r))} · ${esc(paymentLabel(r.paid?.method || r.payment))}${badge ? ` · <b class="${badge === 'PAGADA' ? 'is-paid' : 'is-due'}">${badge}</b>` : ''}</small></span>
+                            <small>${esc(lookOf(r).look === 'done' ? 'TERMINADA' : statusLabel(r))} · ${money(netTotal(r))} · ${esc(paymentLabel(r.paid?.method || r.payment))}${badge ? ` · <b class="${badge === 'PAGADA' ? 'is-paid' : 'is-due'}">${badge}</b>` : ''}${hasArrived(r) ? ' · <b class="is-paid">LLEGÓ</b>' : ''}</small></span>
                         </button>
                         ${r.status === 'pending' ? `<div class="day-actions">${paymentMethodOf(r) === 'transferencia' ? `<button type="button" class="primary" data-list-open="${esc(r.id)}">VER COMPROBANTE</button>` : `<button type="button" class="primary" data-list-approve="${esc(r.id)}">APROBAR</button>`}</div>` : ''}
                     </article>`;
@@ -301,7 +301,7 @@ function bookingHtml(r, t, clash) {
     const title = `${name} · ${r.code || r.id} · ${ftime(r.time)} · ${r.duration || 1} H · ${lookLabel(r, now)}`;
     const label =
         part === 'start' || part === 'single' || clash
-            ? `<strong>${esc(name)}</strong><small>${esc(r.code || '')}${Number(r.duration) > 1 ? ` · ${esc(r.duration)} H` : ''}</small>${now.look === 'done' && now.owes ? '<em>SIN PAGAR</em>' : ''}${reservationClock(r.id)?.html || ''}`
+            ? `<strong>${esc(name)}</strong><small>${esc(r.code || '')}${Number(r.duration) > 1 ? ` · ${esc(r.duration)} H` : ''}</small>${now.look === 'done' && now.owes ? '<em>SIN PAGAR</em>' : ''}${hasArrived(r) && now.look !== 'done' ? '<em class="arrived">LLEGÓ</em>' : ''}${reservationClock(r.id)?.html || ''}`
             : '';
     return `<button class="booking ${now.look}${now.owes ? ' owes' : ''} ${part}" data-r="${esc(r.id)}" title="${esc(title)}">${label}</button>`;
 }
@@ -729,6 +729,8 @@ function noShowButton(r) {
     if (r.status !== 'approved') return '';
     return canMarkNoShow(r)
         ? '<button id="noShowBtn" class="danger">MARCAR NO-SHOW</button>'
+        : hasArrived(r)
+        ? ''
         : '<button class="danger" disabled title="Se puede marcar cuando empiece la reserva">MARCAR NO-SHOW</button>';
 }
 
@@ -806,6 +808,7 @@ export async function openReservation(id) {
                 ['PAGO', paymentLabel(r.payment)],
                 ...(paidText(r) ? [['COBRO', paidText(r)]] : []),
                 ...(refund?.refundedHNL ? [['REEMBOLSADO', money(refund.refundedHNL)]] : []),
+                ...(hasArrived(r) ? [['LLEGÓ', ftime(timeOf(toDate(r.arrivedAt)))]] : []),
                 ...(use.label ? [['USO', use.label]] : []),
                 ['TELÉFONO', phone],
                 ['CORREO', c.email],

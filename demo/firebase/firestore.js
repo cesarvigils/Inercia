@@ -2,7 +2,7 @@
  * Demo: en lugar de firebase/firestore. Lo que usa el panel, sobre los datos
  * inventados de este navegador (demo/store.js). Nada sale de acá.
  */
-import { Timestamp, newId, save, state } from '../store.js';
+import { Timestamp, newId, onOtherTab, save, state } from '../store.js';
 
 export { Timestamp };
 
@@ -79,6 +79,8 @@ function changed(names) {
     save();
     listeners.forEach((listener) => names.has(listener.name) && setTimeout(() => listeners.has(listener) && listener.call()));
 }
+
+onOtherTab(() => listeners.forEach((listener) => listener.call()));
 
 const stamp = (value) => {
     if (value === SERVER_TIME) return Timestamp.now();

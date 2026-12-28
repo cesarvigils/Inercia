@@ -436,3 +436,32 @@ tr.voided td { color: #777; }
 @media (prefers-reduced-motion: reduce) {
     .wheel, .nav-icon, .metric::after { animation: none !important; transition: none; }
 }
+
+/* ---------- ACCESOS ---------- */
+
+.access-tabs.segmented { display: flex; margin-left: 0; width: max-content; max-width: 100%; margin-bottom: 20px; }
+#view-accesos .card h3 { margin: 0 0 8px; }
+#view-accesos .card h3 b { color: var(--orange); font-weight: 400; }
+#accessTodo { margin-bottom: 18px; border-left: 3px solid var(--orange); }
+.access-row, .access-card { display: flex; align-items: center; gap: 14px; min-height: 62px; padding: 10px 0; border-top: 1px solid var(--border); }
+.access-row > div { flex: 1; min-width: 0; }
+:is(.access-row, .access-card) strong { display: block; color: #fff; font-weight: 500; }
+:is(.access-row, .access-card, #accessHistory, .access-pick) small { display: block; color: #9a9a9a; font-size: 13px; }
+.access-row time { color: #ccc; font-size: 14px; }
+.access-row .mini { flex: none; }
+#view-accesos .face, .access-card .face { display: grid; flex: none; place-items: center; width: 40px; height: 40px; border-radius: 50%; background: #2a2a2a; color: #fff; object-fit: cover; font: 400 18px/1 var(--display); }
+.access-card { border-top: 0; margin-bottom: 10px; }
+.access-card .face { width: 72px; height: 72px; font-size: 30px; }
+.access-who { display: flex; align-items: center; gap: 12px; }
+.access-off { color: var(--orange) !important; }
+.access-none, #accessNotice { color: #9a9a9a; }
+.access-kind.segmented { display: grid; grid-area: auto; grid-template-columns: 1fr 1fr; width: 100%; margin: 0 0 18px; }
+.access-pick { display: grid; gap: 6px; margin: -6px 0 16px; }
+.access-pick button { padding: 10px 12px; border: 1px solid var(--border-light); background: var(--input); color: #fff; font: 400 14px/1.4 var(--body); text-align: left; cursor: pointer; }
+.access-pick button:is(:hover, .chosen) { border-color: var(--orange); }
+.access-pick p { margin: 0; color: #9a9a9a; font-size: 14px; }
+.access-what b { color: var(--orange); font-weight: 500; }
+.access-actions { margin-top: 14px; }
+.access-notes li { grid-template-columns: 1fr; }
+[data-for][hidden] { display: none; }
+.booking .arrived { color: var(--green); }

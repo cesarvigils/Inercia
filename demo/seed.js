@@ -222,7 +222,31 @@ export function seed(today, Timestamp) {
     const lap = (name, ms) => ({ month, track: 'monza', car: 'bmw_m3_e30', name, ms, at: Timestamp.now() });
     const challenge = { track: 'monza', car: 'bmw_m3_e30', trackName: 'Monza', carName: 'BMW M3 E30', by: 'demo-admin', at: Timestamp.now() };
 
+    // ACCESOS: el equipo y tres clientes con tarjeta.
+    const photo = (skin, shirt) => `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><rect width="100" height="100" fill="#3a3a3a"/><circle cx="50" cy="40" r="19" fill="${skin}"/><path d="M12 100c0-26 17-36 38-36s38 10 38 36z" fill="${shirt}"/></svg>`)}`;
+    const linkedAt = at(addDays(today, -40));
+    const person = (kind, name, cardCode, extra = {}) => ({ kind, name, cardCode, photo: '', pinSet: false, createdAt: linkedAt, ...extra });
+    const accessPeople = {
+        'demo-admin': person('staff', 'Rebeca Prueba', '0012345601', { pinSet: true, photo: photo('#d9a066', '#ff8b00') }),
+        'demo-worker': person('staff', 'Tomás Ejemplo', '0012345602'),
+        'cliente-0': person('client', NAMES[0], '0012345611', { photo: photo('#8d5524', '#5aa9e6') }),
+        'cliente-3': person('client', NAMES[3], '0012345612'),
+        'cliente-5': person('client', NAMES[5], null)
+    };
+    const accessCards = Object.fromEntries(Object.entries(accessPeople).filter(([, p]) => p.cardCode).map(([uid, p]) => [p.cardCode, { uid, status: 'active', linkedAt }]));
+    accessCards['0012345613'] = { uid: 'cliente-5', status: 'blocked', linkedAt, blockedAt: at(addDays(today, -4)) };
+    const shift = (uid, day, from, to) => ({ uid, name: accessPeople[uid].name, inAt: at(addDays(today, day), from), outAt: to ? at(addDays(today, day), to) : null, inSource: 'card', outSource: to ? 'card' : null, corrections: [] });
+    const accessShifts = {
+        't-1': shift('demo-admin', -1, '13:40', '21:20'), 't-2': shift('demo-worker', -1, '13:52', null),
+        't-3': shift('demo-admin', -2, '13:35', '21:12'), 't-4': shift('demo-worker', -2, '13:58', '21:05')
+    };
+    const visit = (i, day, time) => ({ uid: `cliente-${i}`, name: NAMES[i], at: at(addDays(today, day), time), source: 'card', reservationId: null });
+    const accessVisits = { 'e-1': visit(0, -1, '15:48'), 'e-2': visit(3, -1, '17:02'), 'e-3': visit(0, -5, '14:10') };
+    const until = (days) => new Date(at(today).toMillis() + days * 86400000).toISOString();
+
     return {
+        accessPeople, accessCards, accessShifts, accessVisits, accessAlerts: {}, accessPins: { 'demo-admin': { pin: '4826' } },
+        coinBalances: { 'cliente-0': { uid: 'cliente-0', balance: 340 }, 'cliente-3': { uid: 'cliente-3', balance: 60 } },
         acRigs: { status: { at: Timestamp.now(), build: 0, rigs: pcs, results: [] } },
         acLan: {
             status: {
@@ -236,15 +260,19 @@ export function seed(today, Timestamp) {
         },
         lapChallenges: { [month]: challenge },
         lapTimes: { 'v-1': lap('Camila Ensayo', 118204), 'v-2': lap('Diego Inventado', 117032), 'v-3': lap('Valeria Modelo', 116450) },
-        adminUsers: { 'demo-admin': { enabled: true, role: 'admin' }, 'demo-worker': { enabled: true, role: 'worker' } },
+        adminUsers: { 'demo-admin': { enabled: true, role: 'admin', email: 'admin@inercia.test' }, 'demo-worker': { enabled: true, role: 'worker', email: 'empleado@inercia.test' } },
         settings: {
             reservations: { prices: { standard: 200, premium: 400 }, hours: { 1: ['14:00', '21:00'] } },
             botConfig: {},
+            coins: { enabled: true },
             botStatus: { lastSeen: Timestamp.now(), whatsappState: 'connected', whatsapp: 'connected', version: 'demo', startedAt: at(addDays(today, -3)) }
         },
         rigs, users, reservations, reservationLocks: locks, products, sales, expenses, fixedExpenses, changeRequests,
         promotions: { 'jueves-40': { name: 'Jueves 40%', kind: 'percent', value: 40, daysOfWeek: [4], active: true, createdAt: at(addDays(today, -60)) } },
         availabilityLockdowns: { 'evento': { date: addDays(today, 6), start: '14:00', end: '17:00', reason: 'Evento privado', active: true, createdAt: at(today) } },
-        memberships: {}, sessions, rigUse: {}, inventory, adminLog, botCommands: {}
+        memberships: {
+            'cliente-0': { uid: 'cliente-0', source: 'manual', tier: 'Gold', status: 'ACTIVE', paidThrough: until(75) },
+            'cliente-3': { uid: 'cliente-3', source: 'manual', tier: 'Platino', status: 'ACTIVE', paidThrough: until(-12) }
+        }, sessions, rigUse: {}, inventory, adminLog, botCommands: {}
     };
 }

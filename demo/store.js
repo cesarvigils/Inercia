@@ -22,7 +22,7 @@ export class Timestamp {
     toJSON() { return { __time: this.ms }; }
 }
 
-const KEY = 'demo:admin:data:6';
+const KEY = 'demo:admin:data:7';
 const revive = (_key, value) => (value && typeof value === 'object' && '__time' in value ? new Timestamp(value.__time) : value);
 
 export const newId = () => Math.random().toString(36).slice(2, 12) + Math.random().toString(36).slice(2, 12);
@@ -45,6 +45,15 @@ export function save() {
     } catch {
         // Sin espacio: dura hasta recargar.
     }
+}
+
+/* Panel y kiosco en dos pestañas: lo que guarda una se ve en la otra. */
+export function onOtherTab(listener) {
+    window.addEventListener('storage', (event) => {
+        if (event.key !== KEY || !event.newValue) return;
+        state.data = JSON.parse(event.newValue, revive).data;
+        listener();
+    });
 }
 
 export function reset() {

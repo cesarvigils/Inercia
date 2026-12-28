@@ -13,18 +13,24 @@
  * Vive fuera de js/admin.js para poder probarlo en Node (ver tests/).
  */
 
+import { toDate, todayIn } from './format.js';
+
 export const MAX_REPUTATION = 5;
 
 export function countsAgainstReputation(reservation) {
     return reservation?.status === 'rejected' || reservation?.noShow === true;
 }
 
+/* Pasó su tarjeta por el kiosco el día de la reserva (si se movió a otro día, ya no cuenta). */
+export const hasArrived = (reservation) => Boolean(reservation?.arrivedAt) && todayIn(toDate(reservation.arrivedAt)) === reservation.date;
+
 /*
  * Una reserva se puede marcar como no-show solo si está aprobada y su hora
  * de inicio ya pasó. `now` se pasa por parámetro para los tests.
  */
 export function canMarkNoShow(reservation, now = new Date()) {
-    if (reservation?.status !== 'approved' || !reservation.date) return false;
+    // Si pasó su tarjeta en el kiosco, llegó.
+    if (reservation?.status !== 'approved' || !reservation.date || hasArrived(reservation)) return false;
     const start = new Date(`${reservation.date}T${reservation.time || '00:00'}`);
     return !Number.isNaN(start.getTime()) && start <= now;
 }

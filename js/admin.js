@@ -12,6 +12,7 @@
  *   js/gastos-view.js       GASTOS (del mes, por categoría, gastos fijos)
  *   js/inventario-view.js   INVENTARIO (equipo, repuestos, limpieza, para vender)
  *   js/usuarios-view.js     USUARIOS (perfil, historial, membresías)
+ *   js/access-view.js      ACCESOS (tarjetas RFID, equipo y visitas)
  *   js/promos-view.js       PROMOS
  *   js/refunds-view.js      REEMBOLSOS (PayPal, efectivo, transferencia)
  *   js/config-view.js       CONFIGURACIÓN (precios, horario, bot, bloqueos)
@@ -24,6 +25,7 @@
 
 import { onAuthStateChanged, signInWithEmailAndPassword, signOut } from 'firebase/auth';
 
+import { manageAccess, setupAccess } from './access-view.js';
 import { forgetLog, loadLog, logLoaded, setupLog } from './actividad-view.js';
 import { noticeItems, resetAlerts, setupAlerts, updateTitle } from './alerts.js';
 import { createBotPanel } from './bot-panel.js';
@@ -144,6 +146,7 @@ setupRigs();
 setupSales();
 setupExpenses();
 setupInventory();
+setupAccess();
 setupSummary();
 setupUse();
 setupPhoneTables();
@@ -231,6 +234,7 @@ onAuthStateChanged(auth, async (u) => {
     if (!u) {
         manageServers(false);
         manageRigControl(false);
+        manageAccess(false);
         stopListening();
         state.currentUser = null;
         // Al cerrar sesión no queda nada de clientes en memoria ni en este navegador.
@@ -278,6 +282,7 @@ function loadViewData(view) {
     if (!state.currentUser) return;
     manageServers(view === 'servidores' && isAdminRole(state.role));
     manageRigControl(view === 'rigs' && isAdminRole(state.role));
+    manageAccess(view === 'accesos' && isAdminRole(state.role));
     if (view === 'usuarios' && !usersLoaded()) loadUsers();
     if (view === 'actividad' && !logLoaded()) loadLog();
     if (view === 'ventas') loadHeatmap({ ifNeeded: true });

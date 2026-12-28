@@ -163,3 +163,11 @@ test('marking a no-show takes exactly one point off', () => {
   assert.equal(buildUserRows([ANA], [before])[0].reputation, 5);
   assert.equal(buildUserRows([ANA], [{ ...before, noShow: true }])[0].reputation, 4);
 });
+
+test('quien pasó su tarjeta ese día no se puede marcar no-show', () => {
+    const r = { status: 'approved', date: '2026-12-28', time: '14:00' };
+    const now = new Date('2026-12-28T23:00:00-06:00');
+    assert.equal(canMarkNoShow({ ...r, arrivedAt: new Date('2026-12-28T13:50:00-06:00') }, now), false);
+    // La reserva se movió después de llegar: esa llegada ya no cuenta.
+    assert.equal(canMarkNoShow({ ...r, arrivedAt: new Date('2026-12-27T13:50:00-06:00') }, now), true);
+});

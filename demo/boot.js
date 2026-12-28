@@ -2,7 +2,7 @@
 import './demo.css';
 import { REFUND_ENDPOINT } from '../js/refund-logic.js';
 import { todayIn } from '../js/format.js';
-import { ACCOUNTS, Timestamp, newId, reset, state } from './store.js';
+import { ACCOUNTS, Timestamp, newId, reset, save, state } from './store.js';
 import { doc, updateDoc } from './firebase/firestore.js';
 
 const realFetch = window.fetch.bind(window);
@@ -51,11 +51,15 @@ setInterval(beat, 20_000);
     });
 }
 
+// El kiosco (otra pestaña) parte de estos mismos datos.
+save();
+
 const bar = document.createElement('details');
 bar.className = 'demo-bar';
 bar.innerHTML = `<summary><b>DEMO</b> Datos inventados</summary>
     <p>Nada de esto es real ni toca el local.</p>
     <p>${ACCOUNTS.map((a, i) => `${i ? 'Empleado' : 'Admin'}: <code>${a.email}</code>`).join('<br>')}<br>Clave: <code>${ACCOUNTS[0].password}</code></p>
+    <p><a href="/kiosk.html" target="_blank">Abrir el kiosco de accesos</a></p>
     <button type="button">EMPEZAR DE CERO</button>`;
 bar.querySelector('button').onclick = () => { reset(); window.location.reload(); };
 document.body.append(bar);
