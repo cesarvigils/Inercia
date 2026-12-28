@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-    PRESETS, bestLaps, buildSession, countRigs, dealCar, formatLap, isOnline, monthName, openServers, presetOf, rigState, troubles
+    PRESETS, bestLaps, buildSession, countRigs, dealCar, formatLap, isOnline, monthName, openServers, presetOf, rigState, rigTrouble, troubles
 } from '../js/rig-control-logic.js';
 
 const server = { id: 's', ip: '192.168.1.12', http: 8081, clients: 2, cars: ['mx5', 'e30'] };
@@ -16,6 +16,14 @@ test('conexión y estado de cada simulador', () => {
     assert.equal(rigState({ online: false })[1], 'APAGADO');
     assert.equal(rigState({ online: false, error: 'el token no coincide' })[1], 'REVISAR');
     assert.deepEqual(countRigs([{ online: true, driving: true }, { online: true }, {}]), { total: 3, on: 2, driving: 1 });
+});
+
+test('dice qué le falta a cada simulador', () => {
+    assert.equal(rigTrouble({ online: true, steam: false, missing: ['Assetto Corsa', 'iniciar sesión en Steam'] }), 'Falta: Assetto Corsa, iniciar sesión en Steam');
+    assert.equal(rigTrouble({ online: true, steam: true, missing: [] }), '');
+    assert.equal(rigTrouble({ online: true, steam: false }), 'Steam está cerrado'); // un agente viejo no manda `missing`
+    assert.equal(rigTrouble({ online: false, wake: false, missing: ['x'] }), 'Encendelo a mano la primera vez');
+    assert.equal(rigTrouble({ online: true, error: 'el token no coincide', missing: ['x'] }), 'el token no coincide');
 });
 
 test('las ayudas vuelven a su nivel, o quedan a su gusto', () => {

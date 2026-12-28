@@ -3,7 +3,7 @@
  *
  * El programa de la PC de control (repo Inercia-Rigs) publica acRigs/status y
  * cumple lo que se deja en acRigs/request:
- *   status  { at, build, rigs: [{ id, name, online, driving, steam, wake, error, driver }], results: [{ id, failed, message, details }] }
+ *   status  { at, build, rigs: [{ id, name, online, driving, steam, wake, error, missing, driver }], results: [{ id, failed, message, details }] }
  */
 
 const ONLINE_MS = 75_000;
@@ -54,6 +54,14 @@ export function openServers(lan) {
 export const dealCar = (server, index) => server?.cars[index % (server.cars.length || 1)] || '';
 
 const clean = (name) => String(name || '').trim().replace(/\s+/g, ' ');
+
+/* Lo que hay que arreglar en un simulador. `missing` lo revisa el propio PC (agent/ready.py en Inercia-Rigs). */
+export function rigTrouble(rig) {
+    if (rig.error) return rig.error;
+    if (!rig.online) return rig.wake ? '' : 'Encendelo a mano la primera vez';
+    if (rig.missing?.length) return `Falta: ${rig.missing.join(', ')}`;
+    return rig.steam ? '' : 'Steam está cerrado';
+}
 
 /* La ventana de INICIAR SESIÓN -> { payload } o { error }. */
 export function buildSession(server, drivers) {

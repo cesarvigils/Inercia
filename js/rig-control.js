@@ -12,7 +12,7 @@ import { plural, todayIn } from './format.js';
 import { esc } from './html-safety.js';
 import { $, $$, auth, closeModal, fs, hooks, logAction, modal } from './panel.js';
 import {
-    ASSISTS, MAX_NAME, PRESETS, bestLaps, buildSession, countRigs, dealCar, formatLap, isOnline, monthName, openServers, presetOf, rigState, troubles
+    ASSISTS, MAX_NAME, PRESETS, bestLaps, buildSession, countRigs, dealCar, formatLap, isOnline, monthName, openServers, presetOf, rigState, rigTrouble, troubles
 } from './rig-control-logic.js';
 import { carName, carsOf, trackName, tracksOf } from './servers-logic.js';
 import { confirmDialog, toast, toastError, withBusy } from './ui.js';
@@ -115,7 +115,7 @@ function rigHtml(rig) {
     const [style, label] = rigState(rig);
     const data = `data-rig="${esc(rig.id)}"`;
     const who = rig.driving && rig.driver ? `${esc(rig.driver.name)} · ${esc(carName(lan?.library, rig.driver.car))}` : '';
-    const trouble = rig.error || (rig.online && !rig.steam ? 'Steam está cerrado' : !rig.online && !rig.wake ? 'Encendelo a mano la primera vez' : '');
+    const trouble = rigTrouble(rig);
     const actions = rig.online
         ? `${rig.driving ? button('closeGame', 'CERRAR JUEGO', 'mini', data) : ''}${button('restart', 'REINICIAR', 'mini', data)}${button('shutdown', 'APAGAR', 'mini', data)}`
         : button('wake', 'ENCENDER', 'mini', `${data}${rig.wake ? '' : ' data-blocked'}`);
