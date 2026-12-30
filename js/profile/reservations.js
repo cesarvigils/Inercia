@@ -22,25 +22,18 @@
  *       upcoming soonest first, past most recent first (max 10).
  *   { state: 'unavailable' }
  *
- * Abandoned PayPal checkouts (cancelled or expired before PayPal took the
- * money) are left out: the person never actually booked those.
+ * PayPal checkouts that were never paid (window closed, card declined,
+ * cancelled, expired) are left out from the first moment: the person never
+ * actually booked those. The only one shown is the one PayPal is charging
+ * right now.
  */
 
 import { getJson, postJson } from './api.js';
 
 const TIME_ZONE = 'America/Tegucigalpa';
 const PAST_LIMIT = 10;
-
-function millis(value) {
-    if (!value) return null;
-    if (typeof value === 'string' || typeof value === 'number') {
-        const time = new Date(value).getTime();
-        return Number.isNaN(time) ? null : time;
-    }
-    // Firestore Timestamp as JSON: { _seconds } or { seconds }.
-    const seconds = value._seconds ?? value.seconds;
-    return typeof seconds === 'number' ? seconds * 1000 : null;
-}
+// Same as CAPTURE_WINDOW_MS in api/_lib/reservations.js.
+const CAPTURE_WINDOW_MS = 2 * 60_000;
 
 function todayInHonduras() {
     // en-CA formats as YYYY-MM-DD.
@@ -89,7 +82,7 @@ function statusOf(raw) {
                 ? { key: 'pending', label: 'VERIFICANDO PAGO' }
                 : { key: 'pending', label: 'PENDIENTE' };
         case 'payment_pending':
-            return { key: 'pending', label: 'PAGO PENDIENTE' };
+            return { key: 'pending', label: 'CONFIRMANDO PAGO' };
         case 'cancelled':
             return { key: 'cancelled', label: 'CANCELADA' };
         case 'rejected':
@@ -99,17 +92,16 @@ function statusOf(raw) {
     }
 }
 
-function isAbandonedCheckout(raw) {
+/* PayPal is taking the money at this moment. */
+function isCapturing(raw) {
+    const since = Number(raw.payment?.capturingAtMs || 0);
+    return since > 0 && Date.now() - since < CAPTURE_WINDOW_MS;
+}
+
+function isUnpaidCheckout(raw) {
     if (raw.payment?.method !== 'paypal' || raw.payment?.paidAt) return false;
-
-    if (raw.status === 'cancelled') return true;
-
-    if (raw.status === 'payment_pending') {
-        const expires = millis(raw.paymentPendingExpiresAt);
-        return expires !== null && expires < Date.now();
-    }
-
-    return false;
+    if (raw.status === 'payment_pending') return !isCapturing(raw);
+    return ['cancelled', 'expired', 'payment_failed'].includes(raw.status);
 }
 
 function normalize(raw) {
@@ -144,7 +136,7 @@ export async function loadReservations(user) {
     try {
         const data = await getJson('/api/reservations/mine', { user });
         const list = (Array.isArray(data.reservations) ? data.reservations : [])
-            .filter((raw) => !isAbandonedCheckout(raw))
+            .filter((raw) => !isUnpaidCheckout(raw))
             .map(normalize)
             .filter((item) => item.date);
 

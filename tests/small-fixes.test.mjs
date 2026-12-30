@@ -58,7 +58,14 @@ mock.module('../js/profile/api.js', {
     getJson: async () => ({
       reservations: [
         { id: '1', date: '2099-01-01', time: '15:00', status: 'pending', payment: 'transferencia', pricing: { total: 200 } },
-        { id: '2', date: '2099-01-02', time: '15:00', status: 'approved', payment: { method: 'paypal' }, pricing: { total: 200 } }
+        { id: '2', date: '2099-01-02', time: '15:00', status: 'approved', payment: { method: 'paypal' }, pricing: { total: 200 } },
+        // Never paid: none of these is a booking, even inside the 15 minutes.
+        ...['payment_pending', 'payment_failed', 'cancelled', 'expired'].map((status) => (
+          { id: status, date: '2099-01-03', time: '15:00', status, paymentPendingExpiresAt: { _seconds: Date.now() / 1000 + 600 }, payment: { method: 'paypal', paidAt: null } }
+        )),
+        { id: 'stuck', date: '2099-01-03', time: '15:00', status: 'payment_pending', payment: { method: 'paypal', paidAt: null, capturingAtMs: Date.now() - 180_000 } },
+        { id: 'charging', date: '2099-01-04', time: '15:00', status: 'payment_pending', payment: { method: 'paypal', paidAt: null, capturingAtMs: Date.now() } },
+        { id: 'refunded', date: '2099-01-05', time: '15:00', status: 'cancelled', payment: { method: 'paypal', paidAt: { _seconds: 1 } } }
       ]
     })
   }
@@ -94,12 +101,14 @@ test('driver names match without accents, case or the sheet tags', () => {
   assert.notEqual(normalizeDriverName('Cesar Vigil Jr'), 'cesar vigil');
 });
 
-test('MIS RESERVAS: a transfer shows as being verified', async () => {
-  const { upcoming } = await loadReservations({});
+test('MIS RESERVAS: a transfer shows as being verified, an unpaid PayPal checkout not at all', async () => {
+  const { upcoming, past } = await loadReservations({});
   assert.deepEqual(upcoming.map((item) => [item.paymentMethod, item.status.label]), [
     ['transferencia', 'VERIFICANDO PAGO'],
-    ['paypal', 'CONFIRMADA']
+    ['paypal', 'CONFIRMADA'],
+    ['paypal', 'CONFIRMANDO PAGO']
   ]);
+  assert.deepEqual(past.map((item) => item.id), ['refunded']);
 });
 
 test('proof cleanup keeps the proof of a booking still waiting', async () => {
